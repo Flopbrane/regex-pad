@@ -61,6 +61,7 @@ from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
     QMessageBox,
     QStatusBar,
     QTabWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -89,6 +90,13 @@ from dialogs.user_help_dialog import UserHelpDialog
 from editor.css_insert import CSS_INSERT_CATEGORIES, load_css_insert_snippets
 from editor.dictionary_edit_service import DictionaryEditService
 from editor.document_character_count import DocumentCharacterCount
+from editor.edit_mode import (
+    CHECKABLE_MODES,
+    HTML_MODES,
+    INSERT_GROUP_BY_MODE,
+    EditMode,
+    resolve_edit_mode,
+)
 from editor.editor_tab import EditorTab
 from editor.paragraph_insert_rules import (
     ParagraphInsertDictionaryError,
@@ -111,6 +119,7 @@ from editor.tag_insert import (
     WORDPRESS_GROUP_LABEL_KEY,
     TagSnippet,
     TagSnippetGroup,
+    javascript_snippet_group,
     ordered_tag_snippet_groups,
     tag_snippet_category_key,
     tag_snippet_groups,
@@ -816,6 +825,19 @@ class MainWindow(QMainWindow):
         self.wordpress_status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.wordpress_status_label.setContentsMargins(8, 0, 4, 0)
         self.statusBar().addPermanentWidget(self.wordpress_status_label)
+        self.edit_mode_button = QToolButton(self)
+        self.edit_mode_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.edit_mode_menu = QMenu(self.edit_mode_button)
+        self.edit_mode_button.setMenu(self.edit_mode_menu)
+        self.edit_mode_action_group = QActionGroup(self.edit_mode_menu)
+        self.edit_mode_actions: dict[EditMode, QAction] = {}
+        for mode in EditMode:
+            action = self.edit_mode_menu.addAction("")
+            action.setCheckable(True)
+            self.edit_mode_action_group.addAction(action)
+            self.edit_mode_actions[mode] = action
+            action.triggered.connect(lambda _checked=False, chosen=mode: self._set_edit_mode(chosen))
+        self.statusBar().addPermanentWidget(self.edit_mode_button)
 
     def _create_editor_tab(
         self,
@@ -823,9 +845,11 @@ class MainWindow(QMainWindow):
         save_file_path: Path | None = None,
         encoding: str | None = None,
         modified: bool = False,
+        edit_mode: EditMode = EditMode.AUTO,
     ) -> TextEditor:
         """指定された設定と内容でエディターのタブを作る。"""
         editor = TextEditor()
+        editor.edit_mode_override = edit_mode
         editor.setPlainText(text)
         editor.document().setModified(modified)
         line_numbers_action = getattr(self, "line_numbers_action", None)
@@ -878,7 +902,7 @@ class MainWindow(QMainWindow):
         editor.textChanged.connect(self._update_status_bar)
         editor.textChanged.connect(lambda editor=editor: self._update_tab_title(editor))
         editor.textChanged.connect(self._save_unsaved_backup)
-        if "wp:" in text and "<!--" in text:
+        if self._edit_mode_for(editor) in HTML_MODES and "wp:" in text and "<!--" in text:
             self._structure_sources[editor] = IndexedSource(text)
             self._structure_indices[editor] = CoreBlockIndex(text)
         editor.document().contentsChange.connect(
@@ -924,6 +948,7 @@ class MainWindow(QMainWindow):
         save_file_path: Path | None = None,
         encoding: str | None = None,
         modified: bool = False,
+        edit_mode: EditMode = EditMode.AUTO,
     ) -> TextEditor:
         """別ウインドウから利用できるエディターのタブを作る。"""
         return self._create_editor_tab(
@@ -931,6 +956,7 @@ class MainWindow(QMainWindow):
             save_file_path=save_file_path,
             encoding=encoding,
             modified=modified,
+            edit_mode=edit_mode,
         )
 
     def _handle_current_tab_changed(self, index: int) -> None:
@@ -960,6 +986,7 @@ class MainWindow(QMainWindow):
             )
         self._update_status_bar()
         self._update_window_title()
+        self._update_edit_mode_indicator()
         self._rebuild_insert_tag_menu()
         self._refresh_grammar_dialog_for_current_tab()
 
@@ -977,15 +1004,75 @@ class MainWindow(QMainWindow):
         encoding: str | None = None,
     ) -> None:
         """保存先と文字コードを含む、現在のファイルの状態を設定する。"""
+        old_mode = self._active_edit_mode()
         self.current_save_file_path = save_file_path
         self.tab_file_paths[self.editor] = save_file_path
-        self._apply_inline_color_preview(self.editor)
+        self._refresh_edit_mode(old_mode)
         if encoding is not None:
             self.current_encoding = encoding
             self.tab_encodings[self.editor] = encoding
         self._update_tab_titles()
         if self.editor is self._find_replace_target and self.find_replace_dialog is not None:
             self.find_replace_dialog.set_target_file_name(self._find_replace_target_name())
+
+    def _edit_mode_for(self, editor: TextEditor) -> EditMode:
+        """指定したタブの有効な編集モードを返す。"""
+        return resolve_edit_mode(editor.edit_mode_override, self.tab_file_paths.get(editor))
+
+    def _active_edit_mode(self) -> EditMode:
+        """現在のタブと保存先に対応する編集モードを返す。"""
+        editor = self._current_editor()
+        selected = editor.edit_mode_override if editor is not None else EditMode.AUTO
+        return resolve_edit_mode(selected, self.current_save_file_path)
+
+    def _set_edit_mode(self, mode: EditMode) -> None:
+        """アクティブなタブだけのモード指定を変更する。"""
+        old_mode = self._active_edit_mode()
+        self.editor.edit_mode_override = mode
+        self._refresh_edit_mode(old_mode)
+
+    def _refresh_edit_mode(self, old_mode: EditMode) -> None:
+        """有効なモードが変わった場合に表示と診断を切り替える。"""
+        mode = self._active_edit_mode()
+        if mode is not old_mode:
+            editor = self.editor
+            self._structure_sources.pop(editor, None)
+            self._structure_indices.pop(editor, None)
+            self._structure_issues.pop(editor, None)
+            editor.clear_grammar_issue_lines()
+            self._invalidate_grammar_lint_result(editor)
+            self._apply_inline_color_preview(editor)
+            if mode in HTML_MODES:
+                text = editor.toPlainText()
+                if "wp:" in text and "<!--" in text:
+                    source = IndexedSource(text)
+                    index = CoreBlockIndex(text)
+                    self._structure_sources[editor] = source
+                    self._structure_indices[editor] = index
+                    editor.set_grammar_issue_lines([
+                        bisect_right(source.python_line_starts, pair.open_start)
+                        for pair in index.pairs if pair.broken
+                    ])
+            self._refresh_grammar_dialog_for_current_tab()
+        self._update_edit_mode_indicator()
+        self._rebuild_insert_tag_menu()
+
+    def _update_edit_mode_indicator(self) -> None:
+        """選択中のタブのモードと自動判定の結果を表示する。"""
+        editor = self._current_editor()
+        if editor is None:
+            return
+        mode = self._active_edit_mode()
+        selected = editor.edit_mode_override
+        text = self.translator.text
+        label = text(f"edit_mode.{mode.value}")
+        self.edit_mode_button.setText(text("edit_mode.auto_status", mode=label) if selected is EditMode.AUTO else label)
+        self.edit_mode_button.setToolTip(text("edit_mode.tooltip"))
+        self.edit_mode_button.setAccessibleName(text("edit_mode.tooltip"))
+        self.core_block_repair_action.setEnabled(mode in HTML_MODES)
+        for choice, action in self.edit_mode_actions.items():
+            action.setText(text(f"edit_mode.{choice.value}"))
+            action.setChecked(choice is selected)
 
     def _tab_title(self, editor: TextEditor) -> str:
         """指定エディターのタブのタイトルを返す。"""
@@ -1091,6 +1178,7 @@ class MainWindow(QMainWindow):
             save_file_path=None,
             encoding=self.tab_encodings.get(editor, self.default_encoding),
             modified=True,
+            edit_mode=self._edit_mode_for(editor) if self.tab_file_paths.get(editor) is not None else editor.edit_mode_override,
         )
         duplicate_editor.moveCursor(QTextCursor.MoveOperation.Start)
         self._save_unsaved_backup()
@@ -1114,6 +1202,7 @@ class MainWindow(QMainWindow):
             save_file_path=self.tab_file_paths.get(editor),
             encoding=self.tab_encodings.get(editor, self.default_encoding),
             modified=editor.document().isModified(),
+            edit_mode=editor.edit_mode_override,
         )
         new_window.show()
         self.tab_windows.append(new_window)
@@ -1457,6 +1546,7 @@ class MainWindow(QMainWindow):
         self._update_status_bar()
         self._update_wordpress_status_label()
         self._update_window_title()
+        self._update_edit_mode_indicator()
 
     def _rebuild_insert_tag_menu(self) -> None:
         """現在の言語と使用可能な定型項目からタグ挿入メニューを作り直す。"""
@@ -1464,14 +1554,13 @@ class MainWindow(QMainWindow):
         self.insert_tag_menu.setTitle(self.translator.text("action.insert_tag"))
         self._set_tag_menu_tooltips_visible(self.insert_tag_menu)
         self._populate_insert_tag_menu(self.insert_tag_menu)
+        self.insert_tag_menu.setEnabled(not self.insert_tag_menu.isEmpty())
+        self.insert_tag_picker_action.setEnabled(not self.insert_tag_menu.isEmpty())
 
     def _populate_insert_tag_menu(self, root_menu: QMenu) -> None:
         """タグ挿入メニューに定型項目のグループを追加する。"""
         self._set_tag_menu_tooltips_visible(root_menu)
-        for group in ordered_tag_snippet_groups(
-            self.current_save_file_path,
-            self._tag_dictionaries_path(),
-        ):
+        for group in self._tag_groups_for_active_mode():
             group_menu = root_menu.addMenu(self.translator.text(group.label_key))
             assert group_menu is not None
             self._set_tag_menu_tooltips_visible(group_menu)
@@ -1483,6 +1572,26 @@ class MainWindow(QMainWindow):
                     group.label_key,
                     group.snippets,
                 )
+
+    def _tag_groups_for_active_mode(self) -> tuple[TagSnippetGroup, ...]:
+        """有効なモードの挿入辞書を選び、既存のHTML系辞書は優先順を変える。"""
+        mode = self._active_edit_mode()
+        folder = self._tag_dictionaries_path()
+        if mode is EditMode.JAVASCRIPT:
+            try:
+                return (javascript_snippet_group(folder),)
+            except (OSError, TypeError, ValueError) as error:
+                LOGGER(error, "JavaScript insertion dictionary could not be loaded", level=LogLevel.WARNING)
+                return (javascript_snippet_group(),)
+        if mode not in HTML_MODES:
+            return ()
+        editor = self._current_editor()
+        # 未保存の自動タブでは、従来の挿入メニュー順を維持する。
+        preferred = INSERT_GROUP_BY_MODE.get(mode) if (
+            self.current_save_file_path is not None
+            or (editor is not None and editor.edit_mode_override is not EditMode.AUTO)
+        ) else None
+        return ordered_tag_snippet_groups(self.current_save_file_path, folder, preferred_group=preferred)
 
     def _populate_wordpress_tag_mode_menus(
         self,
@@ -1530,8 +1639,8 @@ class MainWindow(QMainWindow):
 
     def _create_tag_snippet_action(self, snippet: TagSnippet) -> QAction:
         """定型項目のラベル、ヒント、挿入処理を持つQActionを作る。"""
-        label = self.translator.text(snippet.label_key)
-        hint = self.translator.text(snippet.hint_key)
+        label = snippet.label or self.translator.text(snippet.label_key)
+        hint = snippet.hint or self.translator.text(snippet.hint_key)
         action = QAction(label, self)
         if self.hover_hints_enabled:
             action.setStatusTip(hint)
@@ -1554,7 +1663,19 @@ class MainWindow(QMainWindow):
     def _create_editor_context_menu(self) -> QMenu:
         """標準の操作とタグ挿入を含むエディター用メニューを作って返す。"""
         context_menu = self.editor.createStandardContextMenu()
+        mode = self._active_edit_mode()
+        if mode is EditMode.TEXT:
+            return context_menu
         context_menu.addSeparator()
+        if mode is EditMode.CSS:
+            css_menu = context_menu.addMenu(self.translator.text("action.css_insert"))
+            self._populate_css_insert_menu(css_menu)
+            return context_menu
+        if mode is EditMode.JAVASCRIPT:
+            snippet_menu = context_menu.addMenu(self.translator.text("action.insert_tag"))
+            self._populate_insert_tag_menu(snippet_menu)
+            context_menu.addAction(self.insert_tag_picker_action)
+            return context_menu
         paragraph_split_menu = QMenu(
             self.translator.text("paragraph_split.menu"),
             context_menu,
@@ -1599,7 +1720,8 @@ class MainWindow(QMainWindow):
 
     def _populate_css_insert_menu(self, menu: QMenu) -> None:
         """CSSの挿入項目を用途ごとのサブメニューに表示する。"""
-        menu.addAction(self.css_parameter_actions["style_attribute"])
+        if self._active_edit_mode() is not EditMode.CSS:
+            menu.addAction(self.css_parameter_actions["style_attribute"])
         for category in CSS_INSERT_CATEGORIES:
             snippets = [item for item in self.css_insert_snippets if item.category == category]
             if not snippets and category != "color":
@@ -1792,10 +1914,7 @@ class MainWindow(QMainWindow):
 
         self.tag_insert_dialog.set_hover_hints_enabled(self.hover_hints_enabled)
         self.tag_insert_dialog.set_snippet_groups(
-            ordered_tag_snippet_groups(
-                self.current_save_file_path,
-                self._tag_dictionaries_path(),
-            )
+            self._tag_groups_for_active_mode()
         )
         self.tag_insert_dialog.search_edit.clear()
         self.tag_insert_dialog.selected_snippet = None
@@ -1968,6 +2087,7 @@ class MainWindow(QMainWindow):
         try:
             dictionaries_path = self._resolve_user_dictionary_folder(user_dictionary_folder)
             tag_snippet_groups(dictionaries_path)
+            javascript_snippet_group(dictionaries_path)
             load_paragraph_insert_rule_book(dictionaries_path)
             load_css_insert_snippets(dictionaries_path)
             load_css_reference_extension(dictionaries_path)
@@ -2087,11 +2207,7 @@ class MainWindow(QMainWindow):
 
     def _apply_inline_color_preview(self, editor: TextEditor) -> None:
         """指定エディターに色見本の設定とファイル種別を反映する。"""
-        path = self.tab_file_paths.get(editor)
-        editor.set_inline_color_preview(
-            self.inline_color_preview_enabled,
-            stylesheet=path is not None and path.suffix.lower() == ".css",
-        )
+        editor.set_edit_mode(self._edit_mode_for(editor), self.inline_color_preview_enabled)
 
     def _choose_inline_color(self, editor: TextEditor, start: int, code: str) -> None:
         """選択パネルの確定時に、クリックした色だけを更新する。"""
@@ -2299,6 +2415,11 @@ class MainWindow(QMainWindow):
 
     def run_grammar_check(self) -> None:
         """現在の文書についてCSSまたはHTML・WordPressの文法を検査する。"""
+        if self._active_edit_mode() not in CHECKABLE_MODES:
+            message = self.translator.text("edit_mode.lint_unavailable")
+            self.statusBar().showMessage(message)
+            self._show_grammar_check_dialog_for_editor(self.editor, message, [])
+            return
         source_text = self.editor.toPlainText()
         messages = self._lint_document(source_text)
         if not messages:
@@ -2357,15 +2478,15 @@ class MainWindow(QMainWindow):
 
     def _lint_document(self, source_text: str) -> list[GrammarLintMessage]:
         """文書の形式に応じて文法チェッカーを実行する。"""
-        messages: list[GrammarLintMessage] = []
-        if (
-            self.current_save_file_path is not None
-            and self.current_save_file_path.suffix.lower() == ".css"
-        ):
-            messages.extend(lint_stylesheet(source_text, css_reference=self.css_reference))
-        else:
-            messages.extend(lint_html_typos(source_text, css_reference=self.css_reference))
-        return messages
+        return self._lint_source_for_mode(source_text, self._active_edit_mode())
+
+    def _lint_source_for_mode(self, source_text: str, mode: EditMode) -> list[GrammarLintMessage]:
+        """編集モードに対応する文法チェッカーを呼び出す。"""
+        if mode is EditMode.CSS:
+            return list(lint_stylesheet(source_text, css_reference=self.css_reference))
+        if mode in HTML_MODES:
+            return list(lint_html_typos(source_text, css_reference=self.css_reference))
+        return []
 
     def _sort_grammar_messages(
         self,
@@ -2471,8 +2592,12 @@ class MainWindow(QMainWindow):
         if self.grammar_check_dialog is None or not self.grammar_check_dialog.isVisible():
             return
 
-        result = self._load_current_grammar_lint_result()
         current_editor = self._current_editor()
+        if current_editor is not None and self._active_edit_mode() not in CHECKABLE_MODES:
+            self._set_grammar_check_dialog_document_label(current_editor)
+            self.grammar_check_dialog.set_result(self.translator.text("edit_mode.lint_unavailable"), [])
+            return
+        result = self._load_current_grammar_lint_result()
         if result is None or current_editor is None:
             if current_editor is not None:
                 current_editor.clear_grammar_issue_lines()
@@ -2529,12 +2654,17 @@ class MainWindow(QMainWindow):
         self.grammar_check_dialog.raise_()
         self.grammar_check_dialog.activateWindow()
 
-    def _confirm_save_after_grammar_check(self, save_data: str) -> bool:
+    def _confirm_save_after_grammar_check(self, save_data: str, save_file_path: Path | None = None) -> bool:
         """保存前の文法診断を確認し、保存を続けるか決める。"""
         if not self.html_typo_lint_enabled:
             return True
 
-        messages = self._lint_document(save_data)
+        mode = self._active_edit_mode()
+        destination_mode = resolve_edit_mode(self.editor.edit_mode_override, save_file_path) if save_file_path is not None else mode
+        messages = (
+            self._lint_document(save_data) if destination_mode is mode
+            else self._lint_source_for_mode(save_data, destination_mode)
+        )
         if not messages or all(message.severity == "info" for message in messages):
             self.editor.clear_grammar_issue_lines()
             return True
@@ -2946,7 +3076,7 @@ class MainWindow(QMainWindow):
         cursor_offset: int,
     ) -> None:
         """CSS宣言を既存のstyle属性かカーソル位置へ挿入する。"""
-        if self.current_save_file_path is not None and self.current_save_file_path.suffix.lower() == ".css":
+        if self._active_edit_mode() is EditMode.CSS:
             offset = len(declaration_text[:cursor_offset].encode("utf-16-le")) // 2
             self.insert_text_at_cursor(declaration_text, offset)
             return
@@ -3462,7 +3592,39 @@ class MainWindow(QMainWindow):
             "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
         }:
             name = f"_{name}"
-        return name if Path(name).suffix else f"{name}.md"
+        return name
+
+    def _configure_save_file_types(self, dialog: QFileDialog) -> None:
+        """保存形式と、選択に対応する既定の拡張子を設定する。"""
+        formats = {
+            EditMode.MARKDOWN: ("md", "markdown"),
+            EditMode.TEXT: ("txt",),
+            EditMode.WORDPRESS: ("wp_html", "wp.html"),
+            EditMode.HTML: ("html", "htm"),
+            EditMode.CSS: ("css",),
+            EditMode.JAVASCRIPT: ("js", "mjs", "cjs"),
+        }
+        suffix_by_filter = {
+            f"{self.translator.text(f'edit_mode.{mode.value}')} (*.{suffix})": suffix
+            for mode, suffixes in formats.items()
+            for suffix in suffixes
+        }
+        all_files = self.translator.text("dialog.save_all_files") + " (*)"
+        suffix_by_filter[all_files] = ""
+
+        current_path = self.current_save_file_path
+        initial_filter = next(iter(suffix_by_filter))
+        if current_path is not None:
+            name = current_path.name.lower()
+            initial_filter = next(
+                (label for label, suffix in suffix_by_filter.items()
+                 if suffix and name.endswith(f".{suffix}")),
+                all_files,
+            )
+        dialog.setNameFilters(list(suffix_by_filter))
+        dialog.selectNameFilter(initial_filter)
+        dialog.setDefaultSuffix(suffix_by_filter[initial_filter])
+        dialog.filterSelected.connect(lambda label: dialog.setDefaultSuffix(suffix_by_filter[label]))
 
     def _get_save_file_path(self) -> tuple[Path | None, str]:
         """保存先の画面を表示し、選択されたパスと文字コードを返す。"""
@@ -3470,6 +3632,7 @@ class MainWindow(QMainWindow):
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setFileMode(QFileDialog.FileMode.AnyFile)
         dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+        self._configure_save_file_types(dialog)
         dialog.selectFile(
             self.current_save_file_path.name
             if self.current_save_file_path
@@ -3506,7 +3669,7 @@ class MainWindow(QMainWindow):
     def _save_to_path(self, save_file_path: Path) -> bool:
         """現在の本文を指定パスに保存し、成功した場合はTrueを返す。"""
         save_data = self.editor.toPlainText()
-        if not self._confirm_save_after_grammar_check(save_data):
+        if not self._confirm_save_after_grammar_check(save_data, save_file_path):
             return False
 
         try:
@@ -4583,6 +4746,8 @@ class MainWindow(QMainWindow):
         self, editor: TextEditor, qt_position: int, removed: int, added: int
     ) -> None:
         """文書の編集箇所の周辺にあるWordPressコメントの対応を検査する。"""
+        if self._edit_mode_for(editor) not in HTML_MODES:
+            return
         source = self._structure_sources.get(editor)
         if source is None:
             block = editor.document().findBlock(qt_position)

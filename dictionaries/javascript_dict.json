@@ -1,0 +1,5 @@
+[
+  {"label_key":"tag.javascript.const","hint_key":"tag.hint.javascript.const","template":"const {cursor} = {selection};"},
+  {"label_key":"tag.javascript.function","hint_key":"tag.hint.javascript.function","template":"function {cursor}() {\n    {selection}\n}"},
+  {"label_key":"tag.javascript.log","hint_key":"tag.hint.javascript.log","template":"console.log({selection}{cursor});"}
+]

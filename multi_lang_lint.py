@@ -18,7 +18,7 @@ STANDARD_FILE_NAMES = (
 )
 
 REFERENCE_FILE_CONTRACTS = {
-    "standard_javascript.json": ("language_id", "javascript", ()),
+    "standard_javascript.json": ("language_id", "javascript", ("extensions", "keywords", "literals")),
     "standard_textscript.json": ("language_id", "textscript", ()),
     "standard_css.json": (
         "language_id",

@@ -35,7 +35,9 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 
+from editor.edit_mode import HTML_MODES, EditMode
 from editor.inline_color import ColorContext, find_colors
+from editor.javascript_syntax import JavaScriptState, javascript_spans
 from editor.line_number_area import LineNumberArea
 from editor.search_marker_area import SearchMarkerArea
 from search.search_engine import SearchMatch
@@ -73,12 +75,22 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         """HTMLのタグとコメントを色付けする書式を初期化する。"""
         super().__init__(document)
         self.enabled = True
+        self.javascript = False
         self.inline_color_enabled = False
         self.stylesheet = False
         self.tag_format = QTextCharFormat()
         self.tag_format.setForeground(QColor("#0b5cad"))
         self.comment_format = QTextCharFormat()
         self.comment_format.setForeground(QColor("#667085"))
+        self.string_format = QTextCharFormat()
+        self.number_format = QTextCharFormat()
+        self.set_script_background("#ffffff")
+
+    def set_script_background(self, color_code: str) -> None:
+        """現在の背景色に合わせてJavaScriptの補助色を設定する。"""
+        dark = QColor(color_code).lightness() < 128
+        self.string_format.setForeground(QColor("#a5d6a7" if dark else "#17663e"))
+        self.number_format.setForeground(QColor("#ffcc80" if dark else "#8b4500"))
 
     def set_tag_color(self, color_code: str) -> None:
         """HTMLタグの色を設定するメソッド"""
@@ -102,6 +114,9 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
     def highlightBlock(self, text: str) -> None:  # pylint: disable=invalid-name
         """HTMLの色付けと、色見本用の表示幅を更新する。"""
         previous = max(self.previousBlockState(), 0)
+        if self.javascript:
+            self._highlight_javascript(text, previous)
+            return
         self._highlight_html(text, previous & 7)
         if not self.inline_color_enabled:
             if self.currentBlockUserData() is not None:
@@ -130,6 +145,25 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
             self.setCurrentBlockUserData(InlineColorData(offsets))
         elif self.currentBlockUserData() is not None:
             self.setCurrentBlockUserData(None)  # pyright: ignore[reportArgumentType]
+
+    def _highlight_javascript(self, text: str, previous: int) -> None:
+        """字句の色と次行の状態を更新し、HTMLの表示データを破棄する。"""
+        if self.currentBlockUserData() is not None:
+            self.setCurrentBlockUserData(None)  # pyright: ignore[reportArgumentType]
+        state = JavaScriptState(previous) if previous in set(JavaScriptState) else JavaScriptState.NORMAL
+        spans, state = javascript_spans(text, state)
+        self.setCurrentBlockState(state)
+        if not spans:
+            return
+        offsets = [0]
+        for character in text:
+            offsets.append(offsets[-1] + (2 if ord(character) > 0xffff else 1))
+        formats = {
+            "keyword": self.tag_format, "literal": self.number_format, "number": self.number_format,
+            "comment": self.comment_format, "string": self.string_format,
+        }
+        for start, end, category in spans:
+            self.setFormat(offsets[start], offsets[end] - offsets[start], formats[category])
 
     def _highlight_html(self, text: str, state: int) -> None:
         """テキストブロックを強調表示するメソッド"""
@@ -197,6 +231,7 @@ class TextEditor(QPlainTextEdit):
     def __init__(self) -> None:
         """編集欄、左右の補助欄、検索や表示のイベントを初期化する。"""
         super().__init__()
+        self.edit_mode_override = EditMode.AUTO
         self.line_number_area = LineNumberArea(self)
         self.search_marker_area = SearchMarkerArea(self)
         self.line_number_area.installEventFilter(self)
@@ -230,6 +265,7 @@ class TextEditor(QPlainTextEdit):
 
         self.setFont(QFont("Consolas", 11))
         self._apply_editor_colors()
+        self.html_highlighter.set_script_background(self.editor_background_color)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self.blockCountChanged.connect(self.update_line_number_area_width)
@@ -461,6 +497,18 @@ class TextEditor(QPlainTextEdit):
             event.accept()
             return
         super().mousePressEvent(event)
+
+    def set_edit_mode(self, mode: EditMode, show_swatches: bool) -> None:
+        """タブの言語に合う色付けと色見本を一度に反映する。"""
+        highlighter = self.html_highlighter
+        current = (highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled)
+        target = (mode in HTML_MODES, mode is EditMode.JAVASCRIPT, mode is EditMode.CSS,
+                  show_swatches and (mode in HTML_MODES or mode is EditMode.CSS))
+        if current == target:
+            return
+        highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled = target
+        highlighter.rehighlight()
+        self.viewport().update()
 
     def set_inline_color_preview(self, enabled: bool, *, stylesheet: bool) -> None:
         """設定変更とファイル形式の変更を表示に反映する。"""

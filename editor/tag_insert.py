@@ -8,6 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from editor.edit_mode import javascript_reference
+from portable_runtime import bundled_base_dir
+
 SELECTION_PLACEHOLDER = "{selection}"
 CURSOR_PLACEHOLDER = "{cursor}"
 VALID_PLACEHOLDERS = {"selection", "cursor"}
@@ -49,6 +52,7 @@ WORDPRESS_HIGH_SECURITY_LABEL_KEYS = {
     "tag.wordpress.columns_3_text_block",
 }
 WORDPRESS_DICTIONARY_FILE_NAME = "wordpress_html_dict.json"
+JAVASCRIPT_DICTIONARY_FILE_NAME = "javascript_dict.json"
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,8 @@ class TagSnippet:
     template: str
     parameters: tuple[TagSnippetParameter, ...] = ()
     default_selection: str = ""
+    label: str = ""
+    hint: str = ""
 
     def render(self, selected_text: str) -> tuple[str, int]:
         """テンプレートに選択文字列を入れ、挿入後のカーソル位置を返す。"""
@@ -116,10 +122,12 @@ def tag_snippet_groups(
 def ordered_tag_snippet_groups(
     save_file_path: Path | None,
     dictionaries_path: Path | None = None,
+    *,
+    preferred_group: str | None = None,
 ) -> tuple[TagSnippetGroup, ...]:
     """ファイル形式に適したグループを優先して返す。"""
     groups = tag_snippet_groups(dictionaries_path)
-    preferred_label_key = _preferred_group_label_key(save_file_path)
+    preferred_label_key = preferred_group or _preferred_group_label_key(save_file_path)
     if preferred_label_key is None:
         return groups
     return tuple(
@@ -128,6 +136,19 @@ def ordered_tag_snippet_groups(
             key=lambda group: 0 if group.label_key == preferred_label_key else 1,
         )
     )
+
+
+def javascript_snippet_group(user_folder: Path | None = None) -> TagSnippetGroup:
+    """JavaScriptのユーザー辞書を優先して読み込み、表示キーを検証する。"""
+    reference = javascript_reference()
+    bundled = bundled_base_dir()
+    file_name = reference["snippet_dictionary"]
+    load_file_path = user_folder / file_name if user_folder is not None else bundled / "dictionaries" / file_name
+    if not load_file_path.is_file():
+        load_file_path = bundled / "dictionaries" / file_name
+    group = TagSnippetGroup(reference["display_group"], _load_snippets_from_json(load_file_path, allow_literals=True))
+    _validate_translation_keys((group,), bundled / "resources")
+    return group
 
 
 def wordpress_tag_snippet(
@@ -354,7 +375,7 @@ def _wordpress_category_key(label_key: str) -> str:
     return "tag.category.utility"
 
 
-def _load_snippets_from_json(load_file_path: Path) -> tuple[TagSnippet, ...]:
+def _load_snippets_from_json(load_file_path: Path, *, allow_literals: bool = False) -> tuple[TagSnippet, ...]:
     """JSONから定型文を読み込み、項目を検証する。"""
     load_data = json.loads(load_file_path.read_text(encoding="utf-8"))
     if not isinstance(load_data, list):
@@ -368,15 +389,16 @@ def _load_snippets_from_json(load_file_path: Path) -> tuple[TagSnippet, ...]:
                 "Dictionary item must be an object: "
                 f"{_dictionary_item_context(load_file_path, index)}"
             )
-        snippet = _snippet_from_dict(item, load_file_path, index)
-        if snippet.label_key in seen_label_keys:
+        snippet = _snippet_from_dict(item, load_file_path, index, allow_literals=allow_literals)
+        key = snippet.label_key or snippet.label
+        if key in seen_label_keys:
             raise ValueError(
                 "Dictionary item has duplicated label_key "
-                f"{snippet.label_key!r}: "
+                f"{key!r}: "
                 f"{_dictionary_item_context(load_file_path, index)} "
-                f"(first seen at item #{seen_label_keys[snippet.label_key]})"
+                f"(first seen at item #{seen_label_keys[key]})"
             )
-        seen_label_keys[snippet.label_key] = index
+        seen_label_keys[key] = index
         snippets.append(snippet)
     return tuple(snippets)
 
@@ -385,9 +407,17 @@ def _snippet_from_dict(
     item: dict[str, Any],
     load_file_path: Path,
     index: int,
+    *,
+    allow_literals: bool = False,
 ) -> TagSnippet:
     """辞書項目の値を検証して定型文に変換する。"""
     context = _dictionary_item_context(load_file_path, index)
+    if allow_literals and "label" in item:
+        label, hint, template = item.get("label"), item.get("hint", ""), item.get("template")
+        if not isinstance(label, str) or not label.strip() or not isinstance(hint, str) or not isinstance(template, str) or not template:
+            raise ValueError(f"Dictionary item requires a label and template: {context}")
+        _validate_template_placeholders(template, context)
+        return TagSnippet("", "", template, label=label, hint=hint)
     missing_keys = [
         key for key in ("label_key", "hint_key", "template") if key not in item
     ]
@@ -536,6 +566,7 @@ def _validate_translation_keys(
         for group in groups
         for snippet in group.snippets
         for key in (snippet.label_key, snippet.hint_key)
+        if key
     } | {
         parameter.description_key
         for group in groups

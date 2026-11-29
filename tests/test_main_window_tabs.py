@@ -10,7 +10,9 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QMessageBox
 
 import main as main_module
 from main import MainWindow
@@ -46,6 +48,48 @@ def test_new_file_adds_tab_without_clearing_current_text(
     assert first_editor is not None
     assert first_editor.toPlainText() == "first document"
     assert window.editor.toPlainText() == ""
+
+
+@pytest.mark.parametrize(
+    ("file_type", "file_name", "saved_name"),
+    [
+        ("*.md", "draft", "draft.md"),
+        ("*.css", "draft", "draft.css"),
+        ("*.wp.html", "draft", "draft.wp.html"),
+        ("*.js", "draft.custom", "draft.custom"),
+        ("*", "draft", "draft"),
+    ],
+)
+def test_save_dialog_uses_the_selected_extension(
+    app: QApplication,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    file_type: str,
+    file_name: str,
+    saved_name: str,
+) -> None:
+    """保存ダイアログでの形式変更と、明示した拡張子を検証する。"""
+    _ = app
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+
+    def select_file_type(dialog: QFileDialog) -> int:
+        """ファイルの種類をキー操作で選び、名前を指定して保存する。"""
+        type_combo = dialog.findChild(QComboBox, "fileTypeCombo")
+        assert type_combo is not None
+        assert dialog.defaultSuffix() == "md"
+        while not type_combo.currentText().endswith(f"({file_type})"):
+            old_index = type_combo.currentIndex()
+            QTest.keyClick(type_combo, Qt.Key.Key_Down)
+            assert type_combo.currentIndex() != old_index
+        dialog.setDirectory(str(tmp_path))
+        dialog.selectFile(file_name)
+        dialog.accept()
+        assert dialog.result() == QFileDialog.DialogCode.Accepted
+        return dialog.result()
+
+    monkeypatch.setattr(QFileDialog, "exec", select_file_type)
+    selected_path, _ = window._get_save_file_path()
+    assert selected_path == tmp_path / saved_name
 
 
 def test_main_window_uses_config_json_by_default(

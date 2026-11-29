@@ -10,6 +10,20 @@ the candidate and writes a user copy in `user_dictionaries/` beside the app,
 or in the user dictionary folder configured in Options. The bundled copy and
 Linter references (`lint_reference.json` and `standards/`) are not edited.
 
+## JavaScript insertion dictionary
+
+JavaScript tabs use `javascript_dict.json`. Edit it in **Edit insertion
+dictionaries** to save a user copy. The existing `label_key` and `hint_key`
+format is supported. New entries may also use a literal `label` and optional
+`hint`. For example:
+
+```json
+{"label": "Console log", "hint": "Log the selected expression", "template": "console.log({selection}{cursor});"}
+```
+
+File extensions and syntax-coloring keywords are defined in
+`standards/standard_javascript.json`. The standard file is bundled with the app.
+
 ## CSS dictionaries
 
 `css_insert_dict.json` is an array of declarations for **Insert CSS**. Use a

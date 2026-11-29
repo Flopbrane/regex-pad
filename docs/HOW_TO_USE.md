@@ -54,13 +54,16 @@ visible whitespace depend on your settings.
 | Create a document | **File > New**, `Ctrl+N` |
 | Open a document in a tab | **File > Open**, `Ctrl+O` |
 | Save the active document | **File > Save**, `Ctrl+S` |
-| Choose a destination or output encoding | **File > Save As**, `Ctrl+Shift+S` |
+| Choose a destination, file type, or output encoding | **File > Save As**, `Ctrl+Shift+S` |
 | Reload from disk | **File > Reload**, or **Reload with Encoding** |
 | Close, duplicate, or move a tab | Right-click its tab label |
 
 The main title bar shows the active file's full path by default. Toggle this in
 **Options > View > Show full file path in title bar**. For an untitled tab,
-Save suggests a `.md` filename based on the first line; edit it before confirming.
+Save suggests a filename based on the first line and selects Markdown (.md).
+Choose an extension under **Files of type**. If you enter only a base name, the
+selected extension is appended. An extension you type is kept. Choose
+**All files** to save a name without an extension.
 
 An asterisk (`*`) on a tab/title indicates unsaved changes. Save explicitly
 when you want the original document updated; automatic recovery copies do not
@@ -203,6 +206,19 @@ selection/visible scope, or the whole document when no scope is enabled.
 It changes document text when selected; inspect the result and use Undo as
 needed. The Exclude field belongs to search/replace and does not protect text
 from this separate transformation.
+
+## Per-tab edit modes
+
+Click the edit mode in the status bar to change the active tab. **Automatic**
+recognizes WordPress HTML, HTML, CSS, Markdown, and JavaScript by extension.
+An unsaved tab starts in WordPress HTML mode, and an unrecognized extension
+uses plain text. **Save As** re-evaluates automatic mode. A manual choice stays
+with that tab while it is open.
+
+JavaScript mode gives `.js`, `.mjs` and `.cjs` basic syntax colors and
+insertion snippets. Edit `javascript_dict.json` in the preset editor's
+dictionary editor to customize them. JavaScript and plain text have no grammar
+checker. The JavaScript colorizer treats template literals as strings.
 
 ## Tags, CSS, and article conversion
 

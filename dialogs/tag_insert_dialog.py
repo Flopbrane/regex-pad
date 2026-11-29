@@ -79,8 +79,8 @@ class TagInsertDialog(QDialog):
             for snippet in group.snippets:
                 category_key = tag_snippet_category_key(group.label_key, snippet)
                 category_label = self.translator.text(category_key)
-                snippet_label = self.translator.text(snippet.label_key)
-                hint = self.translator.text(snippet.hint_key)
+                snippet_label = snippet.label or self.translator.text(snippet.label_key)
+                hint = snippet.hint or self.translator.text(snippet.hint_key)
                 label = f"{group_label} / {category_label} / {snippet_label}"
                 self.choices.append(
                     TagSnippetChoice(

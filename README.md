@@ -50,7 +50,7 @@ No commercial Qt entitlement or completed dependency-source delivery is assumed.
 
 | Area | Available tools |
 |---|---|
-| Editing | Multiple tabs/windows, Undo/Redo, encoding selection, rectangular copy |
+| Editing | Multiple tabs/windows, per-tab edit mode, Undo/Redo, encoding selection, rectangular copy |
 | Search and replace | Python `re`, exclusions, selection/visible scopes, highlights, replacement preview |
 | Regex assistance | Insertion menu, recipes, English/Japanese reference, syntax feedback |
 | HTML and CSS | Tag/CSS insertion, text/background color palettes, multiline tag highlighting |
@@ -61,7 +61,8 @@ No commercial Qt entitlement or completed dependency-source delivery is assumed.
 Regular expression search and replacement use Python's standard-library `re` module.
 The main title bar shows the active file's full path by default. Turn it off under
 **Options > View > Show full file path in title bar**. When saving an untitled tab,
-the first line appears as an editable `.md` filename suggestion.
+the first line appears as an editable filename suggestion. For a name without
+an extension, the save dialog adds the extension selected under **Files of type**.
 Selected-text search keeps the editor's actual selection when the scope option is
 switched off. Closing Find / Replace clears its markers but retains its input fields
 and checkboxes when reopened. Find brings the current match near the center of
@@ -117,6 +118,12 @@ Text outside the matches remains unchanged. The period option applies only when
 the original match is one circled number from `①` through `⑳`, and only with
 NFKC or NFKD. Compatibility normalization can change visual distinctions, so
 preview the matches and use Undo if the selected form is not appropriate.
+
+## Edit modes
+
+Use the status-bar mode button to switch the active tab. Automatic mode uses
+the file extension. JavaScript files use a dedicated insertion dictionary and
+basic syntax highlighting for keywords, literals, strings, and comments.
 
 ## Search/Replace Presets (current source build)
 

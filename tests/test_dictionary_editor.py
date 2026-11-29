@@ -42,7 +42,7 @@ def test_only_supported_dictionaries_are_editable(tmp_path: Path) -> None:
     service = DictionaryEditService(tmp_path)
     assert set(EDITABLE_DICTIONARIES) == {
         "html_dict.json", "markdown_dict.json", "wordpress_html_dict.json",
-        "paragraph_insert_dict.json", "css_insert_dict.json", "css_reference_extension.json",
+        "paragraph_insert_dict.json", "css_insert_dict.json", "css_reference_extension.json", "javascript_dict.json",
     }
     for name in ("lint_reference.json", "standards/standard_css.json", "standards/core_blocks.json", "../html_dict.json"):
         with pytest.raises(DictionaryEditError, match="not editable"):

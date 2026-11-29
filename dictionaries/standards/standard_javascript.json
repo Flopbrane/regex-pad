@@ -1,8 +1,19 @@
 {
   "language_id": "javascript",
   "display_name": "JavaScript",
-  "status": "placeholder",
+  "status": "active",
+  "source": "https://tc39.es/ecma262/2026/multipage/ecmascript-language-lexical-grammar.html",
   "extensions": [".js", ".mjs", ".cjs"],
+  "display_group": "tag.group.javascript",
+  "snippet_dictionary": "javascript_dict.json",
+  "keywords": [
+    "await", "break", "case", "catch", "class", "const", "continue", "debugger",
+    "default", "delete", "do", "else", "enum", "export", "extends", "finally",
+    "for", "function", "if", "import", "in", "instanceof", "let", "new",
+    "return", "super", "switch", "this", "throw", "try", "typeof", "var",
+    "void", "while", "with", "yield"
+  ],
+  "literals": ["true", "false", "null"],
   "allowed_placeholders": ["selection", "cursor"],
   "snippet_fields": ["label", "label_key", "hint", "hint_key", "template", "category"]
 }
