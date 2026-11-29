@@ -107,10 +107,15 @@ def apply_repairs(document: QTextDocument, source: str, repairs: list[RepairCand
         return False
     cursor = QTextCursor(document)
     positions: list[tuple[int, int, str]] = []
+    conflict_groups: set[tuple[int, str]] = set()
     previous_end = qt_end = 0
     for repair in sorted(repairs, key=lambda item: item.start):
-        if not (previous_end <= repair.start < repair.end <= len(source)):
+        if not repair.can_apply or not (previous_end <= repair.start < repair.end <= len(source)):
             return False
+        if repair.conflict_group is not None:
+            if repair.conflict_group in conflict_groups:
+                return False
+            conflict_groups.add(repair.conflict_group)
         qt_start = qt_end + len(source[previous_end:repair.start].encode("utf-16-le")) // 2
         qt_end = qt_start + len(repair.before.encode("utf-16-le")) // 2
         if qt_end >= document.characterCount():

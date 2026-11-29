@@ -67,6 +67,7 @@ from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
 
 from config import default_config_path, migrate_legacy_settings_if_needed
 from dialogs.core_block_repair_controller import repair_core_blocks
+from dialogs.core_block_repair_dialog import CoreBlockRepairDialog
 from dialogs.dictionary_editor_dialog import DictionaryEditorDialog
 from dialogs.find_replace_dialog import FindReplaceDialog
 from dialogs.grammar_check_dialog import GrammarCheckDialog
@@ -1416,6 +1417,8 @@ class MainWindow(QMainWindow):
         self.find_action.setText(self.translator.text("action.find_replace"))
         self.grammar_check_action.setText(self.translator.text("action.grammar_check"))
         self.core_block_repair_action.setText(self.translator.text("core_repair.title"))
+        for repair_dialog in self.findChildren(CoreBlockRepairDialog):
+            repair_dialog.apply_language()
         self.unicode_character_info_action.setText(
             self.translator.text("action.unicode_character_info")
         )

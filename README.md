@@ -159,6 +159,9 @@ attributes, Group and Paragraph attributes derived from inline CSS, and
 verified classes and attributes on Button links and Accordion toggles.
 Leave the repair window open while editing and use **Recheck** to refresh
 stale results. Applying repairs refreshes the remaining candidates automatically.
+For supported conflicts, choose whether to match JSON to HTML or HTML to JSON.
+Reference rows display the evidence and stay read-only. Switching the app
+language updates the open repair window and keeps the selection.
 
 Choose **Search > Grammar Check** (`F7`) to see **Error**, **Warning**, and **Info**
 findings for the active tab. Click a result to visit its line, edit the source,

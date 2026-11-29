@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 import re
 from bisect import bisect_left, bisect_right
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from html import escape
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, Literal
 
 from search.css_lint import lint_inline_style, parse_inline_style_values
 from search.html_typo_lint import (
@@ -34,6 +34,7 @@ _MISSING = object()
 _JSON_DECODER = json.JSONDecoder()
 
 _Tag = tuple[int, str, str, dict[str, str]]
+_Evidence = Literal["verified", "advisory", "unsupported"]
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,14 @@ class RepairCandidate:
     reason: str
     preview_before: str | None = None
     preview_after: str | None = None
+    evidence_level: _Evidence = "verified"
+    evidence: tuple[str, ...] = ()
+    conflict_group: tuple[int, str] | None = None
+
+    @property
+    def can_apply(self) -> bool:
+        """文書へ適用できる候補かを返す。"""
+        return self.evidence_level == "verified" and self.before != self.after
 
     @property
     def end(self) -> int:
@@ -340,10 +349,9 @@ def _tag_repairs(
     return candidates
 
 
-def _extend_json_object(raw: str, additions: dict[str, Any]) -> str:
-    """既存JSONの表記を残し、足りないキーだけを該当オブジェクトに追記する。"""
-    edits: list[tuple[int, int, str]] = []
-    missing = additions.copy()
+def _json_value_spans(raw: str) -> dict[str, tuple[int, int]]:
+    """検証済みJSONオブジェクトの直下の値の範囲を求める。"""
+    spans: dict[str, tuple[int, int]] = {}
     cursor = 1
     while cursor < len(raw) - 1:
         key_start = cursor + len(raw[cursor:]) - len(raw[cursor:].lstrip())
@@ -353,12 +361,21 @@ def _extend_json_object(raw: str, additions: dict[str, Any]) -> str:
         value_start = raw.index(":", key_end) + 1
         value_start += len(raw[value_start:]) - len(raw[value_start:].lstrip())
         _, value_end = _JSON_DECODER.raw_decode(raw, value_start)
-        if key in missing:
-            edits.append((value_start, value_end, _extend_json_object(raw[value_start:value_end], missing.pop(key))))
+        spans[key] = value_start, value_end
         cursor = value_end + len(raw[value_end:]) - len(raw[value_end:].lstrip())
         if raw[cursor] != ",":
             break
         cursor += 1
+    return spans
+
+
+def _extend_json_object(raw: str, additions: dict[str, Any]) -> str:
+    """既存JSONの表記を残し、足りないキーだけを該当オブジェクトに追記する。"""
+    edits: list[tuple[int, int, str]] = []
+    missing = additions.copy()
+    for key, (start, end) in _json_value_spans(raw).items():
+        if key in missing:
+            edits.append((start, end, _extend_json_object(raw[start:end], missing.pop(key))))
     if missing:
         closing = len(raw[:-1].rstrip())
         comma = "," if raw[1:closing].strip() else ""
@@ -378,6 +395,204 @@ def _json_repair(block: _Block, line: int, additions: dict[str, Any], details: t
         start = len(opening[:-3].rstrip())
         after = opening[:start] + " " + json.dumps(additions, separators=(",", ":")) + opening[start:]
     return RepairCandidate(block.name, line, block.start, opening, after, details, reason)
+
+
+def _existing_json_span(raw: str, path: str) -> tuple[int, int] | None:
+    """ドット区切りのパスにある既存JSON値の文字範囲を返す。"""
+    start, end = 0, len(raw)
+    for key in path.split("."):
+        if not raw[start:end].startswith("{"):
+            return None
+        span = _json_value_spans(raw[start:end]).get(key)
+        if span is None:
+            return None
+        start, end = start + span[0], start + span[1]
+    return start, end
+
+
+def _point_repair(
+    block: _Block, line: int, position: int, raw: str, span: tuple[int, int],
+    value: str, details: tuple[str, ...], reason: str, group: tuple[int, str],
+) -> RepairCandidate:
+    """変更する値だけを置き換え、プレビューには周囲の原文も表示する。"""
+    start, end = span
+    return RepairCandidate(
+        block.name, line, position + start, raw[start:end], value, details, reason,
+        raw, raw[:start] + value + raw[end:], conflict_group=group,
+    )
+
+
+def _conflict_repairs(
+    block: _Block, line: int, path: str, json_value: str | float, html_value: str,
+    position: int, raw: str, html_span: tuple[int, int] | None,
+    html_replacement: str, json_replacement: str | int | None, level: _Evidence,
+) -> list[RepairCandidate]:
+    """同じ不一致の二案をまとめ、片側でも安全に書けなければ参考表示にする。"""
+    group = block.start, path
+    details = (f"{path} (JSON): {json_value}", f"HTML: {html_value}")
+    opening = block.opening.group()
+    json_start = block.opening.start(3)
+    json_span = _existing_json_span(block.opening[3], path) if json_start >= 0 else None
+    if level != "verified" or html_span is None or json_span is None or json_replacement is None:
+        return [RepairCandidate(
+            block.name, line, position, "", "", details, "review_conflict",
+            preview_before=f"{opening}\n{raw}",
+            evidence_level="advisory" if level == "verified" else level, conflict_group=group,
+        )]
+    return [
+        _point_repair(
+            block, line, block.start, opening, (json_start + json_span[0], json_start + json_span[1]),
+            json.dumps(json_replacement), details, "prefer_html", group,
+        ),
+        _point_repair(
+            block, line, position, raw, html_span, html_replacement, details, "prefer_json", group,
+        ),
+    ]
+
+
+def _literal_attribute_offset(raw: str, key: str, value: str) -> int | None:
+    """原文と解釈後の値が一致する引用済み属性の開始位置を返す。"""
+    tag = re.match(r"<[^\s/>]+", raw)
+    if tag is None:
+        return None
+    cursor = tag.end()
+    while (match := ATTRIBUTE.match(raw, cursor)) is not None:
+        if match[1].lower() == key:
+            for group in (2, 3):
+                if match[group] == value:
+                    return match.start(group)
+            return None
+        cursor = match.end()
+    return None
+
+
+def _css_conflict_level(
+    data: dict[str, Any], style: dict[str, str], mappings: dict[str, Any], key: str, unambiguous: bool,
+) -> _Evidence:
+    """同系統に短縮形・重複・全体指定がある場合は参考候補に制限する。"""
+    family = key.split("-")[0]
+    if not unambiguous or "all" in style or any(
+        name.split("-")[0] == family and name not in mappings for name in style
+    ):
+        return "advisory"
+    if family == "border" and key.endswith("-width"):
+        sides = ("top", "right", "bottom", "left")
+        if key == "border-width" and any(
+            f"border-{side}-width" in style or _nested(data, f"style.border.{side}.width") is not _MISSING
+            for side in sides
+        ):
+            return "advisory"
+        if key != "border-width" and ("border-width" in style or _nested(data, "style.border.width") is not _MISSING):
+            return "advisory"
+    return "verified"
+
+
+def _reverse_conflict_value(key: str, value: str) -> str | None:
+    """保存例で照合できるCSS値だけをJSONの表記に戻す。"""
+    if key.startswith(("margin-", "padding-")) and (preset := SPACING_PRESET.fullmatch(value)):
+        return f"var:preset|spacing|{preset[1]}"
+    return value if REVERSE_LENGTH.fullmatch(value) else None
+
+
+def _css_conflicts(
+    block: _Block, line: int, element: _Tag, data: dict[str, Any], target: str,
+) -> list[RepairCandidate]:
+    """検証した長さの競合について、JSONとCSSのどちらを採るか提示する。"""
+    position, _, raw, attrs = element
+    style_text = attrs.get("style", "")
+    rule = WORDPRESS_SERIALIZATION_RULES.get(block.name, {})
+    mappings = {
+        item["css_property"]: item for item in rule.get("style_rules", [])
+        if item.get("html_target", "root") == target
+    }
+    if not mappings or not style_text or "{cursor}" in style_text:
+        return []
+    style = parse_inline_style_values(style_text)
+    if not style:
+        return []
+    style_offset = _literal_attribute_offset(raw, "style", style_text)
+    # Complex tokens may contain a semicolon followed by text that resembles a declaration.
+    plain_style = re.sub(r"var\(--wp--preset--[a-z0-9-]+--[a-z0-9-]+\)", "", style_text)
+    unambiguous = (
+        style_offset is not None
+        and re.search(r"""['"()\\]|/\*""", plain_style) is None
+        and _style_values(style_text) is not None
+    )
+    candidates: list[RepairCandidate] = []
+    for key, mapping in mappings.items():
+        path = mapping["json_path"]
+        actual = style.get(key)
+        expected = _nested(data, path)
+        if (
+            not actual or isinstance(expected, bool) or not isinstance(expected, (str, int, float))
+            or key.endswith("-color") or key == "text-decoration"
+        ):
+            continue
+        proposed = _css_value(mapping, data)
+        if actual == (proposed or str(expected).strip()):
+            continue
+        reverse = _reverse_conflict_value(key, actual)
+        supported_property = (
+            (block.name == "group" and key.startswith(("margin-", "padding-", "border-")))
+            or (block.name in {"paragraph", "button"} and key.startswith("border-") and key.endswith("-width"))
+        )
+        level = (
+            _css_conflict_level(data, style, mappings, key, unambiguous)
+            if supported_property and proposed is not None and _reverse_conflict_value(key, proposed) is not None and reverse is not None
+            else "unsupported"
+        )
+        span = None
+        if style_offset is not None and unambiguous:
+            matches = list(re.finditer(
+                rf"(?:^|;)\s*{re.escape(key)}\s*:\s*({re.escape(actual)})(?=\s*(?:;|$))",
+                style_text, flags=re.IGNORECASE,
+            ))
+            if len(matches) == 1:
+                start, end = matches[0].span(1)
+                span = style_offset + start, style_offset + end
+        candidates.extend(_conflict_repairs(
+            block, line, path, expected, f"{key}: {actual}", position, raw, span,
+            proposed or "", reverse, level,
+        ))
+    return candidates
+
+
+def _font_size_conflicts(
+    block: _Block, line: int, element: _Tag, data: dict[str, Any], target: str,
+) -> list[RepairCandidate]:
+    """確認済みの文字サイズクラスを、同じ候補グループの二方向で比較する。"""
+    position, _, raw, attrs = element
+    value = data.get("fontSize")
+    rule = WORDPRESS_SERIALIZATION_RULES.get(block.name, {})
+    mapping = next((
+        item for item in rule.get("attribute_class_rules", [])
+        if item["json_path"] == "fontSize" and item.get("html_target", "root") == target
+    ), None)
+    paragraph_preset = block.name == "paragraph" and target == "root"
+    if mapping is None and not paragraph_preset:
+        return []
+    classes = attrs.get("class", "")
+    if not isinstance(value, str) or not SLUG.fullmatch(value) or "{cursor}" in classes:
+        return []
+    tokens = list(re.finditer(r"(?<!\S)has-([a-z0-9]+(?:-[a-z0-9]+)*)-font-size(?!\S)", classes))
+    tokens = [token for token in tokens if token[0] != "has-custom-font-size"]
+    if not tokens or all(token[1] == value for token in tokens):
+        return []
+    templates = mapping["class_templates"] if mapping is not None else ["has-{value}-font-size"]
+    mandatory = {template for template in templates if "{value}" not in template}
+    offset = _literal_attribute_offset(raw, "class", classes)
+    span = None
+    if len(tokens) == 1 and mandatory.issubset(classes.split()) and offset is not None:
+        span = offset + tokens[0].start(), offset + tokens[0].end()
+    candidates = _conflict_repairs(
+        block, line, "fontSize", value, " / ".join(token[0] for token in tokens),
+        position, raw, span, f"has-{value}-font-size", tokens[0][1],
+        "verified" if span is not None else "advisory",
+    )
+    if paragraph_preset:
+        evidence = ("tests/paragraph_extension_before.wp_html", "tests/paragraph_extension_after.wp_html")
+        return [replace(candidate, evidence=evidence) for candidate in candidates]
+    return candidates
 
 
 def _reverse_style_repair(block: _Block, line: int, attrs: dict[str, str], data: dict[str, Any]) -> RepairCandidate | None:
@@ -450,7 +665,12 @@ def _element_repairs(block: _Block, line: int, attrs: dict[str, str], data: dict
             additions["class"] = " ".join(new_classes)
         if styles:
             additions["style"] = ";".join(f"{key}:{value}" for key, value in styles.items())
-        return _tag_repairs(block.name, line, position, raw, child_attrs, additions)
+        element = block.children[0]
+        return [
+            *_tag_repairs(block.name, line, position, raw, child_attrs, additions),
+            *_css_conflicts(block, line, element, data, "link"),
+            *_font_size_conflicts(block, line, element, data, "link"),
+        ]
     if (
         block.name == "accordion-heading" and tag == "button"
         and "wp-block-accordion-heading__toggle" in classes and "type" not in child_attrs
@@ -474,6 +694,22 @@ def _empty_style_repair(block: _Block, line: int, position: int, raw: str) -> Re
             )
         cursor = match.end()
     return None
+
+
+def _heading_conflicts(
+    block: _Block, line: int, position: int, tag: str, raw: str, body: str, data: dict[str, Any],
+) -> list[RepairCandidate]:
+    """見出しのJSONレベルとHTML見出しタグを二方向でそろえる。"""
+    level = data.get("level")
+    if not isinstance(level, int) or isinstance(level, bool) or tag[1:] == str(level):
+        return []
+    before = raw + body
+    supported = level in range(2, 7) and tag in ROOT_CLASSES["heading"][0]
+    replacement = f"{before[:2]}{level}{before[3:-2]}{level}{before[-1]}"
+    return _conflict_repairs(
+        block, line, "level", level, f"<{tag}>", position, before, (0, len(before)),
+        replacement, int(tag[1]), "verified" if supported else "unsupported",
+    )
 
 
 def find_core_block_repairs(source: str) -> list[RepairCandidate]:
@@ -512,16 +748,20 @@ def find_core_block_repairs(source: str) -> list[RepairCandidate]:
             block.tables != 1 or re.match(r"\s*<table\b", body, re.IGNORECASE) is None
         ):
             continue
+        block_candidates: list[RepairCandidate] = []
         classes, styles = _tag_additions(block.name, attrs, data)
         additions: dict[str, str] = {}
         if classes:
             additions["class"] = " ".join(classes)
         if styles:
             additions["style"] = ";".join(f"{key}:{value}" for key, value in styles.items())
-        candidates.extend(_tag_repairs(block.name, line, position, raw, attrs, additions))
-        candidates.extend(_element_repairs(block, line, attrs, data))
+        block_candidates.extend(_tag_repairs(block.name, line, position, raw, attrs, additions))
+        block_candidates.extend(_element_repairs(block, line, attrs, data))
+        if set(rule.get("required_classes", [])).issubset(attrs.get("class", "").split()):
+            block_candidates.extend(_css_conflicts(block, line, block.root, data, "root"))
+            block_candidates.extend(_font_size_conflicts(block, line, block.root, data, "root"))
         if reverse := _reverse_style_repair(block, line, attrs, data):
-            candidates.append(reverse)
+            block_candidates.append(reverse)
         if (
             block.name == "group" and not styles and attrs.get("style") == ""
             and "wp-block-group" in attrs.get("class", "").split()
@@ -529,11 +769,15 @@ def find_core_block_repairs(source: str) -> list[RepairCandidate]:
             and not any(_nested(data, mapping["json_path"]) is not _MISSING for mapping in rule["style_rules"])
             and (empty_style := _empty_style_repair(block, line, position, raw))
         ):
-            candidates.append(empty_style)
-        if (
-            block.name == "heading" and tag in {"h3", "h4", "h5", "h6"}
-            and "level" not in data and "wp-block-heading" in attrs.get("class", "").split()
-        ):
-            candidates.append(_json_repair(block, line, {"level": int(tag[1])}, (f'JSON: "level":{tag[1]}',), "level"))
+            block_candidates.append(empty_style)
+        if block.name == "heading" and "wp-block-heading" in attrs.get("class", "").split():
+            if tag in {"h3", "h4", "h5", "h6"} and "level" not in data:
+                block_candidates.append(_json_repair(block, line, {"level": int(tag[1])}, (f'JSON: "level":{tag[1]}',), "level"))
+            block_candidates.extend(_heading_conflicts(block, line, position, tag, raw, body, data))
+        evidence = tuple(rule.get("evidence", ("tests/test_core_block_repair.py",)))
+        candidates.extend(
+            replace(candidate, evidence=evidence) if not candidate.evidence else candidate
+            for candidate in block_candidates
+        )
     return sorted(candidates, key=lambda item: item.start)
 

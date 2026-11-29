@@ -56,7 +56,6 @@ def test_verified_json_class_and_style_candidates() -> None:
 
 
 @pytest.mark.parametrize("source", [
-    HEADING.replace('"align":"left"', '"level":4'),
     HEADING.replace('"align":"left"', '"align":"left","align":"right"'),
     HEADING.replace('"align":"left"', '"unknown":NaN'),
     HEADING.replace("</h3>", "</h2>"),
@@ -106,10 +105,6 @@ def test_group_empty_style_candidate_only_removes_attribute() -> None:
 
 
 @pytest.mark.parametrize("source", [
-    (
-        '<!-- wp:paragraph {"style":{"border":{"top":{"width":"5px"}}}} -->\n'
-        '<p style="border-top-width:4px;border-right-width:2px">本文</p>\n<!-- /wp:paragraph -->'
-    ),
     '<!-- wp:paragraph -->\n<p style="border-width:1px;border-width:2px">本文</p>\n<!-- /wp:paragraph -->',
     '<!-- wp:paragraph {"style":null} -->\n<p style="border-width:1px">本文</p>\n<!-- /wp:paragraph -->',
     '<!-- wp:paragraph -->\n<p style="border:2px solid red;border-left-width:1px">本文</p>\n<!-- /wp:paragraph -->',
@@ -130,6 +125,116 @@ def test_overlapping_or_stale_ranges_apply_nothing(app: QApplication) -> None:
     assert not apply_repairs(document, source, [first, replace(second, before="<ol>")])
     assert document.toPlainText() == source
     assert not document.isUndoAvailable()
+
+
+@pytest.mark.parametrize(("fixture", "before", "after", "json_value", "html_value"), [
+    (
+        "group_block_decorated_correct", "margin-top:var(--wp--preset--spacing--20)",
+        "margin-top:var(--wp--preset--spacing--30)", '"var:preset|spacing|30"', "var(--wp--preset--spacing--20)",
+    ),
+    ("group_block_decorated_correct", "has-medium-font-size", "has-large-font-size", '"large"', "has-medium-font-size"),
+    ("paragraph_extension_before", "has-medium-font-size", "has-large-font-size", '"large"', "has-medium-font-size"),
+    ("paragraph_block_decorated_correct", "border-top-width:4px", "border-top-width:5px", '"5px"', "4px"),
+    ("button_block_decorated_correct", "border-width:4px", "border-width:3px", '"3px"', "4px"),
+])
+def test_verified_conflict_offers_two_exclusive_directions(
+    app: QApplication, fixture: str, before: str, after: str, json_value: str, html_value: str,
+) -> None:
+    """保存例の片側だけを変え、両方向の候補と一括適用の拒否を確認する。"""
+    original = Path(__file__).with_name(f"{fixture}.wp_html").read_text(encoding="utf-8")
+    assert before in original
+    source = original.replace(before, after, 1)
+    json_repair, html_repair = find_core_block_repairs(source)
+    assert json_repair.conflict_group == html_repair.conflict_group
+    assert json_repair.conflict_group is not None
+    assert (json_repair.reason, html_repair.reason) == ("prefer_html", "prefer_json")
+    assert json_repair.after == json_value
+    assert html_repair.after == html_value
+    assert all(repair.evidence and repair.can_apply for repair in (json_repair, html_repair))
+    document = QTextDocument()
+    document.setPlainText(source)
+    assert not apply_repairs(document, source, [json_repair, html_repair])
+    assert document.toPlainText() == source
+    for repair in (json_repair, html_repair):
+        assert apply_repairs(document, source, [repair])
+        assert not find_core_block_repairs(document.toPlainText())
+        document.undo()
+        assert document.toPlainText() == source
+
+
+@pytest.mark.parametrize(("style", "evidence_level"), [
+    ("border-top:1px solid red;border-top-width:4px", "advisory"),
+    ("border-top-width:3px;border-top-width:4px", "advisory"),
+    ('content:&quot;x;border-top-width:4px;&quot;; /* comment */ border-top-width:4px', "advisory"),
+    ("border-top-width:calc(2px + 2px)", "unsupported"),
+])
+def test_uncertain_conflicts_are_reference_only(app: QApplication, style: str, evidence_level: str) -> None:
+    """省略形・値の重複・未検証のCSSは参考表示に限定する。"""
+    source = (
+        '<!-- wp:paragraph {"style":{"border":{"top":{"width":"5px"}}}} -->\n'
+        f'<p style="{style}">本文</p>\n<!-- /wp:paragraph -->'
+    )
+    reference, = find_core_block_repairs(source)
+    assert reference.evidence_level == evidence_level
+    assert not reference.can_apply
+    assert reference.evidence
+    document = QTextDocument()
+    document.setPlainText(source)
+    assert not apply_repairs(document, source, [reference])
+    assert document.toPlainText() == source
+
+
+def test_language_switch_preserves_conflict_choice_and_stale_status(app: QApplication, tmp_path: Path) -> None:
+    """画面を開いたままの日英切替で選択と再チェック状態を保持する。"""
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json",
+        unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    source = HEADING.replace('"align":"left"', '"level":4')
+    window.editor.setPlainText(source)
+    window.show_core_block_repair()
+    dialog = window.findChild(CoreBlockRepairDialog)
+    assert dialog is not None
+    assert dialog.list.count() == 2
+    dialog.list.item(0).setCheckState(Qt.CheckState.Checked)
+    dialog.list.item(1).setCheckState(Qt.CheckState.Checked)
+    dialog.list.setCurrentRow(1)
+    assert dialog.list.item(0).checkState() == Qt.CheckState.Unchecked
+    assert [choice.reason for choice in dialog.selected_repairs()] == ["prefer_json"]
+    preview = dialog.after.toPlainText()
+    assert preview == '<h4 class="wp-block-heading">見出し😀</h4>'
+
+    window.set_language("en")
+    assert dialog.isVisible() and dialog.list.currentRow() == 1
+    assert dialog.before_label.text() == "Before"
+    assert dialog.refresh_button.text() == "Recheck"
+    assert "Use JSON in HTML" in dialog.list.item(1).text()
+    assert "Supporting examples" in dialog.reason.text()
+    assert dialog.apply_button.isEnabled() and dialog.after.toPlainText() == preview
+    dialog.apply_button.click()
+    assert window.editor.toPlainText() == source.replace("h3", "h4")
+    window.editor.undo()
+    assert window.editor.toPlainText() == source
+    window.set_language("ja")
+    assert "再チェック" in dialog.message.text()
+    assert not dialog.apply_button.isEnabled()
+
+
+def test_reference_row_can_be_read_but_not_applied(app: QApplication, tmp_path: Path) -> None:
+    """参考行の原文と根拠は表示し、チェック欄を提供しない。"""
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    source = HEADING.replace('"align":"left"', '"level":1')
+    window.editor.setPlainText(source)
+    window.show_core_block_repair()
+    dialog = window.findChild(CoreBlockRepairDialog)
+    assert dialog is not None
+    assert dialog.list.count() == 1
+    assert not dialog.list.item(0).flags() & Qt.ItemFlag.ItemIsUserCheckable
+    assert dialog.before.toPlainText()
+    assert not dialog.after.toPlainText()
+    assert not dialog.apply_button.isEnabled()
+    assert window.editor.toPlainText() == source
 
 
 def test_menu_preview_and_selected_apply_in_one_undo(app: QApplication, tmp_path: Path) -> None:

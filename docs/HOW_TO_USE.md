@@ -288,8 +288,13 @@ the candidates and clears their checks.
 Verified examples cover missing heading `level`, selected Group spacing and
 borders and Paragraph border widths, empty Group `style=""`, Button link
 classes and border width, and the Accordion toggle's `type="button"`.
-Conflicting values remain available for manual review. Check the saved result
-in the target Gutenberg environment.
+For supported conflicts involving heading levels, font-size classes, Group
+spacing and borders, Paragraph border widths, or Button link border widths,
+choose **Use HTML in JSON** or **Use JSON in HTML**. The two options for the
+same conflict are mutually exclusive. **Reference only** and **Unsupported**
+rows display the differing values and evidence without a check box. The app
+language can be changed while the window is open. Review the result after
+saving and reopening it in the target Gutenberg environment.
 
 1. Activate the document's tab and choose **Search > Grammar Check** (`F7`).
 2. Review findings in severity order. Click a result to jump to its source line.
