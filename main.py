@@ -35,6 +35,7 @@ LOGGER = get_logger()
 from PySide6.QtCore import (  # pylint: disable=no-name-in-module
     QByteArray,
     QPoint,
+    QRect,
     Qt,
     QTimer,
 )
@@ -62,6 +63,7 @@ from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
     QStatusBar,
     QTabWidget,
     QToolButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -154,9 +156,9 @@ from normalise import apply_normalise_operation
 from preview.wordpress_preview import WordPressPreview
 from preview.wordpress_runtime import default_runtime_root
 from search.css_lint import CssLintIssue, lint_stylesheet, load_css_reference_extension
+from search.diagnostic_hover import HOVER_CONTEXT_UNITS, diagnostic_hints_at
 from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
 from search.incremental_markers import IndexedSource
-from search.local_structure_lint import CoreBlockIndex
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
 from settings.color_presets import ColorPreset, load_color_preset_catalog
 from settings.settings_manager import EditorSettings, SettingsManager
@@ -306,9 +308,6 @@ class MainWindow(QMainWindow):
         self._marked_editor: TextEditor | None = None
         self._marked_query = ""
         self._marked_options = SearchOptions()
-        self._structure_sources: dict[TextEditor, IndexedSource] = {}
-        self._structure_indices: dict[TextEditor, CoreBlockIndex] = {}
-        self._structure_issues: dict[TextEditor, dict[int, list[int]]] = {}
         self._document_character_counts: dict[TextEditor, DocumentCharacterCount] = {}
         self.wordpress_mode_label_key = settings.wordpress_mode_label_key
         self.hover_hints_enabled = settings.hover_hints_enabled
@@ -902,16 +901,8 @@ class MainWindow(QMainWindow):
         editor.textChanged.connect(self._update_status_bar)
         editor.textChanged.connect(lambda editor=editor: self._update_tab_title(editor))
         editor.textChanged.connect(self._save_unsaved_backup)
-        if self._edit_mode_for(editor) in HTML_MODES and "wp:" in text and "<!--" in text:
-            self._structure_sources[editor] = IndexedSource(text)
-            self._structure_indices[editor] = CoreBlockIndex(text)
         editor.document().contentsChange.connect(
             lambda position, removed, added, editor=editor: self._editor_contents_changed_for_search(
-                editor, position, removed, added
-            )
-        )
-        editor.document().contentsChange.connect(
-            lambda position, removed, added, editor=editor: self._editor_contents_changed_for_structure(
                 editor, position, removed, added
             )
         )
@@ -926,6 +917,9 @@ class MainWindow(QMainWindow):
 
         editor.inline_color_clicked.connect(
             lambda start, code: self._choose_inline_color(editor, start, code)
+        )
+        editor.diagnostic_hover_requested.connect(
+            lambda point, global_point: self._show_diagnostic_hover(editor, point, global_point)
         )
         self.tab_encodings[editor] = encoding or self.default_encoding
         self.tab_grammar_result_paths[editor] = (
@@ -1036,23 +1030,8 @@ class MainWindow(QMainWindow):
         mode = self._active_edit_mode()
         if mode is not old_mode:
             editor = self.editor
-            self._structure_sources.pop(editor, None)
-            self._structure_indices.pop(editor, None)
-            self._structure_issues.pop(editor, None)
-            editor.clear_grammar_issue_lines()
             self._invalidate_grammar_lint_result(editor)
             self._apply_inline_color_preview(editor)
-            if mode in HTML_MODES:
-                text = editor.toPlainText()
-                if "wp:" in text and "<!--" in text:
-                    source = IndexedSource(text)
-                    index = CoreBlockIndex(text)
-                    self._structure_sources[editor] = source
-                    self._structure_indices[editor] = index
-                    editor.set_grammar_issue_lines([
-                        bisect_right(source.python_line_starts, pair.open_start)
-                        for pair in index.pairs if pair.broken
-                    ])
             self._refresh_grammar_dialog_for_current_tab()
         self._update_edit_mode_indicator()
         self._rebuild_insert_tag_menu()
@@ -1304,9 +1283,6 @@ class MainWindow(QMainWindow):
             self.tab_file_paths.pop(editor, None)
             self.tab_encodings.pop(editor, None)
             self.tab_grammar_result_paths.pop(editor, None)
-            self._structure_sources.pop(editor, None)
-            self._structure_indices.pop(editor, None)
-            self._structure_issues.pop(editor, None)
             self._document_character_counts.pop(editor, None)
         if widget is not None:
             widget.deleteLater()
@@ -2423,12 +2399,6 @@ class MainWindow(QMainWindow):
         source_text = self.editor.toPlainText()
         messages = self._lint_document(source_text)
         if not messages:
-            index = self._structure_indices.get(self.editor)
-            if index is not None and any(pair.broken for pair in index.pairs):
-                # A clean full check supersedes delimiter positions kept during editing.
-                self._structure_sources[self.editor] = IndexedSource(source_text)
-                self._structure_indices[self.editor] = CoreBlockIndex(source_text)
-                self._structure_issues.pop(self.editor, None)
             self.editor.clear_grammar_issue_lines()
             status_message = self.translator.text("grammar_check.no_issues")
             self.statusBar().showMessage(status_message)
@@ -2554,6 +2524,7 @@ class MainWindow(QMainWindow):
 
     def _invalidate_grammar_lint_result(self, editor: TextEditor) -> None:
         """本文が変更された文書の文法チェック結果を無効にする。"""
+        editor.clear_grammar_issue_lines()
         self._delete_grammar_lint_result(editor)
         if editor is self._current_editor() and self.grammar_check_dialog is not None:
             self._set_grammar_check_dialog_document_label(editor)
@@ -2766,6 +2737,38 @@ class MainWindow(QMainWindow):
             warning=counts["warning"],
             info=counts["info"],
         )
+
+    def _show_diagnostic_hover(self, editor: TextEditor, point: QPoint, global_point: QPoint) -> None:
+        """通常モードのHTML系タブで、マウス周辺の診断を吹き出しに表示する。"""
+        if (
+            self.reduced_error_check_enabled
+            or not self.hover_hints_enabled
+            or self._edit_mode_for(editor) not in HTML_MODES
+        ):
+            QToolTip.hideText()
+            return
+        cursor = editor.cursorForPosition(point)
+        position = cursor.position()
+        cursor_rect = editor.cursorRect(cursor)
+        character_width = editor.fontMetrics().maxWidth()
+        if not cursor_rect.adjusted(-character_width, 0, character_width, 0).contains(point):
+            QToolTip.hideText()
+            return
+        cursor.setPosition(max(0, position - HOVER_CONTEXT_UNITS))
+        cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+        relative_position = len(cursor.selectedText())
+        cursor.setPosition(
+            min(editor.document().characterCount() - 1, position + HOVER_CONTEXT_UNITS),
+            QTextCursor.MoveMode.KeepAnchor,
+        )
+        fragment = cursor.selectedText().replace("\u2029", "\n")
+        hints = diagnostic_hints_at(fragment, relative_position, css_reference=self.css_reference)
+        if hints:
+            rows = [escape(self._html_typo_lint_message_text(hint)) for hint in hints[:3]]
+            hover_area = QRect(point - QPoint(4, 4), point + QPoint(4, 4))
+            QToolTip.showText(global_point, "<qt>" + "<br><br>".join(rows) + "</qt>", editor.viewport(), hover_area)
+        else:
+            QToolTip.hideText()
 
     def _html_typo_lint_message_text(self, message: GrammarLintMessage) -> str:
         """HTMLやWordPressの診断を翻訳し、詳細を埋め込む。"""
@@ -4741,80 +4744,6 @@ class MainWindow(QMainWindow):
                 updated,
                 position_map={position: indexed_source.qt_position(position) for position in positions},
             )
-
-    def _editor_contents_changed_for_structure(
-        self, editor: TextEditor, qt_position: int, removed: int, added: int
-    ) -> None:
-        """文書の編集箇所の周辺にあるWordPressコメントの対応を検査する。"""
-        if self._edit_mode_for(editor) not in HTML_MODES:
-            return
-        source = self._structure_sources.get(editor)
-        if source is None:
-            block = editor.document().findBlock(qt_position)
-            if block.isValid() and "wp:" in block.text() and "<!--" in block.text():
-                source_text = editor.toPlainText()
-                source = IndexedSource(source_text)
-                index = CoreBlockIndex(source_text)
-                self._structure_sources[editor] = source
-                self._structure_indices[editor] = index
-                editor.set_grammar_issue_lines(
-                    [
-                        bisect_right(source.python_line_starts, pair.open_start)
-                        for pair in index.pairs if pair.broken
-                    ]
-                )
-            else:
-                editor.clear_grammar_issue_lines()
-            return
-
-        added_cursor = QTextCursor(editor.document())
-        added_cursor.setPosition(qt_position)
-        added_cursor.setPosition(
-            min(qt_position + added, editor.document().characterCount() - 1),
-            QTextCursor.MoveMode.KeepAnchor,
-        )
-        added_text = added_cursor.selectedText().replace("\u2029", "\n")
-        previous_length = len(source.text)
-        start, old_end, delta = source.replace(qt_position, removed, added_text)
-        if start == 0 and old_end == previous_length and removed > 0:
-            self._structure_indices[editor] = CoreBlockIndex(source.text)
-            self._structure_issues.pop(editor, None)
-            touched = []
-        else:
-            fragment_start = source.text.rfind("\n", 0, start) + 1
-            fragment_end = source.text.find("\n", start + len(added_text))
-            if fragment_end < 0:
-                fragment_end = len(source.text)
-            touched = self._structure_indices[editor].apply_change(
-                start, old_end, delta, added_text, source.text,
-                fragment=source.text[fragment_start:fragment_end],
-                fragment_start=fragment_start,
-            )
-        issues = self._structure_issues.setdefault(editor, {})
-        for pair in touched:
-            if pair.broken or pair.close_end is None:
-                issues.pop(id(pair), None)
-                continue
-            block_text = source.text[pair.open_start:pair.close_end]
-            issues[id(pair)] = [
-                message.line_number
-                for message in lint_html_typos(block_text, css_reference=self.css_reference)
-                if message.severity != "info"
-                # 色メニューで値を選ぶ間の空欄は一時的。手動・保存時の全文チェックでは検出する。
-                and message.message_key != "css_lint.empty_value"
-            ]
-        issue_lines: set[int] = set()
-        for pair in self._structure_indices[editor].pairs:
-            first_line = bisect_right(source.python_line_starts, pair.open_start)
-            if pair.broken:
-                issue_lines.add(first_line)
-            else:
-                issue_lines.update(
-                    first_line + relative_line - 1
-                    for relative_line in issues.get(id(pair), [])
-                )
-        if sorted(issue_lines) != editor.grammar_issue_lines:
-            editor.set_grammar_issue_lines(sorted(issue_lines))
 
     def preview_matches(
         self,

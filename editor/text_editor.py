@@ -10,6 +10,7 @@ from typing import cast
 from PySide6.QtCore import (
     QEvent,
     QObject,
+    QPoint,
     QRect,
     QSize,
     Qt,
@@ -18,6 +19,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QHelpEvent,
     QMouseEvent,
     QPainter,
     QPaintEvent,
@@ -227,6 +229,7 @@ class TextEditor(QPlainTextEdit):
     """テキストエディタウィジェットを提供するクラス"""
     line_head_selection_width = 8
     inline_color_clicked = Signal(int, str)
+    diagnostic_hover_requested = Signal(QPoint, QPoint)
 
     def __init__(self) -> None:
         """編集欄、左右の補助欄、検索や表示のイベントを初期化する。"""
@@ -467,6 +470,14 @@ class TextEditor(QPlainTextEdit):
             QApplication.sendEvent(self.verticalScrollBar(), event)
             return event.isAccepted()
         return super().eventFilter(watched, event)
+
+    def viewportEvent(self, event: QEvent) -> bool:
+        """Qtのホバー待機が完了したときだけ、診断ヒントを要求する。"""
+        if event.type() == QEvent.Type.ToolTip and isinstance(event, QHelpEvent):
+            self.diagnostic_hover_requested.emit(event.pos(), event.globalPos())
+            event.ignore()
+            return True
+        return super().viewportEvent(event)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         """ペイントイベントを処理するメソッド"""

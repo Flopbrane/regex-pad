@@ -667,4 +667,13 @@ a newer version use their defaults when they are absent from the older file.
 
 Find/Replace updates its markers when you change the search text or options. A simple literal search follows nearby manual edits; editing under complex search options clears stale markers. A completed Find or Replace clears result markers and preview rows until search conditions change or you request a new Preview.
 
-When editing WordPress block HTML, a damaged known opening/closing comment pair and HTML errors inside the edited block can be marked immediately. Use **Grammar Check** for a complete check. Saving also runs the configured full check. WordPress preview starts on a Preview command. Unsaved recovery data is saved on edits, and the configured timer creates history snapshots.
+Use **Grammar Check** to check the entire document and mark issues. Saving also runs the configured full check. Editing clears the previous diagnostic markers. WordPress preview starts on a Preview command. Unsaved recovery data is saved on edits, and the configured timer creates history snapshots.
+
+### Diagnostic hints on hover
+
+With **Show hover hints** on and **Low-load mode** off in Options, pause the
+pointer over a WordPress opening block comment or an HTML opening tag. A hint
+can suggest quotes around a JSON string, show a numeric or boolean example,
+compare verified block comment and HTML values, or point out an extra quote
+after a `style` attribute. The hint checks nearby text and leaves the document
+as entered. Use **Grammar Check** for the full document.

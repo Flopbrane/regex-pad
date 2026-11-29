@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import pytest
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 import main as main_module
+from editor.edit_mode import EditMode
 from main import MainWindow
 
 
@@ -20,57 +23,6 @@ def _replace_range(window: MainWindow, start: int, end: int, replacement: str) -
     cursor.setPosition(start)
     cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
     cursor.insertText(replacement)
-
-
-def test_broken_first_pair_does_not_adopt_later_sibling(
-    tmp_path: Path, monkeypatch,
-) -> None:
-    """壊れたの最初の対が後続の兄弟要素を誤って採用しないことを確認する。"""
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    window = MainWindow(
-        settings_path=tmp_path / "settings.json",
-        unsaved_backup_path=tmp_path / "backup.json",
-        restore_unsaved_backup=False,
-    )
-    source = (
-        "<!-- wp:paragraph -->\n<p>first</p>\n<!-- /wp:paragraph -->\n"
-        "<!-- wp:paragraph -->\n<p>second</p>\n<!-- /wp:paragraph -->"
-    )
-    window.editor.setPlainText(source)
-    index = window._structure_indices[window.editor]
-    assert len(index.pairs) == 2
-    assert window.editor.grammar_issue_lines == []
-    monkeypatch.setattr(
-        window, "_lint_document",
-        lambda _source: (_ for _ in ()).throw(AssertionError("full lint on typing")),
-    )
-
-    first_close = "<!-- /wp:paragraph -->"
-    start = source.index(first_close)
-    _replace_range(window, start, start + len(first_close), "")
-    assert index.pairs[0].broken
-    assert not index.pairs[1].broken
-    assert window.editor.grammar_issue_lines == [1]
-
-    _replace_range(window, start, start, first_close)
-    assert not index.pairs[0].broken
-    assert window.editor.grammar_issue_lines == []
-
-
-def test_typing_inside_paragraph_keeps_pair_valid(tmp_path: Path) -> None:
-    """入力中内の段落が対の正しいを保持することを確認する。"""
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    window = MainWindow(
-        settings_path=tmp_path / "settings.json",
-        unsaved_backup_path=tmp_path / "backup.json",
-        restore_unsaved_backup=False,
-    )
-    source = "<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->"
-    window.editor.setPlainText(source)
-    _replace_range(window, source.index("text") + 2, source.index("text") + 2, "X")
-    assert window.editor.grammar_issue_lines == []
 
 
 def test_moving_heading_tail_into_paragraph_removes_stale_red_band(tmp_path: Path, monkeypatch) -> None:
@@ -102,64 +54,13 @@ def test_moving_heading_tail_into_paragraph_removes_stale_red_band(tmp_path: Pat
     edited = window.editor.toPlainText()
     assert edited == heading[:start] + new_ending + next_heading
     assert window.editor.grammar_issue_lines == []
-    index = window._structure_indices[window.editor]
-    assert index.pairs[0].close_start == edited.index("<!-- /wp:heading -->")
-    assert index.pairs[1].close_start == edited.rindex("<!-- /wp:heading -->")
     assert original_lint(edited) == []
     window.editor.undo()
     assert window.editor.toPlainText() == heading + next_heading
     assert window.editor.grammar_issue_lines == []
 
 
-def test_typing_deleted_closing_comment_recovers_pair(tmp_path: Path) -> None:
-    """入力中の削除された終了のコメントの復旧するの対を確認する。"""
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    window = MainWindow(
-        settings_path=tmp_path / "settings.json",
-        unsaved_backup_path=tmp_path / "backup.json",
-        restore_unsaved_backup=False,
-    )
-    source = "<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->"
-    window.editor.setPlainText(source)
-    closing = "<!-- /wp:paragraph -->"
-    start = source.index(closing)
-    _replace_range(window, start, start + len(closing), "")
-    assert window.editor.grammar_issue_lines == [1]
-    for character in closing:
-        _replace_range(window, start, start, character)
-        start += 1
-    assert window.editor.grammar_issue_lines == []
-
-
-def test_html_lint_checks_only_changed_core_block(tmp_path: Path, monkeypatch) -> None:
-    """HTMLの文法チェックがだけの変更されたコアブロックを検査することを確認する。"""
-    app = QApplication.instance() or QApplication([])
-    assert isinstance(app, QApplication)
-    window = MainWindow(
-        settings_path=tmp_path / "settings.json",
-        unsaved_backup_path=tmp_path / "backup.json",
-        restore_unsaved_backup=False,
-    )
-    block = "<!-- wp:paragraph -->\n<p>text</p>\n<!-- /wp:paragraph -->\n"
-    source = block * 100
-    window.editor.setPlainText(source)
-    scanned_lengths: list[int] = []
-    original_lint = main_module.lint_html_typos
-
-    def record_lint(text: str, **options):
-        """文法チェックされた断片の長さを記録し、検査を続ける。"""
-        scanned_lengths.append(len(text))
-        return original_lint(text, **options)
-
-    monkeypatch.setattr(main_module, "lint_html_typos", record_lint)
-    start = source.index("</p>")
-    _replace_range(window, start, start + len("</p>"), "</span>")
-    assert window.editor.grammar_issue_lines
-    assert scanned_lengths and max(scanned_lengths) < len(block) * 2
-
-
-def test_pasted_unclosed_block_is_marked_immediately(tmp_path: Path) -> None:
+def test_pasted_unclosed_block_is_marked_only_after_manual_check(tmp_path: Path) -> None:
     """貼り付けられたの閉じられていないのブロックがマーカー付きのすぐにになることを確認する。"""
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
@@ -169,6 +70,8 @@ def test_pasted_unclosed_block_is_marked_immediately(tmp_path: Path) -> None:
         restore_unsaved_backup=False,
     )
     window.editor.setPlainText("<!-- wp:paragraph -->\n<p>text</p>")
+    assert window.editor.grammar_issue_lines == []
+    window.run_grammar_check()
     assert window.editor.grammar_issue_lines == [1]
 
 
@@ -223,3 +126,47 @@ def test_empty_color_value_waits_for_explicit_full_check(tmp_path: Path) -> None
         issue.message_key == "css_lint.empty_value"
         for issue in window._lint_document(window.editor.toPlainText())
     )
+
+
+@pytest.mark.parametrize("low_load", [False, True])
+def test_spacer_lint_runs_only_at_manual_or_pre_save_check(tmp_path: Path, monkeypatch, low_load: bool) -> None:
+    """負荷モードを問わず編集中の診断を省き、手動と保存前に不一致を検出する。"""
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    settings_path = tmp_path / "settings.json"
+    settings_path.write_text(json.dumps({"reduced_error_check_enabled": low_load}), encoding="utf-8")
+    window = MainWindow(
+        settings_path=settings_path,
+        unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    source = (
+        '<!-- wp:spacer {"height":"25px"} -->\n'
+        '<div style="height:25px" aria-hidden="true" class="wp-block-spacer"></div>\n'
+        '<!-- /wp:spacer -->'
+    )
+    with monkeypatch.context() as patch:
+        def fail_automatic_check(*_args, **_kwargs):
+            """本文の編集中に診断が走った場合は失敗させる。"""
+            raise AssertionError("automatic WordPress check while editing")
+
+        patch.setattr(main_module, "lint_html_typos", fail_automatic_check)
+        window.editor.setPlainText(source)
+        start = source.index("25px")
+        _replace_range(window, start, start + 2, "30")
+        window._set_edit_mode(EditMode.HTML)
+        assert window.editor.grammar_issue_lines == []
+
+    window.html_typo_lint_enabled = True
+    def reject_save(*_args):
+        """保存前の確認が表示されている間に該当行の赤帯を確認する。"""
+        assert window.editor.grammar_issue_lines == [1]
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", reject_save)
+    assert not window._confirm_save_after_grammar_check(window.editor.toPlainText())
+    assert window.editor.grammar_issue_lines == []
+    window.run_grammar_check()
+    assert window.editor.grammar_issue_lines == [1]
+    _replace_range(window, start, start + 2, "25")
+    assert window.editor.grammar_issue_lines == []

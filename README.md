@@ -276,7 +276,28 @@ literal search is active, typing updates matches near the edit. More complex
 search modes clear stale markers on editing; run the search again to refresh.
 Replacement clears all markers until the next explicit search.
 
-WordPress comment-pair damage and HTML errors in the changed core block are
-marked during editing. **Grammar Check** and save still perform the full
-document check. Preview starts when requested, and the configured periodic
+**Grammar Check** and the configured pre-save check mark issues in the full
+document. Editing clears the previous diagnostic markers. Preview starts when
+requested, and the configured periodic
 backup timer keeps the 10 most recent unsaved-session history snapshots.
+
+In normal mode, hover over a WordPress block comment or an HTML opening tag
+to see local diagnostic hints. They can show a JSON spelling example, values
+that disagree, or a problem in a `style` attribute. Low-load mode skips this
+check.
+
+## Release history
+
+This history includes local builds and versions recorded during development.
+The published Git tags identify Ver.1.0.0.
+
+| Version | Main additions and changes |
+| --- | --- |
+| Ver.1.0.0 | First Release. |
+| Ver.1.1.0 | Added Unicode normalization to search and replacement, including NFKC conversion of matched text. |
+| Ver.1.2.0 | Added multi-step search/replace presets with a JSON editor and execution preview, an editor for user insertion dictionaries, and configurable shortcuts and text snippets. |
+| Ver.1.2.1 | Improved typing and scrolling responsiveness. Search markers and WordPress diagnostics for the edited block update in response to edits. |
+| Ver.1.2.2 | Bound Find / Replace to the file from which it was opened, centered the active marked search match, and added an option to show the full file path in the title bar. |
+| Ver.1.3.0 | Added Unicode character information, clickable inline color swatches with a color picker, and the Core Block Check / Repair dialog. Reduced unsaved-session backup history to 10 snapshots while retaining 50 undo/redo steps. |
+| Ver.1.4.0 | Expanded Core Block Check / Repair candidates and added rechecking and candidate refresh after applying repairs. Refined WordPress JSON-to-HTML checks and added CSS warnings for missing values or units and malformed hex colors. |
+| Ver.1.5.0 | Added per-tab edit modes, basic JavaScript syntax coloring and insertion snippets, and automatic extension completion from the selected file type. Expanded CSS dictionaries, grouped insertion menus and reference tables by category, and added repair direction selection and evidence labels for core blocks. |

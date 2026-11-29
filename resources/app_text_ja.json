@@ -1,4 +1,11 @@
 {
+  "diagnostic_hover.invalid_json": "ブロックコメント内のJSONの{line}行目、{column}列目を確認してください。キーと文字列には二重引用符を付け、数値・true・false・nullには付けません。",
+  "diagnostic_hover.json_example": "ブロックコメント内のJSONの{line}行目、{column}列目を確認してください。{example} のように書きます。",
+  "diagnostic_hover.json_object": "ブロック属性はJSONオブジェクトで記述し、キーには二重引用符を付けてください。",
+  "diagnostic_hover.type_example": "wp:{block} では、値を引用符で囲まず、{example} のように書きます。",
+  "diagnostic_hover.mismatch": "wp:{block} の {attribute} が、ブロックコメント（{attribute_value}）とHTML（{html_value}）で一致していません。意図した値を残し、もう一方を合わせてください。",
+  "diagnostic_hover.expected_html": "wp:{block} のHTMLで {attribute} を確認してください。必要な指定は {attribute_value}、現在の指定は {html_value} です。",
+  "diagnostic_hover.extra_style_quote": "style属性の末尾に {quote} が1つ余分です。属性を閉じる引用符を1つにしてください。",
   "edit_mode.auto": "自動",
   "edit_mode.wordpress": "WordPress HTML",
   "edit_mode.html": "HTML",
