@@ -1,7 +1,6 @@
 ﻿RegexPad
 ========
-Release: 1.0.0 (Stable)
-Release date: October 25, 2026
+Version: 1.6.0
 
 Portable text editing and regular expression search/replace for Windows 11,
 with HTML/CSS/WordPress article preparation tools and local WordPress Preview.
@@ -27,6 +26,17 @@ MAIN OPERATIONS
 - Ctrl+,: Options, including display and backup settings.
 - F1: Built-in help.
 
+EDITING AND DIAGNOSTICS
+- Choose an edit mode for each tab from the status bar. JavaScript mode
+  supports basic syntax coloring and insertion snippets.
+- In Save As, select a file type to append its extension to a base name.
+- In normal mode with Show hover hints enabled, pause the pointer over a
+  WordPress opening block comment or HTML opening tag. Hints cover JSON
+  quotes and value types, mismatched JSON and HTML values, and issues such
+  as an extra quote in a style attribute. Low-load mode skips these checks.
+- Diagnostic red bands appear during manual F7 checks and configured
+  pre-save checks. Editing clears marks from the previous check.
+
 Grammar Check and Preview do not automatically repair the source. Replace,
 Regex Rewrite, insertion, and conversions are explicit text-changing actions.
 JSON checking in Grammar Check concerns WordPress block-comment attributes.
@@ -37,9 +47,8 @@ Run Preview again after editing: each request uses current unsaved text.
 Refreshing a browser page does not submit changes from the editor.
 Simple mode stops its WordPress process after export; live mode stays running
 until Exit WordPress or its editor window closes. Simple export does not stop
-a separate live preview. The prepared simple environment starts in the
-background after about ten seconds; readiness may take longer, and automatic
-prestart does not download missing components. Watch the WP status at right.
+a separate live preview. Preview preparation starts when you request a
+preview. Watch the WP status at right.
 
 DOCUMENTATION
 The following files are beside this EXE:
@@ -87,9 +96,8 @@ Use, modification and redistribution, including distribution for a fee,
 are permitted under GPL terms. Separate third-party notices remain applicable.
 
 Public source: https://github.com/Flopbrane/regex-mini-pad
-SOURCE_CODE.md explains how a binary release must identify its actual source
-revision/tag. The planned v1.0.0 tag is not asserted to be published or to
-match the existing EXE. Qt/library corresponding source is a separate item.
+SOURCE_CODE.md explains how a binary release identifies its actual source
+revision or tag. Qt and library corresponding source is recorded separately.
 THIRD_PARTY_NOTICES.md and LICENSES/ preserve upstream terms, including
 Qt Virtual Keyboard's GPLv3 route and its third-party notices.
 

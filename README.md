@@ -1,8 +1,6 @@
 # RegexPad
 
-**Release: 1.1.0 (Stable)**
-
-Release date: November 9, 2026
+**Version: 1.6.0**
 
 [日本語](README_jp.md) · [User guide](docs/HOW_TO_USE.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md)
 
@@ -40,8 +38,7 @@ Separate third-party terms and copyright notices remain applicable.
 
 [Public source](https://github.com/Flopbrane/regex-mini-pad) and
 [release/source correspondence](SOURCE_CODE.md) explain how to identify the
-source for a distributed EXE. `v1.1.0` is a planned release tag, not a claim
-that an existing EXE was built from a published tag. Qt Virtual Keyboard is
+source for a distributed EXE. Qt Virtual Keyboard is
 handled under the GPLv3 open-source route when included; its upstream and
 third-party notices are in [LICENSES/](LICENSES/qt-virtual-keyboard/SOURCES.md).
 No commercial Qt entitlement or completed dependency-source delivery is assumed.
@@ -301,3 +298,4 @@ The published Git tags identify Ver.1.0.0.
 | Ver.1.3.0 | Added Unicode character information, clickable inline color swatches with a color picker, and the Core Block Check / Repair dialog. Reduced unsaved-session backup history to 10 snapshots while retaining 50 undo/redo steps. |
 | Ver.1.4.0 | Expanded Core Block Check / Repair candidates and added rechecking and candidate refresh after applying repairs. Refined WordPress JSON-to-HTML checks and added CSS warnings for missing values or units and malformed hex colors. |
 | Ver.1.5.0 | Added per-tab edit modes, basic JavaScript syntax coloring and insertion snippets, and automatic extension completion from the selected file type. Expanded CSS dictionaries, grouped insertion menus and reference tables by category, and added repair direction selection and evidence labels for core blocks. |
+| Ver.1.6.0 | Added hover hints for WordPress block JSON, JSON-to-HTML consistency, and inline CSS. Low-load mode skips hover diagnostics. Diagnostic red bands appear during manual grammar checks and configured pre-save checks. |
