@@ -428,6 +428,13 @@ class MainWindow(QMainWindow):
         self.auto_save_timer.stop()
         self._clear_grammar_lint_results_on_window_close()
         self.stop_wordpress_preview()
+        if any(
+            preview is not None and preview.stopping
+            for preview in (self.wordpress_preview, self.wordpress_theme_preview)
+        ):
+            self._close_after_preview_stop = True
+            event.ignore()
+            return
         if getattr(sys, "frozen", False):
             from cleanup_inventory import record_inventory_safely
 
@@ -2300,6 +2307,7 @@ class MainWindow(QMainWindow):
             preview.rendered.connect(self._wordpress_preview_rendered)
             preview.running_changed.connect(self._update_wordpress_stop_action)
             preview.state_changed.connect(self._update_wordpress_status_label)
+            preview.stopped.connect(self._resume_close_after_preview_stop)
             self.wordpress_preview = preview
 
     def show_wordpress_theme_preview(self) -> None:
@@ -2318,6 +2326,7 @@ class MainWindow(QMainWindow):
             preview.rendered.connect(self._wordpress_theme_preview_rendered)
             preview.running_changed.connect(self._update_wordpress_stop_action)
             preview.state_changed.connect(self._update_wordpress_status_label)
+            preview.stopped.connect(self._resume_close_after_preview_stop)
             self.wordpress_theme_preview = preview
         source_text = self.editor.toPlainText()
         self.wordpress_theme_preview_snapshot = (self.editor, self._source_hash(source_text))
@@ -2404,6 +2413,18 @@ class MainWindow(QMainWindow):
         self.wordpress_theme_preview_snapshot = None
         self.stop_wordpress_preview_action.setEnabled(False)
         self._update_wordpress_status_label()
+
+    def _resume_close_after_preview_stop(self) -> None:
+        """終了待ちのプレビューが全て停止してから画面を閉じ直す。"""
+        if not getattr(self, "_close_after_preview_stop", False):
+            return
+        if any(
+            preview is not None and preview.stopping
+            for preview in (self.wordpress_preview, self.wordpress_theme_preview)
+        ):
+            return
+        self._close_after_preview_stop = False
+        self.close()
 
     def show_core_block_repair(self) -> None:
         """元タブのWordPress修復候補を確認する。"""

@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
-from PySide6.QtCore import QObject, QProcess, QThread, QUrl, Signal
+from PySide6.QtCore import QObject, QProcess, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
 from app_logging import LogLevel, get_logger
@@ -111,6 +111,7 @@ class WordPressPreview(QObject):
     feedback = Signal(int, int, str)
     running_changed = Signal(bool)
     state_changed = Signal(str)
+    stopped = Signal()
 
     def __init__(
         self, runtime_root: Path, bridge_path: Path, parent: QObject | None = None,
@@ -144,10 +145,20 @@ class WordPressPreview(QObject):
         self.buffer = b""
         self.error_tail = ""
         self.reported_failure = False
+        self._stop_pending = False
+        self._after_stop: tuple[str, str] | None = None
+        self._snapshot_to_open: tuple[str, str, str] | None = None
+        self._stop_serial = 0
+        self._stop_watchdog = QTimer(self)
+        self._stop_watchdog.setSingleShot(True)
+        self._stop_watchdog.timeout.connect(self._force_stop_process)
 
     def show_preview(self, title: str, source_text: str) -> None:
         # Every request sends the current source to WordPress. No article HTML cache.
         """指定の原稿をプレビューする。"""
+        if self._stop_pending:
+            self._after_stop = (title, source_text)
+            return
         self.closing = False
         self.warming_up = False
         self.reported_failure = False
@@ -206,7 +217,10 @@ class WordPressPreview(QObject):
         # Cached-only preparation may find no compatible Node. Keep it quiet and
         # let a later explicit request perform normal preparation if necessary.
         """実行環境の準備結果を受け取り、ブリッジを起動する。"""
-        if self.process.state() != QProcess.ProcessState.NotRunning or self.closing:
+        if self.closing:
+            self._check_stop_complete()
+            return
+        if self.process.state() != QProcess.ProcessState.NotRunning:
             return
         if self.pending is not None:
             self._ensure_started()
@@ -323,6 +337,7 @@ class WordPressPreview(QObject):
         if exporter is not None:
             exporter.deleteLater()
         if exporter is None or self.closing:
+            self._check_stop_complete()
             return
         if self.pending is not None:
             self._send_pending()
@@ -332,7 +347,17 @@ class WordPressPreview(QObject):
         error = exporter.error
         version = self.version
         url = QUrl.fromLocalFile(str(exporter.save_file_path))
-        self.stop()  # Release PHP/WordPress before opening the standalone snapshot.
+        self._snapshot_to_open = (version, url.toString(), error)
+        self.stop(preserve_snapshot=True)  # Release PHP/WordPress before opening the standalone snapshot.
+
+    def _open_snapshot_after_stop(self) -> None:
+        """ブリッジ終了後にだけ書き出したプレビューを開く。"""
+        snapshot = self._snapshot_to_open
+        self._snapshot_to_open = None
+        if snapshot is None:
+            return
+        version, url_text, error = snapshot
+        url = QUrl(url_text)
         if not error and not QDesktopServices.openUrl(url):
             error = "The default browser could not be opened."
         if error:
@@ -358,8 +383,16 @@ class WordPressPreview(QObject):
         self.ready = False
         self.running = False
         self.running_changed.emit(False)
-        if not self.closing:
-            self._fail(self.error_tail or f"WordPress preview stopped ({exit_code}).")
+        self._stop_watchdog.stop()
+        if self.closing:
+            self._check_stop_complete()
+            return
+        self._fail(self.error_tail or f"WordPress preview stopped ({exit_code}).")
+
+    @property
+    def stopping(self) -> bool:
+        """ブリッジとワーカーの停止完了を待っているか返す。"""
+        return self._stop_pending
 
     def _fail(self, message: str) -> None:
         """プレビューを失敗状態にし、理由を通知する。"""
@@ -375,25 +408,55 @@ class WordPressPreview(QObject):
         if not was_warming_up:
             self.failed.emit(message)
 
-    def stop(self) -> None:
+    def stop(self, *, preserve_snapshot: bool = False) -> None:
         """このエディターのプレビューだけを停止し、無関係なサーバーは維持する。"""
+        self._stop_serial += 1
+        if not preserve_snapshot:
+            self._snapshot_to_open = None
         self.closing = True
         self.warming_up = False
         self.ready = False
         self.pending = None
+        self._after_stop = None
+        if self._stop_pending:
+            self._snapshot_to_open = None
+            return
+        self._stop_pending = True
         if self.exporter is not None:
             self.exporter.cancel.set()
-            self.exporter.wait(12000)
         if self.preparation is not None and self.preparation.isRunning():
             self.preparation.cancel.set()
-            self.preparation.wait(25000)
         if self.process.state() != QProcess.ProcessState.NotRunning:
             self.process.write(b'{"command":"shutdown"}\n')
             self.process.closeWriteChannel()
-            if not self.process.waitForFinished(3000):
-                self.process.kill()
-                self.process.waitForFinished(3000)
+            self._stop_watchdog.start(3000)
         self.active_changed.emit(False)
         self.running = False
         self.running_changed.emit(False)
         self._set_state("stopped")
+        self._check_stop_complete()
+
+    def _force_stop_process(self) -> None:
+        """終了要求に応答しないブリッジをイベントループを止めずに終了する。"""
+        if self._stop_pending and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.process.kill()
+
+    def _check_stop_complete(self) -> None:
+        """ワーカーとブリッジが全て終わった時だけ再開可能にする。"""
+        if not self._stop_pending:
+            return
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            return
+        if self.preparation is not None and self.preparation.isRunning():
+            return
+        if self.exporter is not None and self.exporter.isRunning():
+            return
+        self._stop_pending = False
+        next_request = self._after_stop
+        self._after_stop = None
+        stop_serial = self._stop_serial
+        self.stopped.emit()
+        if stop_serial == self._stop_serial:
+            self._open_snapshot_after_stop()
+        if next_request is not None and stop_serial == self._stop_serial:
+            self.show_preview(next_request[0], next_request[1])

@@ -5,12 +5,15 @@ from __future__ import annotations
 import io
 import json
 import os
+import sys
 import threading
+import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import QEventLoop, QProcess, QTimer
 from PySide6.QtWidgets import QApplication
 
 from dialogs.grammar_check_dialog import GrammarCheckDialog
@@ -236,7 +239,7 @@ def test_simple_preview_stops_wordpress_before_opening_file(
     """開始のファイル前、単純なプレビューがWordPressを停止することを確認する。"""
     preview = WordPressPreview(tmp_path, tmp_path / "bridge.mjs", mode="simple", output_root=tmp_path)
     events = []
-    monkeypatch.setattr(preview, "stop", lambda: events.append("stop"))
+    preview.stopped.connect(lambda: events.append("stop"))
     monkeypatch.setattr("preview.wordpress_preview.QDesktopServices.openUrl", lambda url: events.append(url.scheme()) or True)
     preview.exporter = SnapshotExport("<p>new</p>", "http://127.0.0.1:1234/", tmp_path / "new.html", {}, preview)
     preview._snapshot_finished()
@@ -323,3 +326,123 @@ def test_preview_starts_on_explicit_request_and_theme_handoff(
     assert not window.wordpress_preview.warming_up
     assert window.wordpress_theme_preview is not None
     window.close()
+
+
+def test_stop_keeps_gui_responsive_while_bridge_finishes(app: QApplication, tmp_path: Path) -> None:
+    """終了に時間のかかる子プロセスでも停止操作はすぐ戻り、イベントを処理する。"""
+    preview = WordPressPreview(tmp_path, tmp_path / "bridge.mjs")
+    preview.process.start(sys.executable, ["-c", "import sys,time; sys.stdin.buffer.read(); time.sleep(0.3)"])
+    assert preview.process.waitForStarted(2000)
+    finished = []
+    preview.stopped.connect(lambda: finished.append(True))
+    loop = QEventLoop()
+    ping = []
+    QTimer.singleShot(30, lambda: ping.append(True))
+    preview.stopped.connect(loop.quit)
+    QTimer.singleShot(2000, loop.quit)
+    start = time.perf_counter()
+    preview.stop()
+    duration = time.perf_counter() - start
+    assert duration < 0.15
+    if not finished:
+        loop.exec()
+    assert ping and finished
+    assert preview.process.state() == QProcess.ProcessState.NotRunning
+
+
+def test_close_waits_asynchronously_for_preview(app: QApplication, tmp_path: Path) -> None:
+    """画面を閉じても実行中のブリッジを破棄せず、終了通知で閉じる。"""
+    window = MainWindow(settings_path=tmp_path / "settings.json")
+    window.show()
+    window._ensure_simple_wordpress_preview()
+    preview = window.wordpress_preview
+    assert preview is not None
+    preview.process.start(sys.executable, ["-c", "import sys,time; sys.stdin.buffer.read(); time.sleep(0.3)"])
+    assert preview.process.waitForStarted(2000)
+    loop = QEventLoop()
+    preview.stopped.connect(loop.quit)
+    QTimer.singleShot(2000, loop.quit)
+    start = time.perf_counter()
+    assert not window.close()
+    assert time.perf_counter() - start < 0.15
+    assert window.isVisible()
+    loop.exec()
+    assert not window.isVisible()
+
+
+@pytest.mark.parametrize("worker_type", ["preparation", "exporter"])
+def test_stop_cancels_worker_without_waiting_on_gui(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, worker_type: str,
+) -> None:
+    """準備と書き出しのどちらも停止操作で同期待機しない。"""
+    preview = WordPressPreview(tmp_path, tmp_path / "bridge.mjs")
+    entered = threading.Event()
+
+    def delayed_run(worker: RuntimePreparation | SnapshotExport) -> None:
+        entered.set()
+        worker.cancel.wait(2)
+        time.sleep(0.2)
+
+    if worker_type == "preparation":
+        worker = RuntimePreparation(tmp_path, preview)
+        monkeypatch.setattr(RuntimePreparation, "run", delayed_run)
+        preview.preparation = worker
+        worker.finished.connect(preview._preparation_finished)
+    else:
+        worker = SnapshotExport("", "", tmp_path / "snapshot.html", {}, preview)
+        monkeypatch.setattr(SnapshotExport, "run", delayed_run)
+        preview.exporter = worker
+        worker.finished.connect(preview._snapshot_finished)
+    worker.start()
+    assert entered.wait(1)
+    loop = QEventLoop()
+    stopped = []
+    preview.stopped.connect(lambda: stopped.append(True))
+    preview.stopped.connect(loop.quit)
+    QTimer.singleShot(2000, loop.quit)
+    start = time.perf_counter()
+    preview.stop()
+    assert time.perf_counter() - start < 0.15
+    assert preview._stop_pending
+    loop.exec()
+    assert stopped and not worker.isRunning()
+
+
+def test_snapshot_opens_only_after_bridge_stops(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """書き出し結果をブリッジ終了より先にブラウザーへ渡さない。"""
+    preview = WordPressPreview(tmp_path, tmp_path / "bridge.mjs", mode="simple")
+    preview.process.start(sys.executable, ["-c", "import sys,time; sys.stdin.buffer.read(); time.sleep(0.3)"])
+    assert preview.process.waitForStarted(2000)
+    opened = []
+    monkeypatch.setattr("preview.wordpress_preview.QDesktopServices.openUrl", lambda url: opened.append(url.toString()) or True)
+    preview.exporter = SnapshotExport("", "", tmp_path / "snapshot.html", {}, preview)
+    loop = QEventLoop()
+    preview.stopped.connect(loop.quit)
+    QTimer.singleShot(2000, loop.quit)
+    preview._snapshot_finished()
+    assert not opened
+    loop.exec()
+    assert len(opened) == 1 and opened[0].endswith("snapshot.html")
+
+
+def test_restart_waits_for_old_bridge_to_exit(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """停止中の再プレビューは古い子プロセス終了後に最新の原稿を使う。"""
+    preview = WordPressPreview(tmp_path, tmp_path / "bridge.mjs")
+    preview.process.start(sys.executable, ["-c", "import sys,time; sys.stdin.buffer.read(); time.sleep(0.3)"])
+    assert preview.process.waitForStarted(2000)
+    started = []
+    monkeypatch.setattr(preview, "_ensure_started", lambda: started.append(preview.pending))
+    loop = QEventLoop()
+    preview.stopped.connect(loop.quit)
+    QTimer.singleShot(2000, loop.quit)
+    preview.stop()
+    preview.show_preview("old", "old text")
+    preview.show_preview("new", "new text")
+    assert not started
+    loop.exec()
+    assert started == [(1, "new", "new text")]
+    preview.stop()
