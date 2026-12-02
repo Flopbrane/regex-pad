@@ -62,8 +62,10 @@ HEADING OUTLINE, TOC, AND RENDERING TRACE
   heading-derived new IDs, and optional background/text/link colors. Review
   the HTML and ID mapping before inserting. Existing IDs are reused; the
   TOC and heading IDs/WordPress anchors can be undone in one step.
-- Open rendering trace... from the same panel to select a heading, edit the
-  original source, and see a quick rendering of its section update immediately.
+- Open rendering trace... from the same panel to select a heading and edit the
+  original source. The full quick rendering follows the top visible HTML element
+  as the source scrolls and updates immediately after edits. The source pane has
+  the main editor's right-click insertion menu and inline color swatches.
   The footer shows its ID, matching href count, and WordPress anchor mismatch.
   Qt quick rendering is not the WordPress theme or saved Gutenberg output.
   Check the full WordPress preview and site before publishing.

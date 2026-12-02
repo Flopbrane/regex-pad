@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from html import escape, unescape
+from html import unescape
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextBlock, QTextCursor, QTextDocument
@@ -15,7 +16,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextDocumentLayout,
-    QPlainTextEdit,
     QSplitter,
     QTextBrowser,
     QTreeWidget,
@@ -27,6 +27,11 @@ from PySide6.QtWidgets import (
 from editor.edit_mode import EditMode
 from editor.heading_outline import Heading, parse_headings
 from editor.text_editor import TextEditor
+from editor.trace_preview import element_at_line, marked_html
+from search.incremental_markers import IndexedSource
+
+if TYPE_CHECKING:
+    from main import MainWindow
 
 
 class HeadingTraceDialog(QDialog):
@@ -42,6 +47,9 @@ class HeadingTraceDialog(QDialog):
         self._heading_ends: list[QTextCursor] = []
         self._selected_index = -1
         self._updating_tree = False
+        self._element_positions: list[int] = []
+        self._position_map = IndexedSource("")
+        self._swatches_initially_enabled = editor.html_highlighter.inline_color_enabled
         self.setWindowTitle(text("trace.title"))
         self.resize(1050, 740)
 
@@ -56,8 +64,25 @@ class HeadingTraceDialog(QDialog):
         code_box = QWidget(split)
         code_layout = QVBoxLayout(code_box)
         code_layout.addWidget(QLabel(text("trace.code"), code_box))
-        self.code = QPlainTextEdit(code_box)
+        self.code = TextEditor()
+        # One document has one syntax highlighter. Reuse its block data for swatches.
+        self.code.html_highlighter.setDocument(None)
+        self.code.html_highlighter.deleteLater()
         self.code.setDocument(editor.document())
+        self.code.html_highlighter = editor.html_highlighter
+        editor.set_edit_mode(mode, True)
+        self.code.setFont(editor.font())
+        self.code.set_line_numbers_enabled(editor.line_numbers_enabled)
+        self.code.set_word_wrap_enabled(editor.word_wrap_enabled)
+        self.code.set_editor_colors(
+            background_color=editor.editor_background_color,
+            text_color=editor.editor_text_color,
+            html_tag_color=editor.html_tag_color,
+            wordpress_core_block_color=editor.wordpress_core_block_color,
+        )
+        self.code.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.code.customContextMenuRequested.connect(self._show_code_context_menu)
+        self.code.inline_color_clicked.connect(self._choose_inline_color)
         code_layout.addWidget(self.code)
         split.addWidget(code_box)
         preview_box = QWidget(split)
@@ -76,6 +101,7 @@ class HeadingTraceDialog(QDialog):
         layout.addLayout(footer)
 
         self._refresh_headings()
+        self.code.verticalScrollBar().valueChanged.connect(self._sync_preview_scroll)
         editor.document().contentsChange.connect(self._source_changed)
         editor.destroyed.connect(self.close)
 
@@ -100,7 +126,7 @@ class HeadingTraceDialog(QDialog):
         self._updating_tree = False
         if not self._headings:
             self._selected_index = -1
-            self.preview.clear()
+            self._update_preview()
             return
         self._selected_index: int = min(range(len(self._headings)),
                                    key=lambda index: abs(self._headings[index].start_position - previous))
@@ -123,7 +149,7 @@ class HeadingTraceDialog(QDialog):
             cursor.setPosition(position)
             target.setTextCursor(cursor)
             target.centerCursor()
-        self._update_preview()
+        self._sync_preview_scroll()
         self._update_trace_status()
 
     def _source_changed(self, position: int, removed: int, added: int) -> None:
@@ -141,19 +167,41 @@ class HeadingTraceDialog(QDialog):
             self._update_preview()
 
     def _update_preview(self) -> None:
-        if not 0 <= self._selected_index < len(self._headings):
+        source = self.editor.toPlainText()
+        self._position_map = IndexedSource(source)
+        rendered, self._element_positions = marked_html(source)
+        self.preview.setHtml("<html><body>" + rendered + "</body></html>")
+        self._sync_preview_scroll()
+
+    def _sync_preview_scroll(self, _value: int = 0) -> None:
+        """Align the preview with the top source element (not the selected heading)."""
+        block = self.code.firstVisibleBlock()
+        if not block.isValid():
             return
-        document: QTextDocument = self.editor.document()
-        start: int = self._positions[self._selected_index].position()
-        end: int = (self._positions[self._selected_index + 1].position()
-               if self._selected_index + 1 < len(self._headings) else document.characterCount() - 1)
-        cursor = QTextCursor(document)
-        cursor.setPosition(start)
-        cursor.setPosition(max(start, end), QTextCursor.MoveMode.KeepAnchor)
-        section: str = cursor.selectedText().replace("\u2029", "\n")
-        if self.mode is EditMode.MARKDOWN:
-            section = "<pre>" + escape(section) + "</pre>"
-        self.preview.setHtml("<html><body>" + section + "</body></html>")
+        source_position = self._position_map.python_position(block.position())
+        element = element_at_line(self._element_positions, source_position)
+        if element is not None:
+            self.preview.scrollToAnchor(f"trace-source-{element}")
+
+    def _show_code_context_menu(self, position) -> None:
+        """Use the main editor's insertion actions on its shared document."""
+        host = cast("MainWindow", self.parent())
+        if host is None:
+            return
+        source_cursor = self.code.textCursor()
+        if not source_cursor.hasSelection():
+            source_cursor = self.code.cursorForPosition(position)
+            self.code.setTextCursor(source_cursor)
+        self.editor.setTextCursor(source_cursor)
+        menu = host._create_editor_context_menu()
+        menu.exec(self.code.mapToGlobal(position))
+        self.code.setTextCursor(self.editor.textCursor())
+        self.code.setFocus()
+
+    def _choose_inline_color(self, start: int, color: str) -> None:
+        host = cast("MainWindow", self.parent())
+        if host is not None:
+            host._choose_inline_color(self.editor, start, color)
 
     def _update_trace_status(self) -> None:
         """選択した見出しのリンク先とブロックanchorを参照用に表示する。"""
@@ -194,4 +242,5 @@ class HeadingTraceDialog(QDialog):
         detached = QTextDocument(self.code)
         detached.setDocumentLayout(QPlainTextDocumentLayout(detached))
         self.code.setDocument(detached)
+        self.editor.set_edit_mode(self.mode, self._swatches_initially_enabled)
         super().closeEvent(event)
