@@ -27,6 +27,7 @@ class HeadingOutlineDock(QDockWidget):
     """章番号または見出しレベルで階層表示するナビゲーション。"""
 
     activated = Signal(object, int)
+    toc_requested = Signal()
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -34,6 +35,7 @@ class HeadingOutlineDock(QDockWidget):
         self.editor: TextEditor | None = None
         self.mode: EditMode = EditMode.TEXT
         self._block_count = 0
+        self.suspend_refresh = False
         self._locations: dict[QTreeWidgetItem, tuple[QTextCursor, QTextCursor]] = {}
         container = QWidget(self)
         layout = QVBoxLayout(container)
@@ -46,6 +48,9 @@ class HeadingOutlineDock(QDockWidget):
         self.refresh_button = QPushButton(container)
         self.refresh_button.clicked.connect(self.refresh)
         layout.addWidget(self.refresh_button)
+        self.toc_button = QPushButton(container)
+        self.toc_button.clicked.connect(self.toc_requested.emit)
+        layout.addWidget(self.toc_button)
         self.tree = QTreeWidget(container)
         self.tree.setHeaderHidden(True)
         self.tree.itemActivated.connect(self._activate)
@@ -59,12 +64,14 @@ class HeadingOutlineDock(QDockWidget):
         for index, key in enumerate(("auto", "level", "number")):
             self.hierarchy.setItemText(index, text(f"heading_outline.{key}"))
         self.refresh_button.setText(text("heading_outline.refresh"))
+        self.toc_button.setText(text("toc.create"))
 
     def set_source(self, editor: TextEditor | None, mode: EditMode) -> None:
         """対象タブを切り替え、その文書だけを再解析する。"""
         if editor is self.editor and mode is self.mode:
             return
         self.editor, self.mode = editor, mode
+        self.toc_button.setEnabled(editor is not None and mode in {EditMode.HTML, EditMode.WORDPRESS})
         self.refresh()
 
     def refresh(self, _index: int = -1) -> None:
@@ -104,7 +111,7 @@ class HeadingOutlineDock(QDockWidget):
 
     def document_changed(self, editor: TextEditor, position: int, removed: int, added: int) -> None:
         """見出しに関係する編集だけ一覧を更新し、通常の入力は再解析しない。"""
-        if editor is not self.editor or not self.isVisible():
+        if self.suspend_refresh or editor is not self.editor or not self.isVisible():
             return
         document: QTextDocument = editor.document()
         if document.blockCount() != self._block_count or removed > 1 or added > 1:

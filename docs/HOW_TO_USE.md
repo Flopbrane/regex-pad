@@ -226,6 +226,8 @@ checker. The JavaScript colorizer treats template literals as strings.
 
 ### Heading outline
 
+After converting to WordPress HTML, place the editor cursor on the blank line where the TOC should go, then click **Create table of contents...** in the heading dock. A nonblank line or a blank line inside a WordPress block cannot be used. Select headings and hierarchy, review the HTML and ID mapping, then choose **Insert TOC and IDs**. H1 is unchecked by default. The TOC goes at the selected blank line. Existing IDs are reused; Gutenberg `id` and `anchor` are kept in sync. Duplicate IDs, conflicting anchors, and an existing Regex-Pad TOC prevent insertion. Undo restores the whole operation in one step.
+
 Numbered and unnumbered headings may be mixed. An unnumbered `## Notes` returns to the same parent level as `## 1. Overview` after `## 1-1. Details`. Auto hierarchy still nests an unnumbered `###` below its `##` parent; Chapter numbers treats every unnumbered heading as parent level.
 
 Choose **View > Heading Outline** to show the dock. It follows the current tab and lists Markdown ATX headings or HTML/WordPress HTML `h1`–`h6`. Click a row to jump to the heading in the editor. Select **Auto hierarchy**, **Heading levels**, or **Chapter numbers** above the tree. The last option recognizes numbering such as `## 2-1.`. Closing the dock does not change the text. Table-of-contents creation and anchor-ID editing are separate future features.

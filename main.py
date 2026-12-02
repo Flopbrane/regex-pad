@@ -54,6 +54,7 @@ from PySide6.QtGui import (  # pylint: disable=no-name-in-module
 from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
     QApplication,
     QComboBox,
+    QDialog,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -90,6 +91,7 @@ from dialogs.shortcut_settings_dialog import (
     validate_shortcut_settings,
 )
 from dialogs.tag_insert_dialog import TagInsertDialog
+from dialogs.toc_dialog import TocDialog
 from dialogs.unicode_character_info_dialog import UnicodeCharacterInfoDialog
 from dialogs.user_help_dialog import UserHelpDialog
 from editor.css_insert import CSS_INSERT_CATEGORIES, load_css_insert_snippets
@@ -103,6 +105,7 @@ from editor.edit_mode import (
     resolve_edit_mode,
 )
 from editor.editor_tab import EditorTab
+from editor.heading_outline import parse_headings
 from editor.paragraph_insert_rules import (
     ParagraphInsertDictionaryError,
     load_paragraph_insert_rule_book,
@@ -165,7 +168,7 @@ from search.editorial_policy_lint import lint_editorial_policy
 from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
 from search.incremental_markers import IndexedSource
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
-from settings.color_presets import ColorPreset, load_color_preset_catalog
+from settings.color_presets import ColorPreset, ColorPresetCatalog, load_color_preset_catalog
 from settings.settings_manager import EditorSettings, SettingsManager
 from settings.shortcut_settings import (
     ShortcutSettings,
@@ -175,7 +178,7 @@ from settings.shortcut_settings import (
 )
 
 GrammarLintMessage = HtmlTypoLintMessage | CssLintIssue
-GRAMMAR_SEVERITY_ORDER = {
+GRAMMAR_SEVERITY_ORDER: dict[str, int] = {
     "error": 0,
     "warning": 1,
     "info": 2,
@@ -193,7 +196,7 @@ ENCODING_OPTIONS: dict[str, str] = {
 }
 MAX_AUTO_SEARCH_HIGHLIGHTS = 2000
 DEFAULT_AUTO_BACKUP_INTERVAL_MINUTES = 3
-FRAME_BLOCK_LABEL_KEYS = {
+FRAME_BLOCK_LABEL_KEYS: set[str] = {
     "tag.wordpress.custom_frame_block",
     "tag.wordpress.notice_frame_block",
     "tag.wordpress.info_frame_block",
@@ -205,14 +208,14 @@ DEFAULT_LIST_FRAME_STYLE = (
     "background-color: #fffaf0; color: #333333; padding: 14px 16px; "
     "border-radius: 8px;"
 )
-FRAME_ALIGNMENT_VALUES = {"left", "center", "right"}
-FRAME_DISPLAY_STYLES = {
+FRAME_ALIGNMENT_VALUES: set[str] = {"left", "center", "right"}
+FRAME_DISPLAY_STYLES: dict[str, str] = {
     "block": "display: block; width: 100%; box-sizing: border-box;",
     "grid": "display: grid; width: 100%; box-sizing: border-box;",
     "inline-block": "display: inline-block; max-width: 100%;",
     "inline-grid": "display: inline-grid; max-width: 100%;",
 }
-FRAME_STYLE_PREFIXES_REPLACED_BY_SETTINGS = (
+FRAME_STYLE_PREFIXES_REPLACED_BY_SETTINGS: tuple[str, ...] = (
     "display:",
     "margin:",
     "width:",
@@ -222,7 +225,7 @@ FRAME_STYLE_PREFIXES_REPLACED_BY_SETTINGS = (
     "background-color:",
     "color:",
 )
-CSS_SPECIAL_INSERT_LABELS = {
+CSS_SPECIAL_INSERT_LABELS: dict[str, str] = {
     "style_attribute": "action.css_insert_style_attribute",
     "color": "action.css_insert_color",
     "background_color": "action.css_insert_background_color",
@@ -250,17 +253,17 @@ class MainWindow(QMainWindow):
         self.window_id: str = window_id or str(uuid.uuid4())
         self.setObjectName(f"main-window-{self.window_id}")
         self.resources_path: Path = bundled_base_dir() / "resources"
-        config_path = settings_path or default_config_path()
+        config_path: Path = settings_path or default_config_path()
         migrate_legacy_settings_if_needed(config_path)
         self.settings_manager = SettingsManager(config_path)
-        self.shortcut_settings_path = config_path.with_name("shortcutkey_ref.json")
+        self.shortcut_settings_path: Path = config_path.with_name("shortcutkey_ref.json")
         self.shortcut_settings_error = ""
         try:
-            self.shortcut_settings = load_shortcut_settings(self.shortcut_settings_path)
+            self.shortcut_settings: ShortcutSettings = load_shortcut_settings(self.shortcut_settings_path)
         except ShortcutSettingsError as error:
             self.shortcut_settings = ShortcutSettings()
             self.shortcut_settings_error = str(error)
-        self.unsaved_backup_enabled = (
+        self.unsaved_backup_enabled: bool = (
             unsaved_backup_path is not None
             or os.environ.get("QT_QPA_PLATFORM") != "offscreen"
         )
@@ -272,7 +275,7 @@ class MainWindow(QMainWindow):
         )
         settings: EditorSettings = self.settings_manager.load()
         self.translator = Translator(self.resources_path, settings.language_code)
-        self.color_presets = load_color_preset_catalog()
+        self.color_presets: ColorPresetCatalog = load_color_preset_catalog()
         self.file_manager = FileManager()
         self.file_backup_manager = FileBackupManager(
             self._file_backup_folder_for_folder(settings.backup_folder)
@@ -281,9 +284,9 @@ class MainWindow(QMainWindow):
         self.auto_save_timer = QTimer(self)
         self.auto_save_timer.timeout.connect(self._save_unsaved_backup_snapshot)
         self.current_save_file_path: Path | None = None
-        self.default_encoding = settings.default_encoding
-        self.current_encoding = settings.default_encoding
-        self.newline_code = settings.newline_code
+        self.default_encoding: str = settings.default_encoding
+        self.current_encoding: str = settings.default_encoding
+        self.newline_code: str = settings.newline_code
         self.find_replace_dialog: FindReplaceDialog | None = None
         self._find_replace_target: TextEditor | None = None
         self._activating_find_replace_target = False
@@ -292,8 +295,8 @@ class MainWindow(QMainWindow):
         self.macro_editor_controller: MacroEditorController | None = None
         self.macro_execution_controller: MacroExecutionController | None = None
         self.macro_folder = str(configured_macro_folder(settings.macro_folder))
-        self.macro_editor_geometry = settings.macro_editor_geometry
-        self.macro_editor_splitter_state = settings.macro_editor_splitter_state
+        self.macro_editor_geometry: str = settings.macro_editor_geometry
+        self.macro_editor_splitter_state: str = settings.macro_editor_splitter_state
         self.grammar_check_dialog: GrammarCheckDialog | None = None
         self.regex_help_dialog: RegexHelpDialog | None = None
         self.tag_insert_dialog: TagInsertDialog | None = None
@@ -314,45 +317,45 @@ class MainWindow(QMainWindow):
         self._marked_query = ""
         self._marked_options = SearchOptions()
         self._document_character_counts: dict[TextEditor, DocumentCharacterCount] = {}
-        self.wordpress_mode_label_key = settings.wordpress_mode_label_key
-        self.hover_hints_enabled = settings.hover_hints_enabled
-        self.user_dictionary_folder = settings.user_dictionary_folder
+        self.wordpress_mode_label_key: str = settings.wordpress_mode_label_key
+        self.hover_hints_enabled: bool = settings.hover_hints_enabled
+        self.user_dictionary_folder: str = settings.user_dictionary_folder
         self._reload_css_dictionaries()
-        self.dictionary_check_enabled = settings.dictionary_check_enabled
-        self.backup_folder = settings.backup_folder
-        self.backup_retention_count = settings.backup_retention_count
-        self.backup_retention_days = settings.backup_retention_days
-        self.auto_backup_interval_minutes = settings.auto_backup_interval_minutes
+        self.dictionary_check_enabled: bool = settings.dictionary_check_enabled
+        self.backup_folder: str = settings.backup_folder
+        self.backup_retention_count: int = settings.backup_retention_count
+        self.backup_retention_days: int = settings.backup_retention_days
+        self.auto_backup_interval_minutes: int = settings.auto_backup_interval_minutes
         self._set_auto_save_timer_interval(self.auto_backup_interval_minutes)
-        self.font_family = settings.font_family
-        self.font_size = settings.font_size
-        self.tab_width = settings.tab_width
-        self.editor_theme = settings.editor_theme
-        self.editor_background_color = settings.editor_background_color
-        self.editor_text_color = settings.editor_text_color
-        self.html_tag_color = settings.html_tag_color
-        self.wordpress_core_block_color = settings.wordpress_core_block_color
-        self.startup_restore_enabled = settings.startup_restore_enabled
-        self.show_full_path_in_title = settings.show_full_path_in_title
-        self.inline_color_preview_enabled = settings.inline_color_preview_enabled
-        self.search_marker_color = settings.search_marker_color
-        self.current_match_marker_color = settings.current_match_marker_color
-        self.visible_space_marker_color = settings.visible_space_marker_color
-        self.visible_tab_marker_color = settings.visible_tab_marker_color
-        self.visible_newline_marker_color = settings.visible_newline_marker_color
-        self.regex_lint_enabled = settings.regex_lint_enabled
-        self.html_typo_lint_enabled = settings.html_typo_lint_enabled
-        self.reduced_error_check_enabled = settings.reduced_error_check_enabled
-        self.frame_alignment = settings.frame_alignment
-        self.frame_display = settings.frame_display
-        self.frame_outer_spacing = settings.frame_outer_spacing
-        self.frame_background_color = settings.frame_background_color
-        self.frame_text_color = settings.frame_text_color
-        self.visible_spaces_enabled = settings.visible_spaces_enabled
-        self.visible_tabs_enabled = settings.visible_tabs_enabled
-        self.visible_newlines_enabled = settings.visible_newlines_enabled
-        self.fixed_column_wrap_enabled = settings.fixed_column_wrap_enabled
-        self.fixed_column_wrap_column = settings.fixed_column_wrap_column
+        self.font_family: str = settings.font_family
+        self.font_size: int = settings.font_size
+        self.tab_width: int = settings.tab_width
+        self.editor_theme: str = settings.editor_theme
+        self.editor_background_color: str = settings.editor_background_color
+        self.editor_text_color: str = settings.editor_text_color
+        self.html_tag_color: str = settings.html_tag_color
+        self.wordpress_core_block_color: str = settings.wordpress_core_block_color
+        self.startup_restore_enabled: bool = settings.startup_restore_enabled
+        self.show_full_path_in_title: bool = settings.show_full_path_in_title
+        self.inline_color_preview_enabled: bool = settings.inline_color_preview_enabled
+        self.search_marker_color: str = settings.search_marker_color
+        self.current_match_marker_color: str = settings.current_match_marker_color
+        self.visible_space_marker_color: str = settings.visible_space_marker_color
+        self.visible_tab_marker_color: str = settings.visible_tab_marker_color
+        self.visible_newline_marker_color: str = settings.visible_newline_marker_color
+        self.regex_lint_enabled: bool = settings.regex_lint_enabled
+        self.html_typo_lint_enabled: bool = settings.html_typo_lint_enabled
+        self.reduced_error_check_enabled: bool = settings.reduced_error_check_enabled
+        self.frame_alignment: str = settings.frame_alignment
+        self.frame_display: str = settings.frame_display
+        self.frame_outer_spacing: str = settings.frame_outer_spacing
+        self.frame_background_color: str = settings.frame_background_color
+        self.frame_text_color: str = settings.frame_text_color
+        self.visible_spaces_enabled: bool = settings.visible_spaces_enabled
+        self.visible_tabs_enabled: bool = settings.visible_tabs_enabled
+        self.visible_newlines_enabled: bool = settings.visible_newlines_enabled
+        self.fixed_column_wrap_enabled: bool = settings.fixed_column_wrap_enabled
+        self.fixed_column_wrap_column: int = settings.fixed_column_wrap_column
         self.tab_file_paths: dict[TextEditor, Path | None] = {}
         self.tab_encodings: dict[TextEditor, str] = {}
         self.tab_grammar_result_paths: dict[TextEditor, Path] = {}
@@ -382,9 +385,9 @@ class MainWindow(QMainWindow):
 
         self.resize(900, 650)
         self._create_actions()
-        self._shortcut_action_info = self._collect_shortcut_actions()
-        # Keep older portable overrides for newly fixed actions on disk, but
-        # ignore them in memory so other valid custom shortcuts keep working.
+        self._shortcut_action_info: dict[str, ShortcutActionInfo] = self._collect_shortcut_actions()
+        # 新たに修正されたアクションに関する古いポータブル・オーバーライドはディスク上に残しておくが、
+        # メモリ上では無視することで、他の有効なカスタムショートカットが引き続き機能するようにする。
         self.shortcut_settings.overrides = {
             identifier: key for identifier, key in self.shortcut_settings.overrides.items()
             if identifier not in self._shortcut_action_info
@@ -404,6 +407,7 @@ class MainWindow(QMainWindow):
             Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
         )
         self.heading_outline.activated.connect(self._jump_to_heading)
+        self.heading_outline.toc_requested.connect(self.show_toc_dialog)
         self.heading_outline.visibilityChanged.connect(self._heading_outline_visibility_changed)
         self.view_menu.insertAction(self.unicode_character_info_action, self.heading_outline.toggleViewAction())
         self._apply_shortcut_settings()
@@ -453,7 +457,8 @@ class MainWindow(QMainWindow):
 
     def _create_actions(self) -> None:
         """メインウインドウで使うアクションを作る。"""
-        self.new_action = QAction("&New", self)
+        self.new_action = QAction(self)
+        self.new_action.setText("&New")
         self.new_action.setShortcut("Ctrl+N")
         self.new_action.triggered.connect(self.new_file)
 
@@ -1100,6 +1105,47 @@ class MainWindow(QMainWindow):
         cursor.setPosition(position)
         editor.setTextCursor(cursor)
         editor.centerCursor()
+        editor.setFocus()
+
+    def show_toc_dialog(self) -> None:
+        """現在のwp_html/HTMLを確認し、目次とIDを1回のUndoで適用する。"""
+        editor = self.editor
+        mode = self._active_edit_mode()
+        if mode not in {EditMode.WORDPRESS, EditMode.HTML}:
+            return
+        selection = editor.textCursor()
+        block = selection.block()
+        if (block.text().strip() or selection.selectionStart() < block.position()
+                or selection.selectionEnd() > block.position() + len(block.text())):
+            self.statusBar().showMessage(self.translator.text("toc.blank_line_required"), 6000)
+            return
+        insertion_position = editor.cursor_position_to_text_position(block.position())
+        source = editor.toPlainText()
+        revision = editor.document().revision()
+        dialog = TocDialog(
+            source, parse_headings(source, mode), mode,
+            self.heading_outline.hierarchy.currentData(), self.translator.text, self,
+            insertion_position,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.plan is None:
+            return
+        if editor is not self._current_editor() or editor.document().revision() != revision or editor.toPlainText() != source:
+            self.statusBar().showMessage(self.translator.text("toc.stale"), 6000)
+            return
+        cursor = editor.textCursor()
+        self.heading_outline.suspend_refresh = True
+        try:
+            cursor.beginEditBlock()
+            for edit in dialog.plan.edits:
+                cursor.setPosition(editor.text_position_to_cursor_position(edit.start))
+                cursor.setPosition(
+                    editor.text_position_to_cursor_position(edit.end), QTextCursor.MoveMode.KeepAnchor,
+                )
+                cursor.insertText(edit.replacement)
+            cursor.endEditBlock()
+        finally:
+            self.heading_outline.suspend_refresh = False
+            self.heading_outline.refresh()
         editor.setFocus()
 
     def _update_edit_mode_indicator(self) -> None:

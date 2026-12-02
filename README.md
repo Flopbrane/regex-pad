@@ -124,6 +124,8 @@ basic syntax highlighting for keywords, literals, strings, and comments.
 
 ## Heading Outline (current source build)
 
+In an HTML or WordPress HTML tab, **Create table of contents...** opens a review dialog. Choose headings and hierarchy, inspect the link-to-ID mapping, then insert the TOC before the first selected heading. Gutenberg heading blocks receive matching `id` and JSON `anchor` values. One Undo restores the original document. Existing Regex-Pad TOCs are not duplicated.
+
 An unnumbered `## Notes` appears at the same parent level as `## 1. Overview`, even after `## 1-1. Details`. In Auto hierarchy, an unnumbered `###` can be a child of the preceding `##`; in Chapter numbers, unnumbered headings appear at the parent level.
 
 Use **View > Heading Outline** to show or hide the dock. It lists Markdown ATX headings and HTML/WordPress HTML `h1`–`h6` headings. Click a heading to jump to its source line. Select automatic, heading-level, or chapter-number hierarchy; numbered `## 2-1.` headings can form a tree even when their Markdown levels are identical. The dock follows the active tab and does not change document content. Table-of-contents/anchor insertion and external-browser synchronization are future work.

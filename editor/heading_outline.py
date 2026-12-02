@@ -20,6 +20,7 @@ _IGNORED_HTML: re.Pattern[str] = re.compile(
 )
 _HTML_HEADING: re.Pattern[str] = re.compile(r"<h([1-6])\b[^>]*>([\s\S]*?)</h\1\s*>", re.IGNORECASE)
 _HTML_TAG: re.Pattern[str] = re.compile(r"<[^>]*>")
+_HEADING_ID = re.compile(r"(?<![\w:-])id\s*=\s*([\"'])(.*?)\1", re.IGNORECASE | re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,10 @@ class Heading:
     line_number: int
     end_line_number: int
     chapter_number: str | None = None
+    start_position: int = 0
+    end_position: int = 0
+    anchor_id: str | None = None
+    open_tag_end_position: int = 0
 
 
 def parse_headings(source: str, mode: EditMode) -> list[Heading]:
@@ -53,6 +58,9 @@ def parse_headings(source: str, mode: EditMode) -> list[Heading]:
         headings.append(Heading(
             title, int(match.group(1)), bisect_right(starts, match.start()),
             bisect_right(starts, match.end() - 1), _chapter_number(title),
+            match.start(), match.end(),
+            unescape(anchor.group(2)) if (anchor := _HEADING_ID.search(source[match.start():match.start(2)])) else None,
+            match.start(2) - 1,
         ))
     return headings
 

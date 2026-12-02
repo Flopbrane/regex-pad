@@ -15,7 +15,6 @@ env/
 .coverage
 htmlcov/
 *.yaml
-.pylintrc
 pyrightconfig.json
 sample/
 autosave/
