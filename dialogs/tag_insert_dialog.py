@@ -1,3 +1,4 @@
+# pylint: disable=E0611,C0103
 """辞書からタグを選んで挿入する画面を提供する。"""
 
 from __future__ import annotations
@@ -75,13 +76,13 @@ class TagInsertDialog(QDialog):
         """使用できる定型項目のグループを設定する。"""
         self.choices = []
         for group in groups:
-            group_label = self.translator.text(group.label_key)
+            group_label: str = self.translator.text(group.label_key)
             for snippet in group.snippets:
-                category_key = tag_snippet_category_key(group.label_key, snippet)
-                category_label = self.translator.text(category_key)
-                snippet_label = snippet.label or self.translator.text(snippet.label_key)
-                hint = snippet.hint or self.translator.text(snippet.hint_key)
-                label = f"{group_label} / {category_label} / {snippet_label}"
+                category_key: str = tag_snippet_category_key(group.label_key, snippet)
+                category_label: str = self.translator.text(category_key)
+                snippet_label: str = snippet.label or self.translator.text(snippet.label_key)
+                hint: str = snippet.hint or self.translator.text(snippet.hint_key)
+                label: str = f"{group_label} / {category_label} / {snippet_label}"
                 self.choices.append(
                     TagSnippetChoice(
                         label=label,
@@ -98,9 +99,9 @@ class TagInsertDialog(QDialog):
 
     def set_hover_hints_enabled(self, enabled: bool) -> None:
         """マウス位置に応じた説明の表示を切り替える。"""
-        self.hover_hints_enabled = enabled
+        self.hover_hints_enabled: bool = enabled
         for index in range(self.snippet_list.count()):
-            item = self.snippet_list.item(index)
+            item: QListWidgetItem = self.snippet_list.item(index)
             choice = item.data(Qt.ItemDataRole.UserRole)
             if isinstance(choice, TagSnippetChoice):
                 item.setToolTip(escape(choice.hint, quote=False) if enabled else "")
@@ -143,7 +144,7 @@ class TagInsertDialog(QDialog):
         if not isinstance(event, QKeyEvent):
             return super().eventFilter(watched, event)
 
-        key = event.key()
+        key: int = event.key()
         if watched == self.search_edit:
             if key in (Qt.Key.Key_Down, Qt.Key.Key_Tab):
                 self._move_selection(1)
@@ -166,7 +167,7 @@ class TagInsertDialog(QDialog):
 
     def _refresh_list(self) -> None:
         """絞り込み条件に合う項目を一覧に表示する。"""
-        filter_text = self.search_edit.text().strip().lower()
+        filter_text: str = self.search_edit.text().strip().lower()
         self.snippet_list.clear()
         for choice in self.choices:
             if filter_text and filter_text not in choice.search_text:
@@ -208,14 +209,14 @@ class TagInsertDialog(QDialog):
         """定型項目の選択を指定方向に移す。"""
         if self.snippet_list.count() == 0:
             return
-        current_row = self.snippet_list.currentRow()
+        current_row: int = self.snippet_list.currentRow()
         current_row = max(current_row, 0)
-        next_row = min(max(current_row + delta, 0), self.snippet_list.count() - 1)
+        next_row: int = min(max(current_row + delta, 0), self.snippet_list.count() - 1)
         self.snippet_list.setCurrentRow(next_row)
 
     def _accept_current(self) -> None:
         """選択中の定型項目を確定する。"""
-        current = self.snippet_list.currentItem()
+        current: QListWidgetItem = self.snippet_list.currentItem()
         if current is None:
             return
         choice = current.data(Qt.ItemDataRole.UserRole)

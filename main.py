@@ -77,6 +77,7 @@ from dialogs.dictionary_editor_dialog import DictionaryEditorDialog
 from dialogs.find_replace_dialog import FindReplaceDialog
 from dialogs.grammar_check_dialog import GrammarCheckDialog
 from dialogs.heading_outline_dock import HeadingOutlineDock
+from dialogs.heading_trace_dialog import HeadingTraceDialog
 from dialogs.inline_color_dialog import InlineColorDialog
 from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
@@ -304,6 +305,7 @@ class MainWindow(QMainWindow):
         self.schema_reference_dialog: SchemaReferenceDialog | None = None
         self.unicode_character_info_dialog: UnicodeCharacterInfoDialog | None = None
         self.options_dialog: OptionsDialog | None = None
+        self.heading_trace_dialog: HeadingTraceDialog | None = None
         self.wordpress_preview: WordPressPreview | None = None
         self.wordpress_theme_preview: WordPressPreview | None = None
         self.wordpress_preview_snapshot: tuple[TextEditor, str] | None = None
@@ -408,6 +410,7 @@ class MainWindow(QMainWindow):
         )
         self.heading_outline.activated.connect(self._jump_to_heading)
         self.heading_outline.toc_requested.connect(self.show_toc_dialog)
+        self.heading_outline.trace_requested.connect(self.show_heading_trace_dialog)
         self.heading_outline.visibilityChanged.connect(self._heading_outline_visibility_changed)
         self.view_menu.insertAction(self.unicode_character_info_action, self.heading_outline.toggleViewAction())
         self._apply_shortcut_settings()
@@ -426,7 +429,10 @@ class MainWindow(QMainWindow):
         self._update_wordpress_status_label()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # pylint: disable=invalid-name
-        """メインウインドウを閉じるイベントを処理する。"""
+        """閉じる前に追跡ウインドウの文書共有を解除する。"""
+        if self.heading_trace_dialog is not None:
+            self.heading_trace_dialog.close()
+            self.heading_trace_dialog = None
         for tab_index in range(self.tab_widget.count()):
             editor: TextEditor | None = self._editor_at(tab_index)
             if editor is None:
@@ -1005,7 +1011,9 @@ class MainWindow(QMainWindow):
         )
 
     def _handle_current_tab_changed(self, index: int) -> None:
-        """現在のタブが変わったときの切り替え処理を行う。"""
+        if self.heading_trace_dialog is not None:
+            self.heading_trace_dialog.close()
+            self.heading_trace_dialog = None
         editor = self._editor_at(index)
         if editor is None:
             return
@@ -1081,6 +1089,9 @@ class MainWindow(QMainWindow):
     def _refresh_edit_mode(self, old_mode: EditMode) -> None:
         """有効なモードが変わった場合に表示と診断を切り替える。"""
         mode = self._active_edit_mode()
+        if self.heading_trace_dialog is not None and mode is not self.heading_trace_dialog.mode:
+            self.heading_trace_dialog.close()
+            self.heading_trace_dialog = None
         if mode is not old_mode:
             editor = self.editor
             self._invalidate_grammar_lint_result(editor)
@@ -1147,6 +1158,20 @@ class MainWindow(QMainWindow):
             self.heading_outline.suspend_refresh = False
             self.heading_outline.refresh()
         editor.setFocus()
+
+    def show_heading_trace_dialog(self) -> None:
+        """現在の文書を共有する見出し・コード・簡易描画の連動画面を開く。"""
+        mode = self._active_edit_mode()
+        if mode not in {EditMode.WORDPRESS, EditMode.HTML}:
+            return
+        if self.heading_trace_dialog is not None:
+            self.heading_trace_dialog.raise_()
+            self.heading_trace_dialog.activateWindow()
+            return
+        dialog = HeadingTraceDialog(self.editor, mode, self.translator.text, self)
+        self.heading_trace_dialog = dialog
+        dialog.finished.connect(lambda _result: setattr(self, "heading_trace_dialog", None))
+        dialog.show()
 
     def _update_edit_mode_indicator(self) -> None:
         """選択中のタブのモードと自動判定の結果を表示する。"""

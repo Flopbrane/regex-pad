@@ -224,9 +224,17 @@ insertion snippets. Edit `javascript_dict.json` in the preset editor's
 dictionary editor to customize them. JavaScript and plain text have no grammar
 checker. The JavaScript colorizer treats template literals as strings.
 
+### Rendering trace window
+
+In an HTML or WordPress HTML tab, click **Open rendering trace...** in the heading dock. Selecting a heading moves the source editor to it and shows a quick rendering of that section. The source pane shares the original document: edits and Undo/Redo immediately update the original tab and the rendering. The footer shows the heading ID, the number of matching `href` references, and the WordPress heading block's `anchor`. Switching tabs closes the trace window.
+
+Qt's quick rendering does not reproduce every theme style or Gutenberg's saved output. Verify the result with the existing WordPress preview and the published site before posting.
+
 ### Heading outline
 
 After converting to WordPress HTML, place the editor cursor on the blank line where the TOC should go, then click **Create table of contents...** in the heading dock. A nonblank line or a blank line inside a WordPress block cannot be used. Select headings and hierarchy, review the HTML and ID mapping, then choose **Insert TOC and IDs**. H1 is unchecked by default. The TOC goes at the selected blank line. Existing IDs are reused; Gutenberg `id` and `anchor` are kept in sync. Duplicate IDs, conflicting anchors, and an existing Regex-Pad TOC prevent insertion. Undo restores the whole operation in one step.
+
+Choose sequential IDs (`toc-1`) or IDs based on heading titles (`toc-overview`); repeated titles receive numeric suffixes. Existing IDs always take precedence. Use the background, text, and link buttons to set TOC colors, or leave them unset to inherit the article's colors. Clear colors restores the unset state. Choose the manual hierarchy mode to set a depth of 1–6 per heading in the right column. These options only modify the document when you select **Insert TOC and IDs**.
 
 Numbered and unnumbered headings may be mixed. An unnumbered `## Notes` returns to the same parent level as `## 1. Overview` after `## 1-1. Details`. Auto hierarchy still nests an unnumbered `###` below its `##` parent; Chapter numbers treats every unnumbered heading as parent level.
 

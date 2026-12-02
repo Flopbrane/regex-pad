@@ -235,3 +235,65 @@ def test_toc_rejects_document_changed_during_confirmation(
     assert "regex-pad-toc" not in window.editor.toPlainText()
     window.editor.document().setModified(False)
     window.close()
+
+
+def test_toc_heading_ids_colors_and_manual_depths() -> None:
+    source = (
+        '<!-- wp:heading --><h2>概要 &amp; 手順</h2><!-- /wp:heading -->\n'
+        '<!-- wp:heading --><h2>概要 &amp; 手順</h2><!-- /wp:heading -->\n'
+        '<!-- wp:heading --><h2>まとめ</h2><!-- /wp:heading -->\n'
+        '<div id="toc-概要-手順"></div>\n'
+    )
+    headings = parse_headings(source, EditMode.WORDPRESS)
+    plan = build_toc_plan(
+        source, headings, [0, 1, 2], EditMode.WORDPRESS, "auto",
+        id_mode="heading", colors={"background": "#EDF9ED", "text": "#24445C", "link": "#0055AA"},
+        manual_depths={0: 1, 1: 2, 2: 1},
+    )
+    result = apply(source, plan)
+    assert [anchor for _, anchor in plan.anchors] == ["toc-概要-手順-2", "toc-概要-手順-3", "toc-まとめ"]
+    assert 'style="background-color: #EDF9ED; color: #24445C;"' in result
+    assert result.count('style="color: #0055AA;"') == 3
+    assert result.count("<ul>") == 2
+    for _, anchor in plan.anchors:
+        assert f'href="#{anchor}"' in result
+        assert f'id="{anchor}"' in result
+        assert f'"anchor":"{anchor}"' in result
+    assert not [issue for issue in lint_html_typos(result) if issue.severity.lower() == "error"]
+
+
+@pytest.mark.parametrize("invalid_option", ["id", "color", "depth", "index"])
+def test_toc_rejects_invalid_options(invalid_option: str) -> None:
+    source = "<h2>First</h2>"
+    headings = parse_headings(source, EditMode.HTML)
+    with pytest.raises(TocError):
+        if invalid_option == "id":
+            build_toc_plan(source, headings, [0], EditMode.HTML, "auto", id_mode="unknown")
+        elif invalid_option == "color":
+            build_toc_plan(source, headings, [0], EditMode.HTML, "auto",
+                           colors={"link": 'red" onmouseover="alert(1)'})
+        else:
+            build_toc_plan(source, headings, [0], EditMode.HTML, "auto",
+                           manual_depths={0: 7} if invalid_option == "depth" else {1: 2})
+
+
+def test_dialog_options_update_preview_without_changing_source() -> None:
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    source = "<h2>First</h2>\n<h2>Second</h2>"
+    parent = QWidget()
+    dialog = TocDialog(source, parse_headings(source, EditMode.HTML), EditMode.HTML,
+                       "auto", lambda key: key, parent)
+    dialog.id_choice.setCurrentIndex(dialog.id_choice.findData("heading"))
+    dialog.hierarchy_choice.setCurrentIndex(dialog.hierarchy_choice.findData("manual"))
+    dialog.depth_inputs[1].setValue(2)
+    dialog.colors["link"] = "#112233"
+    dialog.update_preview()
+    assert dialog.plan is not None
+    assert dialog.plan.anchors == (("First", "toc-first"), ("Second", "toc-second"))
+    assert dialog.plan.preview.count("<ul>") == 2
+    assert 'style="color: #112233;"' in dialog.plan.preview
+    assert dialog.source == source
+    dialog._reset_colors()
+    assert dialog.plan is not None and 'style="color: #112233;"' not in dialog.plan.preview
+    dialog.close()

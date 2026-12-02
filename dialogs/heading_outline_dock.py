@@ -1,4 +1,4 @@
-# pylint: disable=E0611
+# pylint: disable=E0611,C0301
 """現在の文書の見出しを表示し、元の編集位置へ移動するドック。"""
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ class HeadingOutlineDock(QDockWidget):
 
     activated = Signal(object, int)
     toc_requested = Signal()
+    trace_requested = Signal()
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -51,6 +52,9 @@ class HeadingOutlineDock(QDockWidget):
         self.toc_button = QPushButton(container)
         self.toc_button.clicked.connect(self.toc_requested.emit)
         layout.addWidget(self.toc_button)
+        self.trace_button = QPushButton(container)
+        self.trace_button.clicked.connect(self.trace_requested.emit)
+        layout.addWidget(self.trace_button)
         self.tree = QTreeWidget(container)
         self.tree.setHeaderHidden(True)
         self.tree.itemActivated.connect(self._activate)
@@ -65,6 +69,7 @@ class HeadingOutlineDock(QDockWidget):
             self.hierarchy.setItemText(index, text(f"heading_outline.{key}"))
         self.refresh_button.setText(text("heading_outline.refresh"))
         self.toc_button.setText(text("toc.create"))
+        self.trace_button.setText(text("trace.open"))
 
     def set_source(self, editor: TextEditor | None, mode: EditMode) -> None:
         """対象タブを切り替え、その文書だけを再解析する。"""
@@ -72,6 +77,7 @@ class HeadingOutlineDock(QDockWidget):
             return
         self.editor, self.mode = editor, mode
         self.toc_button.setEnabled(editor is not None and mode in {EditMode.HTML, EditMode.WORDPRESS})
+        self.trace_button.setEnabled(editor is not None and mode in {EditMode.HTML, EditMode.WORDPRESS})
         self.refresh()
 
     def refresh(self, _index: int = -1) -> None:
