@@ -39,6 +39,8 @@ def lint_json_file(load_file_path: Path) -> tuple[JsonLintIssue, ...]:
                 f"Invalid JSON at line {error.lineno}, column {error.colno}: {error.msg}",
             ),
         )
+    except (OSError, ValueError, RecursionError) as error:
+        return (JsonLintIssue(load_file_path, f"JSON could not be read: {error}"),)
 
     if not isinstance(load_data, dict | list):
         return (
@@ -74,6 +76,10 @@ def lint_json_fragment(
                 column_number,
             ),
         )
+    except (ValueError, RecursionError) as error:
+        return (JsonFragmentIssue(
+            f"JSON could not be parsed: {error}", start_line_number, start_column_number,
+        ),)
 
     if require_container and not isinstance(parsed_data, dict | list):
         return (

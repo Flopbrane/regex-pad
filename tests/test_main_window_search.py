@@ -19,6 +19,92 @@ from search.html_typo_lint import HtmlTypoLintMessage
 from search.search_engine import SearchMatch, SearchOptions
 
 
+@pytest.mark.parametrize("operation", ["preview", "current", "marked", "all"])
+def test_heading_replace_keeps_regex_context(
+    app: QApplication, tmp_path: Path, operation: str,
+) -> None:
+    """先読み付き見出しのプレビューと各置換で元の行を参照する。"""
+    _ = app
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json", unsaved_backup_path=tmp_path / "backup.json",
+    )
+    window.editor.setPlainText("# One\n## Two\n### Three")
+    window.show_find_replace_dialog()
+    assert window.find_replace_dialog is not None
+    search = r"^(?:#{1}|#{3})(?=[ \t])"
+    options = SearchOptions(regular_expression=True)
+    if operation == "preview":
+        window.preview_matches(search, "##", options)
+        table = window.find_replace_dialog.preview_table
+        assert table.rowCount() == 2
+        first = table.item(0, 2)
+        second = table.item(1, 2)
+        assert first is not None and first.text() == "## One"
+        assert second is not None and second.text() == "## Three"
+    elif operation == "current":
+        window.find_next(search, options)
+        window.replace_current(search, "##", options)
+        assert window.editor.toPlainText() == "## One\n## Two\n### Three"
+    else:
+        if operation == "marked":
+            window.refresh_search_highlights(search, options)
+            window.replace_marked_matches(search, "##", options)
+        else:
+            window.replace_all(search, "##", options)
+        assert window.editor.toPlainText() == "## One\n## Two\n## Three"
+
+
+def test_zero_width_replacement_preview_matches_replace_all(app: QApplication, tmp_path: Path) -> None:
+    """行末のゼロ幅一致をプレビューと全置換の両方で挿入に使う。"""
+    _ = app
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json", unsaved_backup_path=tmp_path / "backup.json",
+    )
+    window.editor.setPlainText("a\nb")
+    window.show_find_replace_dialog()
+    assert window.find_replace_dialog is not None
+    options = SearchOptions(regular_expression=True)
+    window.preview_matches("$", "!", options)
+    table = window.find_replace_dialog.preview_table
+    assert table.rowCount() == 2
+    first = table.item(0, 2)
+    second = table.item(1, 2)
+    assert first is not None and first.text() == "a!"
+    assert second is not None and second.text() == "b!"
+    window.replace_all("$", "!", options)
+    assert window.editor.toPlainText() == "a!\nb!"
+
+
+def test_failed_save_as_keeps_document_encoding_original_and_previous_backup(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CP932で変換できない文字があっても編集状態と既存ファイルを維持する。"""
+    _ = app
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json", unsaved_backup_path=tmp_path / "backup.json",
+    )
+    window.file_backup_manager.backup_root = tmp_path / "saved-backups"
+    destination = tmp_path / "existing.txt"
+    destination.write_text("previous version", encoding="utf-8")
+    backup = window.file_backup_manager.backup_existing_file(destination)
+    assert backup is not None
+    destination.write_text("current version", encoding="utf-8")
+    window.editor.insertPlainText("emoji \U0001f642")
+    errors: list[str] = []
+    monkeypatch.setattr(window, "_get_save_file_path", lambda: (destination, "cp932"))
+    monkeypatch.setattr(QMessageBox, "critical", lambda _parent, _title, message: errors.append(message))
+
+    assert not window.save_file_as()
+    assert errors
+    assert window.current_encoding == "utf-8"
+    assert window.current_save_file_path is None
+    assert window.editor.document().isModified()
+    assert window.editor.toPlainText() == "emoji \U0001f642"
+    assert destination.read_text(encoding="utf-8") == "current version"
+    assert backup.read_text(encoding="utf-8") == "previous version"
+    assert not list(tmp_path.glob("tmp*"))
+
+
 def _process_delayed_ui_events(delay_ms: int = 75) -> None:
     """テスト対象の遅延処理が実行されるまでQtイベントを処理する。"""
     loop = QEventLoop()

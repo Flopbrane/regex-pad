@@ -18,6 +18,22 @@ from multi_lang_lint import (
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_json_diagnostics_report_unreadable_or_overly_nested_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """UTF-8でない辞書や深いブロックJSONをエラー結果に変換する。"""
+    load_file_path = tmp_path / "invalid.json"
+    load_file_path.write_bytes(b"\xff")
+    assert lint_json_file(load_file_path)
+    def nesting_limit(_fragment: str) -> None:
+        """実行環境による解析上限の違いを避けて、上限到達を再現する。"""
+        raise RecursionError("JSON nesting limit")
+
+    monkeypatch.setattr(json, "loads", nesting_limit)
+    issue, = lint_json_fragment('{"data": []}', start_line_number=7)
+    assert issue.line_number == 7
+
+
 def test_json_lint_accepts_object_or_array(tmp_path: Path) -> None:
     """JSONの文法チェックがオブジェクトまたは配列を受け入れることを確認する。"""
     object_path = tmp_path / "object.json"

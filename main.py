@@ -14,7 +14,7 @@ import re
 import sys
 import tempfile
 import uuid
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -84,6 +84,7 @@ from dialogs.schema_reference_dialog import SchemaReferenceDialog
 from dialogs.shortcut_settings_dialog import (
     ShortcutActionInfo,
     ShortcutSettingsDialog,
+    canonical_shortcut,
     validate_shortcut_settings,
 )
 from dialogs.tag_insert_dialog import TagInsertDialog
@@ -121,6 +122,7 @@ from editor.tag_insert import (
     WORDPRESS_GROUP_LABEL_KEY,
     TagSnippet,
     TagSnippetGroup,
+    editorial_style_snippets,
     javascript_snippet_group,
     ordered_tag_snippet_groups,
     tag_snippet_category_key,
@@ -157,6 +159,7 @@ from preview.wordpress_preview import WordPressPreview
 from preview.wordpress_runtime import default_runtime_root
 from search.css_lint import CssLintIssue, lint_stylesheet, load_css_reference_extension
 from search.diagnostic_hover import HOVER_CONTEXT_UNITS, diagnostic_hints_at
+from search.editorial_policy_lint import lint_editorial_policy
 from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
 from search.incremental_markers import IndexedSource
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
@@ -598,6 +601,15 @@ class MainWindow(QMainWindow):
         self.paragraph_split_decorated_action.triggered.connect(
             self.wrap_paragraph_split_decorated_block
         )
+        self._paragraph_actions = {
+            "paragraph_split_spacer": self.paragraph_split_spacer_action,
+            "paragraph_split_html": self.paragraph_split_html_action,
+            "paragraph_split_decorated": self.paragraph_split_decorated_action,
+            "paragraph_transform_table": self.wordpress_table_transform_action,
+            "paragraph_transform_list": self.wordpress_list_transform_action,
+            "paragraph_transform_list_frame": self.wordpress_list_frame_transform_action,
+            "paragraph_transform_complex": self.wordpress_complex_blocks_action,
+        }
 
         self.insert_tag_menu = QMenu(self)
         self.insert_tag_picker_action = QAction(self)
@@ -690,6 +702,18 @@ class MainWindow(QMainWindow):
             f"color_{identifier}": action
             for identifier, action in self.inline_color_actions.items()
         })
+        occupied = {
+            key.toString(QKeySequence.SequenceFormat.PortableText)
+            for action in actions.values() for key in action.shortcuts()
+        }
+        occupied.update(canonical_shortcut(key) for key in self.shortcut_settings.overrides.values())
+        occupied.update(canonical_shortcut(item.shortcut) for item in self.shortcut_settings.snippets)
+        for index, action in enumerate(self._paragraph_actions.values(), start=1):
+            default = f"Ctrl+Shift+F{index}"
+            if default not in occupied:
+                action.setShortcut(default)
+            self.addAction(action)
+        actions.update(self._paragraph_actions)
         locked = {
             "new", "open", "save", "save_as", "find",
             "exit", "undo", "redo", "select_all", "help",
@@ -698,11 +722,11 @@ class MainWindow(QMainWindow):
             identifier: ShortcutActionInfo(
                 action,
                 tuple(key.toString(QKeySequence.SequenceFormat.PortableText)
-                      for key in action.shortcuts()),
+                      for key in action.shortcuts()) or ("",),
                 identifier in locked,
             )
             for identifier, action in actions.items()
-            if action.shortcuts()
+            if action.shortcuts() or identifier in self._paragraph_actions
         }
 
     def _apply_shortcut_settings(self) -> None:
@@ -713,7 +737,7 @@ class MainWindow(QMainWindow):
                 self.shortcut_settings.overrides.get(identifier, info.defaults[0])
             )
             info.action.setShortcuts([
-                QKeySequence(value) for value in (primary, *info.defaults[1:])
+                QKeySequence(value) for value in (primary, *info.defaults[1:]) if value
             ])
         for action in getattr(self, "_custom_shortcut_actions", []):
             self.custom_snippet_menu.removeAction(action)
@@ -1033,6 +1057,8 @@ class MainWindow(QMainWindow):
             self._invalidate_grammar_lint_result(editor)
             self._apply_inline_color_preview(editor)
             self._refresh_grammar_dialog_for_current_tab()
+            if editor is self._find_replace_target:
+                self._sync_editorial_replacement_snippets()
         self._update_edit_mode_indicator()
         self._rebuild_insert_tag_menu()
 
@@ -1049,6 +1075,8 @@ class MainWindow(QMainWindow):
         self.edit_mode_button.setToolTip(text("edit_mode.tooltip"))
         self.edit_mode_button.setAccessibleName(text("edit_mode.tooltip"))
         self.core_block_repair_action.setEnabled(mode in HTML_MODES)
+        for action in self._paragraph_actions.values():
+            action.setEnabled(mode in HTML_MODES)
         for choice, action in self.edit_mode_actions.items():
             action.setText(text(f"edit_mode.{choice.value}"))
             action.setChecked(choice is selected)
@@ -1656,14 +1684,10 @@ class MainWindow(QMainWindow):
             self.translator.text("paragraph_split.menu"),
             context_menu,
         )
-        paragraph_split_menu.addAction(self.paragraph_split_spacer_action)
-        paragraph_split_menu.addAction(self.paragraph_split_html_action)
-        paragraph_split_menu.addAction(self.paragraph_split_decorated_action)
-        paragraph_split_menu.addSeparator()
-        paragraph_split_menu.addAction(self.wordpress_table_transform_action)
-        paragraph_split_menu.addAction(self.wordpress_list_transform_action)
-        paragraph_split_menu.addAction(self.wordpress_list_frame_transform_action)
-        paragraph_split_menu.addAction(self.wordpress_complex_blocks_action)
+        for index, action in enumerate(self._paragraph_actions.values()):
+            if index == 3:
+                paragraph_split_menu.addSeparator()
+            paragraph_split_menu.addAction(action)
         context_menu.addMenu(paragraph_split_menu)
         insert_tag_menu = QMenu(self.translator.text("action.insert_tag"), context_menu)
         self._set_tag_menu_tooltips_visible(insert_tag_menu)
@@ -2434,7 +2458,7 @@ class MainWindow(QMainWindow):
             source_text=source_text,
             summary=status_message,
             rows=rows,
-            issue_lines=[message.line_number for message in sorted_messages],
+            issue_lines=self.editor.grammar_issue_lines,
         )
         self._show_grammar_check_dialog_for_editor(
             self.editor,
@@ -2455,7 +2479,11 @@ class MainWindow(QMainWindow):
         if mode is EditMode.CSS:
             return list(lint_stylesheet(source_text, css_reference=self.css_reference))
         if mode in HTML_MODES:
-            return list(lint_html_typos(source_text, css_reference=self.css_reference))
+            messages: list[GrammarLintMessage] = list(
+                lint_html_typos(source_text, css_reference=self.css_reference)
+            )
+            messages.extend(lint_editorial_policy(source_text, markdown=mode is EditMode.MARKDOWN))
+            return messages
         return []
 
     def _sort_grammar_messages(
@@ -2667,7 +2695,10 @@ class MainWindow(QMainWindow):
     ) -> None:
         """文法上の指摘がある行にマーカーを付ける。"""
         self.editor.set_grammar_issue_lines(
-            [message.line_number for message in messages]
+            [
+                message.line_number for message in messages
+                if not isinstance(message, HtmlTypoLintMessage) or message.diagnostic_kind != "editorial_policy"
+            ]
         )
 
     def _clear_grammar_issue_highlights(self) -> None:
@@ -2921,8 +2952,8 @@ class MainWindow(QMainWindow):
         """段落を分割する操作を検証し、現在の文書に適用する。"""
         cursor = self.editor.textCursor()
         text = self.editor.toPlainText()
-        selection_start = cursor.selectionStart()
-        selection_end = cursor.selectionEnd()
+        selection_start = self.editor.cursor_position_to_text_position(cursor.selectionStart())
+        selection_end = self.editor.cursor_position_to_text_position(cursor.selectionEnd())
         try:
             replacement = operation(text, selection_start, selection_end)
         except ParagraphSplitError as error:
@@ -2935,11 +2966,10 @@ class MainWindow(QMainWindow):
 
         edit_cursor = self.editor.textCursor()
         edit_cursor.beginEditBlock()
-        edit_cursor.setPosition(0)
-        edit_cursor.setPosition(len(text), QTextCursor.MoveMode.KeepAnchor)
+        edit_cursor.select(QTextCursor.SelectionType.Document)
         edit_cursor.insertText(replacement.text)
         edit_cursor.endEditBlock()
-        edit_cursor.setPosition(replacement.cursor_position)
+        edit_cursor.setPosition(self.editor.text_position_to_cursor_position(replacement.cursor_position))
         self.editor.setTextCursor(edit_cursor)
         self.editor.setFocus()
 
@@ -3345,8 +3375,8 @@ class MainWindow(QMainWindow):
             return
 
         source_text = self.editor.toPlainText()
-        selection_start = cursor.selectionStart()
-        selection_end = cursor.selectionEnd()
+        selection_start = self.editor.cursor_position_to_text_position(cursor.selectionStart())
+        selection_end = self.editor.cursor_position_to_text_position(cursor.selectionEnd())
         paragraph_block = find_current_paragraph_block(source_text, selection_start)
         if paragraph_block is None:
             self._replace_selected_text(transform)
@@ -3368,8 +3398,10 @@ class MainWindow(QMainWindow):
         selected_text = source_text[selection_start:selection_end]
         insert_text = transform(selected_text)
         cursor.beginEditBlock()
-        cursor.setPosition(replacement_start)
-        cursor.setPosition(replacement_end, QTextCursor.MoveMode.KeepAnchor)
+        cursor.setPosition(self.editor.text_position_to_cursor_position(replacement_start))
+        cursor.setPosition(
+            self.editor.text_position_to_cursor_position(replacement_end), QTextCursor.MoveMode.KeepAnchor,
+        )
         cursor.insertText(insert_text)
         cursor.endEditBlock()
         self.editor.setTextCursor(cursor)
@@ -3494,7 +3526,7 @@ class MainWindow(QMainWindow):
         selected_encoding = encoding or self.default_encoding
         try:
             load_data = self.file_manager.load_text(load_file_path, selected_encoding)
-        except (OSError, UnicodeError) as error:
+        except (OSError, UnicodeError, LookupError) as error:
             LOGGER(
                 error,
                 "File open failed",
@@ -3539,7 +3571,7 @@ class MainWindow(QMainWindow):
                 self.current_save_file_path,
                 selected_encoding,
             )
-        except (OSError, UnicodeError) as error:
+        except (OSError, UnicodeError, LookupError) as error:
             LOGGER(
                 error,
                 "File reload failed",
@@ -3580,8 +3612,7 @@ class MainWindow(QMainWindow):
         selected_save_file_path, selected_encoding = self._get_save_file_path()
         if selected_save_file_path is None:
             return False
-        self.current_encoding = selected_encoding
-        return self._save_to_path(selected_save_file_path)
+        return self._save_to_path(selected_save_file_path, encoding=selected_encoding)
 
     def _suggest_unsaved_file_name(self) -> str:
         """未保存タブの1行目から安全なファイル名候補を作る。"""
@@ -3669,32 +3700,37 @@ class MainWindow(QMainWindow):
 
         return Path(selected_files[0]), str(encoding_combo_box.currentData())
 
-    def _save_to_path(self, save_file_path: Path) -> bool:
+    def _save_to_path(self, save_file_path: Path, *, encoding: str | None = None) -> bool:
         """現在の本文を指定パスに保存し、成功した場合はTrueを返す。"""
         save_data = self.editor.toPlainText()
+        selected_encoding = encoding or self.current_encoding
         if not self._confirm_save_after_grammar_check(save_data, save_file_path):
             return False
 
-        try:
+        def save_previous_version() -> None:
+            """置換直前に、既存ファイルの内容をバックアップする。"""
             self.file_backup_manager.backup_existing_file(
                 save_file_path,
                 retention_count=self.backup_retention_count,
                 retention_days=self.backup_retention_days,
             )
+
+        try:
             self.file_manager.save_text(
                 save_file_path,
                 save_data,
-                self.current_encoding,
+                selected_encoding,
                 self.newline_code,
+                before_replace=save_previous_version,
             )
-        except OSError as error:
+        except (OSError, UnicodeError, LookupError) as error:
             LOGGER(
                 error,
                 "File save failed",
                 action="save_file",
                 context={
                     "save_file_path": save_file_path,
-                    "encoding": self.current_encoding,
+                    "encoding": selected_encoding,
                 },
             )
             QMessageBox.critical(
@@ -3704,7 +3740,7 @@ class MainWindow(QMainWindow):
             )
             return False
 
-        self._set_current_file_state(save_file_path, self.current_encoding)
+        self._set_current_file_state(save_file_path, selected_encoding)
         self.editor.document().setModified(False)
         self._save_unsaved_backup()
         self._update_window_title()
@@ -4062,6 +4098,7 @@ class MainWindow(QMainWindow):
 
         self._find_replace_target = self.editor
         self.find_replace_dialog.set_target_file_name(self._find_replace_target_name())
+        self._sync_editorial_replacement_snippets()
 
         selected_text = self.editor.textCursor().selectedText()
         if selected_text:
@@ -4084,10 +4121,26 @@ class MainWindow(QMainWindow):
         self.find_replace_dialog.raise_()
         self.find_replace_dialog.activateWindow()
 
+    def _sync_editorial_replacement_snippets(self) -> None:
+        """検索・置換の対象タブに合わせて記事用の置換候補を表示する。"""
+        dialog = self.find_replace_dialog
+        target = self._find_replace_target
+        if dialog is None:
+            return
+        snippets: tuple[TagSnippet, ...] = ()
+        if target is not None and self._edit_mode_for(target) is EditMode.WORDPRESS:
+            try:
+                snippets = editorial_style_snippets(self._tag_dictionaries_path())
+            except (OSError, TypeError, ValueError) as error:
+                LOGGER(error, "Editorial replacement dictionary could not be loaded", level=LogLevel.WARNING)
+                snippets = editorial_style_snippets()
+        dialog.set_editorial_replacement_snippets(snippets)
+
     def _on_find_replace_dialog_closed(self, _result: int) -> None:
         """本文の選択を保ったまま検索の表示マーカーを破棄する。"""
         self._preview_source = None
         self._find_replace_target = None
+        self._sync_editorial_replacement_snippets()
         if self.find_replace_dialog is not None:
             self.find_replace_dialog.clear_preview_rows()
             self.find_replace_dialog.set_target_file_name("")
@@ -4240,51 +4293,31 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            current_selection_matches = self.search_engine.find_all(
-                selected_match.text,
-                search_text,
-                replace(options, exclusion_text=""),
-            )
-            if (
-                not cursor.hasSelection()
-                or len(current_selection_matches) != 1
-                or current_selection_matches[0].start != 0
-                or current_selection_matches[0].end != len(selected_match.text)
-            ):
+            if not cursor.hasSelection():
                 self.find_next(search_text, options)
                 return
-
-            replacement_options = options
-            if options.exclusion_text:
-                allowed_matches = self.search_engine.find_all(
-                    scope_text if scope_text is not None else source_text,
-                    search_text, options,
-                )
-                if not any(
-                    match.start + scope_offset == selected_match.start
-                    and match.end + scope_offset == selected_match.end
-                    for match in allowed_matches
-                ):
-                    self._set_search_error(self.translator.text("search.no_current_match"))
-                    return
-                replacement_options = replace(options, exclusion_text="")
-            result = self.search_engine.replace_match(
-                source_text,
-                selected_match,
-                replace_text,
-                search_text,
-                replacement_options,
+            target_text = scope_text if scope_text is not None else source_text
+            scoped_match = SearchMatch(
+                selected_match.start - scope_offset, selected_match.end - scope_offset, selected_match.text,
             )
+            result = self.search_engine.replace_match(target_text, scoped_match, replace_text, search_text, options)
         except RegexError as error:
             self._set_search_error(self.translator.text("search.invalid_regex", error=error))
             return
 
         if result.count == 0:
-            self._set_search_error(self.translator.text("search.no_current_match"))
+            if options.exclusion_text and scoped_match in self.search_engine.find_all(
+                target_text, search_text, replace(options, exclusion_text=""),
+            ):
+                self._set_search_error(self.translator.text("search.no_current_match"))
+            else:
+                self.find_next(search_text, options)
             return
 
-        self._replace_document_text(result.text)
-        replaced_end = len(result.text) - (len(source_text) - selected_match.end)
+        scope_end = scope_offset + len(target_text)
+        result_text = source_text[:scope_offset] + result.text + source_text[scope_end:]
+        self._replace_document_text(result_text)
+        replaced_end = len(result_text) - (len(source_text) - selected_match.end)
         self._set_cursor_position(replaced_end)
         self._clear_search_results_after_operation()
         self._set_search_status(self.translator.text("search.replaced_one"))
@@ -4312,7 +4345,7 @@ class MainWindow(QMainWindow):
         target_text = scope_text if scope_text is not None else source_text
 
         try:
-            matches = self.search_engine.find_all(target_text, search_text, options)
+            matches = self.search_engine.find_all(target_text, search_text, options, include_zero_width=True)
             if not matches:
                 self._set_search_error(self.translator.text("search.no_replacements"))
                 return
@@ -4433,49 +4466,27 @@ class MainWindow(QMainWindow):
             self._set_search_error(self.translator.text("search.no_replacements"))
             return
 
-        result_text = self.editor.toPlainText()
-        original_text = result_text
-        replacement_count = 0
+        original_text = self.editor.toPlainText()
         try:
             scope_text, scope_offset = self._search_scope_text(options)
             if options.selected_only and scope_text is None:
                 self._set_search_error(self.translator.text("search.select_before_replace"))
                 return
-            allowed_ranges = {
-                (match.start + scope_offset, match.end + scope_offset)
-                for match in self.search_engine.find_all(
-                    scope_text if scope_text is not None else original_text,
-                    search_text, options,
-                )
-            }
-            preview_options = replace(options, exclusion_text="")
-            for match in sorted(
-                self.editor.search_matches,
-                key=lambda search_match: search_match.start,
-                reverse=True,
-            ):
-                if match.start < 0 or match.end > len(original_text):
-                    continue
-                if (
-                    (match.start, match.end) not in allowed_ranges
-                    or original_text[match.start:match.end] != match.text
-                ):
-                    continue
-                target_text = result_text[match.start : match.end]
-                preview_result = self.search_engine.preview_replacement(
-                    target_text,
-                    search_text,
-                    replace_text,
-                    preview_options,
-                )
-                if preview_result.count == 0:
-                    continue
-                result_text = (
-                    result_text[: match.start]
-                    + preview_result.text
-                    + result_text[match.end :]
-                )
-                replacement_count += 1
+            target_text = scope_text if scope_text is not None else original_text
+            matches = [
+                SearchMatch(match.start - scope_offset, match.end - scope_offset, match.text)
+                for match in self.editor.search_matches
+                if self._match_is_inside_scope(match, scope_offset, len(target_text))
+            ]
+            replacements = self.search_engine.expand_replacements(target_text, matches, search_text, replace_text, options)
+            parts: list[str] = []
+            position = 0
+            for match, replacement in replacements:
+                parts.extend((target_text[position:match.start], replacement))
+                position = match.end
+            parts.append(target_text[position:])
+            result_text = original_text[:scope_offset] + "".join(parts) + original_text[scope_offset + len(target_text):]
+            replacement_count = len(replacements)
         except RegexError as error:
             self._set_search_error(
                 self.translator.text("search.invalid_regex", error=error)
@@ -4765,7 +4776,7 @@ class MainWindow(QMainWindow):
 
         source_text = scope_text if scope_text is not None else self.editor.toPlainText()
         try:
-            matches = self.search_engine.find_all(source_text, search_text, options)
+            matches = self.search_engine.find_all(source_text, search_text, options, include_zero_width=True)
             rows = self._preview_rows(
                 source_text,
                 matches,
@@ -5014,79 +5025,37 @@ class MainWindow(QMainWindow):
     ) -> list[tuple[int, str, str]]:
         """対象範囲内の一致箇所から置換プレビューを生成する。"""
         rows: list[tuple[int, str, str]] = []
-        preview_options = replace(options, exclusion_text="")
+        if not matches:
+            return rows
         full_source_text = self.editor.toPlainText()
-        line_starts = [0] + [
-            index + 1 for index, character in enumerate(full_source_text)
-            if character == "\n"
-        ]
-        for match in matches[:200]:
-            absolute_start = scope_offset + match.start
-            line_number = bisect_right(line_starts, absolute_start)
-            before_text = self._line_context(source_text, match)
-            preview_result = self.search_engine.preview_replacement(
-                match.text,
-                search_text,
-                replace_text,
-                preview_options,
-            )
-            replacement_context_text = self._line_replacement_context(
-                source_text,
-                match,
-                search_text,
-                replace_text,
-                options,
-                matches,
-            )
-            after_text = (
-                self._visible_preview_text(replacement_context_text)
-                if preview_result.count
-                else self._replacement_context(source_text, match, match.text)
-            )
-            rows.append(
-                (
-                    line_number,
-                    before_text,
-                    after_text,
-                )
-            )
+        line_starts = [0] + [index + 1 for index, character in enumerate(full_source_text) if character == "\n"]
+        shown = matches[:200]
+        last_line_end = source_text.find("\n", max(match.end for match in shown))
+        if last_line_end < 0:
+            last_line_end = len(source_text)
+        relevant = matches[:bisect_right(matches, last_line_end, key=lambda item: item.start)]
+        replacements = self.search_engine.expand_replacements(source_text, relevant, search_text, replace_text, options)
+        rendered: dict[tuple[int, int], str] = {}
+        for match in shown:
+            line_number = bisect_right(line_starts, scope_offset + match.start)
+            start = source_text.rfind("\n", 0, match.start) + 1
+            end = source_text.find("\n", match.end)
+            if end == -1:
+                end = len(source_text)
+            if (start, end) not in rendered:
+                parts: list[str] = []
+                position = start
+                replacement_start = bisect_left(replacements, start, key=lambda item: item[0].start)
+                replacement_end = bisect_right(replacements, end, key=lambda item: item[0].start)
+                for index in range(replacement_start, replacement_end):
+                    item, replacement = replacements[index]
+                    if item.end <= end:
+                        parts.extend((source_text[position:item.start], replacement))
+                        position = item.end
+                parts.append(source_text[position:end])
+                rendered[start, end] = self._visible_preview_text("".join(parts))
+            rows.append((line_number, self._line_context(source_text, match), rendered[start, end]))
         return rows
-
-    def _line_replacement_context(
-        self,
-        source_text: str,
-        match: SearchMatch,
-        search_text: str,
-        replace_text: str,
-        options: SearchOptions,
-        allowed_matches: list[SearchMatch],
-    ) -> str:
-        """置換後の文字列を含む行の表示用情報を返す。"""
-        line_start = source_text.rfind("\n", 0, match.start) + 1
-        line_end = source_text.find("\n", match.end)
-        if line_end == -1:
-            line_end = len(source_text)
-        line_text = source_text[line_start:line_end]
-        if options.exclusion_text:
-            # Test exclusions against the original scope, before slicing a line.
-            preview_options = replace(options, exclusion_text="")
-            for line_match in reversed(allowed_matches):
-                if line_match.start < line_start or line_match.end > line_end:
-                    continue
-                preview = self.search_engine.preview_replacement(
-                    line_match.text, search_text, replace_text, preview_options,
-                )
-                start = line_match.start - line_start
-                end = line_match.end - line_start
-                line_text = line_text[:start] + preview.text + line_text[end:]
-            return line_text
-        result = self.search_engine.replace_all(
-            line_text,
-            search_text,
-            replace_text,
-            options,
-        )
-        return result.text if result.count else match.text
 
     def _line_context(self, source_text: str, match: SearchMatch) -> str:
         """一致した箇所を含む行の前後を取り出し、一致部分を区別する。"""
@@ -5098,21 +5067,6 @@ class MainWindow(QMainWindow):
         suffix = source_text[match.end : line_end]
         context_text = f"{prefix}{match.text}{suffix}"
         return self._visible_preview_text(context_text)
-
-    def _replacement_context(
-        self,
-        source_text: str,
-        match: SearchMatch,
-        replacement_text: str,
-    ) -> str:
-        """一致箇所を置換後の文字列にした場合の行の前後を取り出す。"""
-        line_start = source_text.rfind("\n", 0, match.start) + 1
-        line_end = source_text.find("\n", match.end)
-        if line_end == -1:
-            line_end = len(source_text)
-        prefix = source_text[line_start : match.start]
-        suffix = source_text[match.end : line_end]
-        return self._visible_preview_text(f"{prefix}{replacement_text}{suffix}")
 
     def _visible_preview_text(self, text: str) -> str:
         """タブと改行を見える表記にし、必要なら省略してプレビュー文字列を作る。"""

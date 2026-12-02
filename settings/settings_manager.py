@@ -77,7 +77,7 @@ class SettingsManager:
             load_data: dict[str, Any] = json.loads(
                 self.settings_path.read_text(encoding="utf-8")
             )
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError, RecursionError):
             return EditorSettings()
         if not isinstance(load_data, dict):
             return EditorSettings()
@@ -133,7 +133,7 @@ class SettingsManager:
                 load_data, "backup_retention_days", 30, minimum=1
             ),
             auto_backup_interval_minutes=_setting_int_min(
-                load_data, "auto_backup_interval_minutes", 3, minimum=1
+                load_data, "auto_backup_interval_minutes", 3, minimum=1, maximum=(2**31 - 1) // 60_000
             ),
             font_family=_setting_str(load_data, "font_family", "Consolas"),
             font_size=_setting_int_min(load_data, "font_size", 11, minimum=1),
@@ -320,14 +320,16 @@ def _setting_int_min(
     default: int,
     *,
     minimum: int,
+    maximum: int = 2**31 - 1,
 ) -> int:
     """設定から下限付き整数を取得し、不正な場合は既定値を使う。"""
     value = load_data.get(key, default)
     if isinstance(value, bool):
         return default
     try:
-        return max(minimum, int(value))
-    except (TypeError, ValueError):
+        number = int(value)
+        return max(minimum, number) if number <= maximum else default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 

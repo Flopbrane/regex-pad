@@ -73,7 +73,9 @@ class GrammarLintResultStore:
             load_data: dict[str, Any] = json.loads(
                 result_path.read_text(encoding="utf-8")
             )
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError, RecursionError):
+            return None
+        if not isinstance(load_data, dict):
             return None
 
         summary = load_data.get("summary")

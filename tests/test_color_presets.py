@@ -8,6 +8,15 @@ from pathlib import Path
 from settings.color_presets import load_color_preset_catalog
 
 
+def test_non_utf8_user_color_presets_fall_back_to_bundle(tmp_path: Path) -> None:
+    """壊れた利用者ファイルを残し、同梱の色見本を使う。"""
+    editable_path = tmp_path / "color_presets.json"
+    editable_path.write_bytes(b"\xff")
+    bundled_path = Path("resources/color_presets.json")
+    assert load_color_preset_catalog(editable_path, bundled_path).source_path == bundled_path
+    assert editable_path.read_bytes() == b"\xff"
+
+
 def test_project_color_presets_load_text_and_background_values() -> None:
     """プロジェクトの色候補の読み込みの文字列と背景の値を確認する。"""
     catalog = load_color_preset_catalog(

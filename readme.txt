@@ -1,6 +1,6 @@
 ﻿RegexPad
 ========
-Version: 1.6.0
+Version: 1.6.1
 
 Portable text editing and regular expression search/replace for Windows 11,
 with HTML/CSS/WordPress article preparation tools and local WordPress Preview.
@@ -41,6 +41,19 @@ Grammar Check and Preview do not automatically repair the source. Replace,
 Regex Rewrite, insertion, and conversions are explicit text-changing actions.
 JSON checking in Grammar Check concerns WordPress block-comment attributes.
 Keep the source copy when transferring content to a real WordPress site.
+
+ARTICLE MARKERS AND WP-CONV
+- In Markdown mode, right-click and choose Insert Tag > Markdown > @@@ markers.
+- Open the saved Markdown in a marker-aware version of wp-conv. A standalone
+  @@@ inserts a 25 px spacer, and @@@TOC generates the table of contents.
+  Close a role marker such as @@@INFO or @@@WARNING with @@@END to make a
+  styled frame. Code blocks keep their literal marker text.
+- Enter the post title in WordPress's title field. Use ## for body sections.
+- Turn on article policy checks in the draft to see advisory notes in F7.
+  In WordPress HTML mode, Article style in Find / Replace fills the
+  replacement field with a color or frame template.
+- Paragraph Split actions default to Ctrl+Shift+F1 through Ctrl+Shift+F7.
+  Change them under Options > Shortcut Key Settings.
 
 PREVIEW
 Run Preview again after editing: each request uses current unsaved text.

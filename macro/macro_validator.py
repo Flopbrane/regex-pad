@@ -177,7 +177,7 @@ class MacroValidator:
         diagnostics: list[MacroDiagnostic] = []
         try:
             re.compile(step.search_text)
-        except re.error as error:
+        except (re.error, OverflowError, RecursionError) as error:
             diagnostics.append(
                 cls._error(
                     "invalid_search_regex",
@@ -190,7 +190,7 @@ class MacroValidator:
         if step.exclusion_text:
             try:
                 re.compile(step.exclusion_text)
-            except re.error as error:
+            except (re.error, OverflowError, RecursionError) as error:
                 diagnostics.append(
                     cls._error(
                         "invalid_exclusion_regex",

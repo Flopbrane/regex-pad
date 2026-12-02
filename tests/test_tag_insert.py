@@ -16,6 +16,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
 
 from dialogs.tag_insert_dialog import TagInsertDialog
+from editor.edit_mode import EditMode
 from editor.tag_insert import (
     TagSnippet,
     ordered_tag_snippet_groups,
@@ -113,6 +114,9 @@ def test_insert_tag_menu_has_groups_and_parameter_hints(app: QApplication) -> No
         "リスト",
         "レイアウト",
         "ユーティリティ",
+        "記事の編集方針",
+        "@@@マーカー",
+        "記事の配色・枠",
     ]
     assert [action.text() for action in markdown_category_menus[0].actions()] == [
         "見出し1",
@@ -327,6 +331,30 @@ def child_menus(menu: QMenu) -> list[QMenu]:
         if isinstance(child_menu, QMenu):
             menus.append(child_menu)
     return menus
+
+
+def test_markdown_context_menu_groups_and_inserts_role_markers(app: QApplication, tmp_path: Path) -> None:
+    """Markdownの右クリックから9種類の目印を呼び出して本文へ挿入する。"""
+    _ = app
+    window = MainWindow(
+        settings_path=tmp_path / "config.json", unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    window._set_edit_mode(EditMode.MARKDOWN)
+    context_menu = window._create_editor_context_menu()
+    tag_menu = next(menu for menu in child_menus(context_menu) if menu.title() == window.insert_tag_menu.title())
+    markdown_menu = next(menu for menu in child_menus(tag_menu) if menu.title() == "Markdown")
+    markers = next(menu for menu in child_menus(markdown_menu) if menu.title() == "@@@マーカー")
+    assert len(markers.actions()) == 9
+    assert {action.text().rsplit("（", 1)[1].rstrip("）") for action in markers.actions()} == {
+        "@@@", "@@@IMPORTANT", "@@@INFO", "@@@ADVICE", "@@@CAUTION", "@@@WARNING", "@@@BOX", "@@@TOC", "@@@END",
+    }
+    window.editor.setPlainText("selected text")
+    cursor = window.editor.textCursor()
+    cursor.select(QTextCursor.SelectionType.Document)
+    window.editor.setTextCursor(cursor)
+    next(action for action in markers.actions() if "（@@@INFO）" in action.text()).trigger()
+    assert window.editor.toPlainText() == "\n@@@INFO\nselected text\n@@@END\n"
 
 
 def test_editor_context_menu_has_tag_insert_actions(app: QApplication) -> None:
@@ -1123,9 +1151,10 @@ def test_markdown_snippets_are_loaded_from_json() -> None:
     markdown_group = tag_snippet_groups()[1]
 
     assert markdown_group.label_key == "tag.group.markdown"
-    assert len(markdown_group.snippets) == 27
+    assert len(markdown_group.snippets) == 52
     assert markdown_group.snippets[0].label_key == "tag.markdown.heading1"
-    assert markdown_group.snippets[-1].label_key == "tag.markdown.horizontal_rule"
+    assert markdown_group.snippets[26].label_key == "tag.markdown.horizontal_rule"
+    assert markdown_group.snippets[-1].label_key == "tag.markdown.policy.checklist"
 
 
 def test_insert_markdown_code_block_places_cursor_after_opening_fence(

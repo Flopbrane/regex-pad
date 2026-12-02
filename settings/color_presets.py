@@ -63,7 +63,7 @@ def load_color_preset_catalog(
         attempted_paths.append(resolved_path)
         try:
             return _load_catalog(load_path)
-        except (ColorPresetConfigError, OSError, json.JSONDecodeError):
+        except (OSError, ValueError, RecursionError):
             continue
 
     raise ColorPresetConfigError(

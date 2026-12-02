@@ -76,7 +76,7 @@ class SearchEngine:
 
         if not options.unicode_normalize:
             pattern: Pattern[str] = self._compile_pattern(search_text, options)
-            pattern.sub(self._replacement_text_for_options(replace_text, options), "")
+            self._validate_replacement_template(pattern, self._replacement_text_for_options(replace_text, options))
 
     def find_all(
         self,
@@ -85,9 +85,10 @@ class SearchEngine:
         options: SearchOptions | None = None,
         *,
         max_matches: int | None = None,
+        include_zero_width: bool = False,
     ) -> list[SearchMatch]:
         """指定されたソーステキストから、一致するすべてのマッチを検索します。"""
-        if not search_text:
+        if not search_text or (max_matches is not None and max_matches <= 0):
             return []
 
         search_options: SearchOptions = options or SearchOptions()
@@ -95,7 +96,7 @@ class SearchEngine:
         excluded_ranges: list[tuple[int, int]] = self._excluded_ranges(source_text, search_options)
         matches: list[SearchMatch] = []
         for match in pattern.finditer(source_text):
-            if match.start() == match.end() or self._is_excluded(match, excluded_ranges):
+            if (not include_zero_width and match.start() == match.end()) or self._is_excluded(match, excluded_ranges):
                 continue
             matches.append(SearchMatch(match.start(), match.end(), match.group(0)))
             if max_matches is not None and len(matches) >= max_matches:
@@ -202,10 +203,9 @@ class SearchEngine:
         pattern: Pattern[str] = self._compile_pattern(search_text, search_options)
         replacement_text: str = self._replacement_text_for_options(replace_text, search_options)
         excluded_ranges: list[tuple[int, int]] = self._excluded_ranges(source_text, search_options)
+        if not search_options.unicode_normalize:
+            self._validate_replacement_template(pattern, replacement_text)
         if search_options.exclusion_text:
-            # Validate the replacement even if every occurrence is excluded.
-            if not search_options.unicode_normalize:
-                pattern.sub(replacement_text, "")
             replacement_count = 0
 
             def replace_allowed_match(match: Match[str]) -> str:
@@ -249,26 +249,36 @@ class SearchEngine:
         excluded_ranges: list[tuple[int, int]] = self._excluded_ranges(source_text, search_options)
         if self._range_is_excluded(match.start, match.end, excluded_ranges):
             return ReplaceResult(source_text, 0)
-        target_text: str = source_text[match.start : match.end]
-        if search_options.unicode_normalize:
-            replaced_text, count = pattern.subn(
-                lambda regex_match: self._replacement_for_match(
-                    regex_match,
-                    replacement_text,
-                    search_options,
-                ),
-                target_text,
-                count=1,
-            )
-        else:
-            replaced_text, count = pattern.subn(replacement_text, target_text, count=1)
-        if count == 0:
+        regex_match = pattern.match(source_text, match.start)
+        if regex_match is None or regex_match.span() != (match.start, match.end) or regex_match.group() != match.text:
             return ReplaceResult(source_text, 0)
-
+        replaced_text = self._replacement_for_match(regex_match, replacement_text, search_options)
         return ReplaceResult(
             source_text[: match.start] + replaced_text + source_text[match.end :],
-            count,
+            1,
         )
+
+    def expand_replacements(
+        self, source_text: str, matches: list[SearchMatch], search_text: str,
+        replace_text: str, options: SearchOptions,
+    ) -> list[tuple[SearchMatch, str]]:
+        """元の検索範囲で一致を再確認し、指定された箇所の置換文字列を展開する。"""
+        if not matches:
+            return []
+        pattern = self._compile_pattern(search_text, options)
+        replacement_text = self._replacement_text_for_options(replace_text, options)
+        excluded_ranges = self._excluded_ranges(source_text, options)
+        targets = {(match.start, match.end): match for match in matches}
+        last_start = max(start for start, _ in targets)
+        result: list[tuple[SearchMatch, str]] = []
+        for match in pattern.finditer(source_text):
+            if match.start() > last_start:
+                break
+            target = targets.get(match.span())
+            if target is None or target.text != match.group() or self._is_excluded(match, excluded_ranges):
+                continue
+            result.append((target, self._replacement_for_match(match, replacement_text, options)))
+        return result
 
     def preview_replacement(
         self,
@@ -298,6 +308,7 @@ class SearchEngine:
                 count=1,
             )
         else:
+            self._validate_replacement_template(pattern, replacement_text)
             replaced_text, count = pattern.subn(replacement_text, match_text, count=1)
         return ReplaceResult(replaced_text, count)
 
@@ -316,7 +327,18 @@ class SearchEngine:
             flags |= re.MULTILINE
         if not options.case_sensitive:
             flags |= re.IGNORECASE
-        return re.compile(pattern_text, flags)
+        try:
+            return re.compile(pattern_text, flags)
+        except (OverflowError, RecursionError) as error:
+            raise re.error(str(error)) from error
+
+    @staticmethod
+    def _validate_replacement_template(pattern: Pattern[str], replacement_text: str) -> None:
+        """Pythonの未定義グループ名を、他の置換書式エラーと同じ型にそろえる。"""
+        try:
+            pattern.sub(replacement_text, "")
+        except IndexError as error:
+            raise re.error(str(error)) from error
 
     def _replacement_text_for_options(
         self,
@@ -344,7 +366,10 @@ class SearchEngine:
                 options.unicode_normalize_form,
                 options.append_dot_to_circled_number,
             )
-        return match.expand(replacement_text)
+        try:
+            return match.expand(replacement_text)
+        except IndexError as error:
+            raise re.error(str(error)) from error
 
     def _first_non_empty_match(
         self,

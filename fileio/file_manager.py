@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -18,22 +20,30 @@ class FileManager:
         save_data: str,
         encoding: str = "utf-8",
         newline_code: str = "lf",
+        *,
+        before_replace: Callable[[], None] | None = None,
     ) -> None:
         """指定の文字コードと改行方式で本文を書き込む。"""
         save_file_path.parent.mkdir(parents=True, exist_ok=True)
         normalized_save_data = self._normalize_newlines(save_data, newline_code)
-        with tempfile.NamedTemporaryFile(
-            "w",
-            encoding=encoding,
-            newline="",
-            dir=save_file_path.parent,
-            delete=False,
-        ) as temporary_file:
-            temporary_file.write(normalized_save_data)
-            temporary_file.flush()
-            temporary_file_path = Path(temporary_file.name)
-
-        temporary_file_path.replace(save_file_path)
+        temporary_file_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w",
+                encoding=encoding,
+                newline="",
+                dir=save_file_path.parent,
+                delete=False,
+            ) as temporary_file:
+                temporary_file_path = Path(temporary_file.name)
+                temporary_file.write(normalized_save_data)
+            if before_replace is not None:
+                before_replace()
+            temporary_file_path.replace(save_file_path)
+        finally:
+            if temporary_file_path is not None:
+                with suppress(OSError):
+                    temporary_file_path.unlink(missing_ok=True)
 
     def _normalize_newlines(self, save_data: str, newline_code: str) -> str:
         """本文の改行を指定形式にそろえる。"""

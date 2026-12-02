@@ -203,8 +203,8 @@ class OptionsDialog(QDialog):
         self.backup_folder_edit = QLineEdit(self)
         self.backup_folder_button = QPushButton(self)
         self.unsaved_backup_path_edit = QLineEdit(self)
-        self.backup_retention_count_spin = QSpinBox(self)
-        self.backup_retention_days_spin = QSpinBox(self)
+        self._backup_retention_count = settings.backup_retention_count
+        self._backup_retention_days = settings.backup_retention_days
         self.auto_backup_interval_minutes_spin = QSpinBox(self)
         self.font_family_combo = QComboBox(self)
         self.font_size_spin = QSpinBox(self)
@@ -382,10 +382,6 @@ class OptionsDialog(QDialog):
         self.backup_folder_edit.setText(settings.backup_folder)
         self.unsaved_backup_path_edit.setText(self.unsaved_backup_path.as_posix())
         self.unsaved_backup_path_edit.setReadOnly(True)
-        self.backup_retention_count_spin.setRange(1, 999)
-        self.backup_retention_count_spin.setValue(settings.backup_retention_count)
-        self.backup_retention_days_spin.setRange(1, 9999)
-        self.backup_retention_days_spin.setValue(settings.backup_retention_days)
         self.auto_backup_interval_minutes_spin.setRange(1, 999)
         self.auto_backup_interval_minutes_spin.setValue(
             settings.auto_backup_interval_minutes
@@ -464,8 +460,8 @@ class OptionsDialog(QDialog):
             user_dictionary_folder=self.user_dictionary_folder_edit.text().strip(),
             dictionary_check_enabled=self.dictionary_check_checkbox.isChecked(),
             backup_folder=self.backup_folder_edit.text().strip(),
-            backup_retention_count=self.backup_retention_count_spin.value(),
-            backup_retention_days=self.backup_retention_days_spin.value(),
+            backup_retention_count=self._backup_retention_count,
+            backup_retention_days=self._backup_retention_days,
             auto_backup_interval_minutes=(
                 self.auto_backup_interval_minutes_spin.value()
             ),
@@ -631,14 +627,6 @@ class OptionsDialog(QDialog):
         layout.addRow(
             self.translator.text("options.auto_backup_interval_minutes"),
             self.auto_backup_interval_minutes_spin,
-        )
-        layout.addRow(
-            self.translator.text("options.backup_retention_count"),
-            self.backup_retention_count_spin,
-        )
-        layout.addRow(
-            self.translator.text("options.backup_retention_days"),
-            self.backup_retention_days_spin,
         )
         tab.setLayout(layout)
         return tab

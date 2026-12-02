@@ -60,7 +60,7 @@ class RegexLint:
         """正規化表現のパターンをコンパイルし、エラーがあればメッセージを追加する。"""
         try:
             return re.compile(pattern_text)
-        except re.error as error:
+        except (re.error, OverflowError, RecursionError) as error:
             messages.append(
                 RegexLintMessage(
                     "error",
@@ -150,7 +150,7 @@ class RegexLint:
         replacement_text = convert_dollar_replacement_references(replacement_text)
         try:
             pattern.sub(replacement_text, "", count=1)
-        except re.error as error:
+        except (re.error, IndexError) as error:
             messages.append(
                 RegexLintMessage(
                     "error",

@@ -175,6 +175,10 @@ is treated as literal text. The **Insert Regex**, **Regex Recipes**, and
 **Regex Help** buttons provide candidates and explanations; review the chosen
 recipe before executing a replacement.
 
+Preview and replacement evaluate lookahead and lookbehind in the current
+search scope. Preview and **Replace All** also support insertions at
+zero-width matches, such as a line end matched by `$`.
+
 ### Exclude matches
 
 With regex mode enabled, this example finds newlines except those immediately
@@ -221,6 +225,48 @@ dictionary editor to customize them. JavaScript and plain text have no grammar
 checker. The JavaScript colorizer treats template literals as strings.
 
 ## Tags, CSS, and article conversion
+
+### Article editing policy
+
+Open **Insert Tag > Markdown > Article editing policy** for the three article
+outlines and pre-publication checklist. Use **Insert Tag > Markdown > @@@
+markers** from the editor context menu for the spacer, individual role
+markers, TOC marker, or closing marker. A role marker wraps the selection
+with its opening line and `@@@END`. Insert **Enable
+article policy checks** near the start of an existing draft to include policy
+notes in **Grammar Check** (F7). The article outlines already include the
+opt-in comment. Keep the comment in, or insert it into, the WordPress HTML
+copy to check that copy. Notes cover H3 headings, Markdown role marker pairs
+and spelling, and mismatched inline colors when a policy palette color is used.
+
+**Insert Tag > Markdown > Article colors and frames** inserts the HTML for
+six role colors and five frames. In a WordPress HTML tab, **Find / Replace >
+Article style** also puts a chosen template in the replacement field. With
+regex on it uses `\g<0>` to retain the original match. With regex off it
+copies the current find text into the template. Check the Preview before
+applying, or capture the settings as a search/replace preset.
+
+Open the saved Markdown in a marker-aware version of **wp-conv** to expand
+the cues. Standalone `@@@` becomes a 25 px spacer, `@@@TOC` becomes an
+automatic table of contents, and paired role markers become styled frames.
+Keep the post title in WordPress's title field and use `##` for body sections.
+When replacing spacer markers manually in Regex Pad, use the exact-line
+pattern `^@@@[ \t]*$`.
+
+### Paragraph Split shortcuts
+
+| Default key | Menu action |
+| --- | --- |
+| `Ctrl+Shift+F1` | Insert Spacer |
+| `Ctrl+Shift+F2` | Insert HTML |
+| `Ctrl+Shift+F3` | Decorated Frame |
+| `Ctrl+Shift+F4` | Convert table |
+| `Ctrl+Shift+F5` | Convert list |
+| `Ctrl+Shift+F6` | Convert list to frame |
+| `Ctrl+Shift+F7` | Convert Markdown tables/lists to WordPress blocks |
+
+Change these under **Options > Shortcut Key Settings**. A default already
+used by an existing binding is left available to that binding.
 
 Right-click inside the document for **Insert Tag**, **Text Color**,
 **Insert CSS**, **Paragraph Split**, and **HTML Escape Transform**.
@@ -460,18 +506,17 @@ Two kinds of backup serve different purposes:
 
 | Kind | Default location | Purpose |
 |---|---|---|
-| Saved-file generations | `_internal/backup/` | Copies of existing file contents made before an overwrite |
+| Previous saved version | `_internal/backup/` | Latest pre-overwrite copy of each file |
 | Unsaved session and history | `_internal/autosave/` | Recovery copies of modified tabs; latest data includes `unsaved_backup.json` |
 
-In **Options**, set the saved-file backup folder, retention count/days,
-automatic backup interval, and startup restore. Defaults are 20 saved-file
-generations, 30 days, and a 3-minute automatic snapshot interval. Each successful
+In **Options**, set the saved-file backup folder, automatic backup interval,
+and startup restore. The automatic snapshot interval defaults to 3 minutes. Each successful
 snapshot keeps the 10 most recent unsaved-session history files. The separate latest
 recovery data is updated during editing and before operations that may discard it.
 These copies supplement explicit saving; they do not update the original file.
 
 To recover, activate the relevant file tab and choose **File > Restore from
-Backup**. Select a saved-file generation, or an available unsaved-session
+Backup**. Select a saved-file backup, or an available unsaved-session
 snapshot. Inspect the restored content, then save it (or use Save As to retain
 both versions). Restoring a saved-file backup loads it into the editor as a
 modified document; it does not immediately overwrite the original file.

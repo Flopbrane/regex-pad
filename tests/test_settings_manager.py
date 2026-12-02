@@ -4,7 +4,28 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from settings.settings_manager import SettingsManager
+
+
+@pytest.mark.parametrize("invalid_data", [b"\xff", b"[]", b"[" * 2048])
+def test_load_falls_back_for_unreadable_settings(tmp_path, invalid_data: bytes) -> None:
+    """不正な文字コード、型、入れ子の設定を既定値で扱う。"""
+    settings_path = tmp_path / "settings.json"
+    settings_path.write_bytes(invalid_data)
+    assert SettingsManager(settings_path).load().language_code == "ja"
+
+
+def test_settings_numbers_outside_qt_limits_use_defaults(tmp_path) -> None:
+    """Qtで扱えない大きさと無限値をウインドウやタイマーに渡さない。"""
+    settings_path = tmp_path / "settings.json"
+    settings_path.write_text(
+        '{"window_width":1e999,"font_size":2147483648,"auto_backup_interval_minutes":1000000}',
+        encoding="utf-8",
+    )
+    values = SettingsManager(settings_path).load()
+    assert (values.window_width, values.font_size, values.auto_backup_interval_minutes) == (900, 11, 3)
 
 
 def test_load_returns_defaults_when_settings_file_does_not_exist(tmp_path) -> None:

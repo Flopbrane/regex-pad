@@ -1,6 +1,6 @@
 # RegexPad
 
-**Version: 1.6.0**
+**Version: 1.6.1**
 
 [日本語](README_jp.md) · [User guide](docs/HOW_TO_USE.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md)
 
@@ -216,7 +216,9 @@ A simple export does not stop a separate live-theme preview.
 
 Settings are stored in `config.json` beside the application. Editable color
 presets use `color_presets.json`. Default backups are under `_internal`;
-their interval, retention, and saved-file backup location are configurable.
+the automatic snapshot interval and saved-file backup location are configurable.
+Each saved file keeps its latest pre-overwrite copy, and up to 10 unsaved-session
+history snapshots are retained.
 
 The EXE creates an actual path inventory at
 `_internal/DELET_ITEMS_LIST.md` and `install_records/DELET_ITEMS_LIST.md`,
@@ -283,6 +285,23 @@ to see local diagnostic hints. They can show a JSON spelling example, values
 that disagree, or a problem in a `style` attribute. Low-load mode skips this
 check.
 
+## Article editing policy
+
+The Markdown insertion menu includes article outlines, a dedicated **@@@ markers** submenu, the
+publication checklist, and six role-based color pairs and frame templates.
+The opt-in policy adds informational notes to Grammar Check in Markdown and
+WordPress HTML. A WordPress HTML tab also offers these colors and frames in
+the replacement field. [Article editing policy in the user guide](docs/HOW_TO_USE.md#article-editing-policy)
+
+The seven Paragraph Split menu actions use `Ctrl+Shift+F1` through
+`Ctrl+Shift+F7` by default and can be changed in Shortcut Key Settings.
+
+For conversion, open the Markdown in a marker-aware version of **wp-conv**.
+It expands `@@@` into a 25 px spacer, six paired role markers into styled
+frames, and `@@@TOC` into a generated table of contents. Use `@@@END` to
+close a role block. Put the post title into WordPress's title field and use
+`##` for section headings in the converted body.
+
 ## Release history
 
 This history includes local builds and versions recorded during development.
@@ -299,3 +318,4 @@ The published Git tags identify Ver.1.0.0.
 | Ver.1.4.0 | Expanded Core Block Check / Repair candidates and added rechecking and candidate refresh after applying repairs. Refined WordPress JSON-to-HTML checks and added CSS warnings for missing values or units and malformed hex colors. |
 | Ver.1.5.0 | Added per-tab edit modes, basic JavaScript syntax coloring and insertion snippets, and automatic extension completion from the selected file type. Expanded CSS dictionaries, grouped insertion menus and reference tables by category, and added repair direction selection and evidence labels for core blocks. |
 | Ver.1.6.0 | Added hover hints for WordPress block JSON, JSON-to-HTML consistency, and inline CSS. Low-load mode skips hover diagnostics. Diagnostic red bands appear during manual grammar checks and configured pre-save checks. |
+| Ver.1.6.1 | Added editorial policy checks, article templates, the Markdown marker menu for wp-conv, WordPress HTML replacement templates, and configurable Paragraph Split shortcuts. Fixed regex replacement preview and context, and hardened file saving and recovery. |

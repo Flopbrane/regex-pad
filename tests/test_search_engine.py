@@ -9,6 +9,25 @@ import pytest
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
 
 
+def test_invalid_named_replacement_and_oversized_regex_are_regex_errors() -> None:
+    """例外型の異なる正規表現エラーを同じUI経路で報告できるようにする。"""
+    engine = SearchEngine()
+    options = SearchOptions(regular_expression=True)
+    with pytest.raises(re.error, match="unknown group"):
+        engine.replace_all("x", "(x)", r"\g<missing>", options)
+    with pytest.raises(re.error):
+        engine.find_all("x", r"x{999999999999}", options)
+
+
+def test_context_based_replacement_preserves_captures_from_lookbehind() -> None:
+    """一致範囲外の後読みで取得したグループも元の位置で展開する。"""
+    engine = SearchEngine()
+    options = SearchOptions(regular_expression=True)
+    pattern = r"(?<=(a))b"
+    match = engine.find_all("ab ac", pattern, options)[0]
+    assert engine.replace_match("ab ac", match, r"\1!", pattern, options).text == "aa! ac"
+
+
 def test_find_all_returns_literal_matches() -> None:
     """検索のすべてがリテラルの一致箇所を返すことを確認する。"""
     engine = SearchEngine()

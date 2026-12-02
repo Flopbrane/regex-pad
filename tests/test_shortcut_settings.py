@@ -10,6 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from dialogs.shortcut_settings_dialog import (
@@ -17,6 +18,8 @@ from dialogs.shortcut_settings_dialog import (
     ShortcutSettingsDialog,
     validate_shortcut_settings,
 )
+from editor.edit_mode import EditMode
+from editor.paragraph_splitter import split_paragraph_insert_spacer
 from localization.translator import Translator
 from main import MainWindow
 from settings.shortcut_settings import (
@@ -33,6 +36,63 @@ def app() -> QApplication:
     """GUIテストで共用するQApplicationを用意する。"""
     existing = QApplication.instance()
     return existing if isinstance(existing, QApplication) else QApplication([])
+
+
+def test_default_paragraph_shortcuts_dispatch_from_editor(
+    app: QApplication, tmp_path: Path,
+) -> None:
+    """7操作を登録し、絵文字を含む段落をキー1つで分割・取り消しできる。"""
+    window = MainWindow(
+        settings_path=tmp_path / "config.json", unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    window._set_edit_mode(EditMode.WORDPRESS)
+    assert [
+        action.shortcut().toString() for action in window._paragraph_actions.values()
+    ] == [f"Ctrl+Shift+F{index}" for index in range(1, 8)]
+    assert all(
+        not window._shortcut_action_info[identifier].locked
+        for identifier in window._paragraph_actions
+    )
+    source = "<!-- wp:paragraph -->\n<p>first \U0001f642\n\nsecond \U0001f642</p>\n<!-- /wp:paragraph -->"
+    position = source.index("\n\n") + 1
+    expected = split_paragraph_insert_spacer(source, position)
+    window.editor.setPlainText(source)
+    cursor = window.editor.textCursor()
+    cursor.setPosition(window.editor.text_position_to_cursor_position(position))
+    window.editor.setTextCursor(cursor)
+    window.show()
+    window.activateWindow()
+    window.editor.setFocus()
+    app.processEvents()
+    modifiers = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    QTest.keyClick(window.editor, Qt.Key.Key_F1, modifier=modifiers)
+    assert window.editor.toPlainText() == expected.text
+    cursor_position = window.editor.textCursor().position()
+    assert window.editor.cursor_position_to_text_position(cursor_position) == expected.cursor_position
+    window.editor.undo()
+    assert window.editor.toPlainText() == source
+    window._set_edit_mode(EditMode.CSS)
+    assert not any(action.isEnabled() for action in window._paragraph_actions.values())
+    window.close()
+
+
+def test_paragraph_shortcut_defaults_keep_saved_assignments(app: QApplication, tmp_path: Path) -> None:
+    """既存の定型文キーと段落操作の変更済みキーを守る。"""
+    _ = app
+    shortcut_path = tmp_path / "shortcutkey_ref.json"
+    settings = ShortcutSettings(
+        {"paragraph_split_spacer": "Ctrl+Alt+Shift+F8"},
+        [TextShortcut("old", "existing snippet", "Ctrl+Shift+F2", "example")],
+    )
+    save_shortcut_settings(shortcut_path, settings)
+    window = MainWindow(settings_path=tmp_path / "config.json", restore_unsaved_backup=False)
+    assert not window.shortcut_settings_error
+    assert window.paragraph_split_spacer_action.shortcut().toString() == "Ctrl+Alt+Shift+F8"
+    assert window.paragraph_split_html_action.shortcut().isEmpty()
+    assert window._shortcut_action_info["paragraph_split_html"].defaults == ("",)
+    assert window.paragraph_split_decorated_action.shortcut().toString() == "Ctrl+Shift+F3"
+    assert load_shortcut_settings(shortcut_path) == settings
 
 
 def test_shortcut_file_roundtrip_and_invalid_file_is_preserved(tmp_path: Path) -> None:

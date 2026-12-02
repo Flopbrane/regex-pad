@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import tempfile
+from contextlib import suppress
 from pathlib import Path
 
 
@@ -28,8 +30,16 @@ class FileBackupManager:
         backup_folder = self._backup_folder_for_file(load_file_path)
         backup_folder.mkdir(parents=True, exist_ok=True)
         backup_path = self._latest_backup_path(backup_folder, load_file_path)
-        shutil.copy2(load_file_path, backup_path)
-        backup_path.touch()
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=backup_folder, delete=False) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+            shutil.copyfile(load_file_path, temporary_path)
+            temporary_path.replace(backup_path)
+        finally:
+            if temporary_path is not None:
+                with suppress(OSError):
+                    temporary_path.unlink(missing_ok=True)
         return backup_path
 
     def backups_for_file(self, load_file_path: Path) -> list[Path]:

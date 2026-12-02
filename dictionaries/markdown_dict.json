@@ -133,5 +133,130 @@
     "label_key": "tag.markdown.horizontal_rule",
     "hint_key": "tag.hint.markdown.horizontal_rule",
     "template": "---\n{cursor}"
+  },
+  {
+    "label_key": "tag.markdown.policy.enable",
+    "hint_key": "tag.hint.markdown.policy.enable",
+    "template": "\n<!-- regexpad:editing-policy -->\n{selection}{cursor}"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_spacer",
+    "hint_key": "tag.hint.markdown.policy.marker_spacer",
+    "template": "\n@@@\n{selection}{cursor}"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_body",
+    "hint_key": "tag.hint.markdown.policy.style_body",
+    "template": "<strong style=\"color: #244B35; background-color: #EDF9ED;\">{selection}{cursor}</strong>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_important",
+    "hint_key": "tag.hint.markdown.policy.marker_important",
+    "template": "\n@@@IMPORTANT\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_important",
+    "hint_key": "tag.hint.markdown.policy.style_important",
+    "template": "<u style=\"color: #705000; background-color: #FFF3B0; font-size: 20px; font-weight: bold;\">{selection}{cursor}</u>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_info",
+    "hint_key": "tag.hint.markdown.policy.marker_info",
+    "template": "\n@@@INFO\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_info",
+    "hint_key": "tag.hint.markdown.policy.style_info",
+    "template": "<strong style=\"color: #24445C; background-color: #E8F4FC;\">{selection}{cursor}</strong>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_advice",
+    "hint_key": "tag.hint.markdown.policy.marker_advice",
+    "template": "\n@@@ADVICE\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_advice",
+    "hint_key": "tag.hint.markdown.policy.style_advice",
+    "template": "<strong style=\"color: #165C59; background-color: #DEF5F2;\">{selection}{cursor}</strong>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_caution",
+    "hint_key": "tag.hint.markdown.policy.marker_caution",
+    "template": "\n@@@CAUTION\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_caution",
+    "hint_key": "tag.hint.markdown.policy.style_caution",
+    "template": "<strong style=\"color: #8A4B08; background-color: #FFF0DB;\">{selection}{cursor}</strong>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_warning",
+    "hint_key": "tag.hint.markdown.policy.marker_warning",
+    "template": "\n@@@WARNING\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.style_warning",
+    "hint_key": "tag.hint.markdown.policy.style_warning",
+    "template": "<strong style=\"color: #A51D32; background-color: #FDE8EC; font-size: 20px;\">{selection}{cursor}</strong>"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_box",
+    "hint_key": "tag.hint.markdown.policy.marker_box",
+    "template": "\n@@@BOX\n{selection}{cursor}\n@@@END\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_toc",
+    "hint_key": "tag.hint.markdown.policy.marker_toc",
+    "template": "\n@@@TOC\n{selection}{cursor}"
+  },
+  {
+    "label_key": "tag.markdown.policy.marker_end",
+    "hint_key": "tag.hint.markdown.policy.marker_end",
+    "template": "\n@@@END\n{selection}{cursor}"
+  },
+  {
+    "label_key": "tag.markdown.policy.frame_toc",
+    "hint_key": "tag.hint.markdown.policy.frame_toc",
+    "template": "\n\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n<ol>\n<li>{selection}{cursor}</li>\n</ol>\n</div>\n\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.frame_list",
+    "hint_key": "tag.hint.markdown.policy.frame_list",
+    "template": "\n\n<div style=\"color: #244B35; background-color: #EDF9ED; border: 1px solid #244B35; border-left: 4px solid #244B35; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n<ul>\n<li>{selection}{cursor}</li>\n</ul>\n</div>\n\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.frame_info",
+    "hint_key": "tag.hint.markdown.policy.frame_info",
+    "template": "\n\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n{selection}{cursor}\n</div>\n\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.frame_caution",
+    "hint_key": "tag.hint.markdown.policy.frame_caution",
+    "template": "\n\n<div style=\"color: #8A4B08; background-color: #FFF0DB; border: 1px solid #8A4B08; border-left: 4px solid #8A4B08; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n{selection}{cursor}\n</div>\n\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.frame_warning",
+    "hint_key": "tag.hint.markdown.policy.frame_warning",
+    "template": "\n\n<div style=\"color: #A51D32; background-color: #FDE8EC; border: 1px solid #A51D32; border-left: 4px solid #A51D32; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n{selection}{cursor}\n</div>\n\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.outline_normal",
+    "hint_key": "tag.hint.markdown.policy.outline_normal",
+    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n## 概要\n\n## 詳しい説明\n\n## ポイント\n\n## まとめ\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.outline_detailed",
+    "hint_key": "tag.hint.markdown.policy.outline_detailed",
+    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n@@@TOC\n\n## 概要\n\n## 詳しい解説\n\n## 比較表\n\n## まとめ\n\n## 参考資料\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.outline_feature",
+    "hint_key": "tag.hint.markdown.policy.outline_feature",
+    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n@@@TOC\n\n## 記事の概要\n\n## 前編の解説\n\n## 前編の比較表\n\n## 後編の解説\n\n## 後編の比較表\n\n## まとめ\n\n## 参考資料\n"
+  },
+  {
+    "label_key": "tag.markdown.policy.checklist",
+    "hint_key": "tag.hint.markdown.policy.checklist",
+    "template": "\n## 投稿前チェックリスト\n\n- [ ] 記事の規模が適切か\n- [ ] 誤字・脱字・事実関係の確認\n- [ ] 見出し・章番号の確認\n- [ ] @@@スペーサーの挿入確認\n- [ ] 重要事項・注意事項の装飾指定\n- [ ] 目次とアンカーIDの一致\n- [ ] 外部リンクの確認\n- [ ] Linterによるエラーチェック\n- [ ] プレビューでの表示確認\n- [ ] アイキャッチ・メタディスクリプションの設定\n{selection}{cursor}"
   }
 ]

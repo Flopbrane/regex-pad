@@ -4,11 +4,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from fileio.grammar_lint_result_store import GrammarLintResultStore
 from fileio.unsaved_backup_manager import (
     UnsavedBackup,
     UnsavedBackupManager,
     UnsavedBackupSession,
 )
+
+
+@pytest.mark.parametrize("data", [b"[]", b"null", b"\xff", b"[" * 2048])
+def test_unreadable_recovery_and_grammar_caches_are_skipped(tmp_path: Path, data: bytes) -> None:
+    """読み込めないセッションや診断結果を使わずに処理を続ける。"""
+    load_file_path = tmp_path / "bad.json"
+    load_file_path.write_bytes(data)
+    assert UnsavedBackupManager(load_file_path).load_session() is None
+    assert GrammarLintResultStore(tmp_path).load(load_file_path) is None
+    assert load_file_path.read_bytes() == data
 
 
 def test_unsaved_backup_manager_saves_and_loads_backup(tmp_path: Path) -> None:

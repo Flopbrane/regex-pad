@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +53,8 @@ WORDPRESS_HIGH_SECURITY_LABEL_KEYS = {
 }
 WORDPRESS_DICTIONARY_FILE_NAME = "wordpress_html_dict.json"
 JAVASCRIPT_DICTIONARY_FILE_NAME = "javascript_dict.json"
+_EDITORIAL_LABEL_PREFIX = "tag.markdown.policy."
+_EDITORIAL_STYLE_PREFIXES = (_EDITORIAL_LABEL_PREFIX + "style_", _EDITORIAL_LABEL_PREFIX + "frame_")
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,14 @@ class TagSnippet:
         if cursor_position == -1:
             return rendered_text, len(rendered_text)
         return rendered_text.replace(CURSOR_PLACEHOLDER, ""), cursor_position
+
+    def render_replacement(self, find_text: str, *, regex: bool) -> str:
+        """置換欄用に展開し、正規表現では検索で一致した内容を再利用する。"""
+        template = self.template.replace(CURSOR_PLACEHOLDER, "")
+        if regex:
+            template = template.replace("\\", "\\\\").replace("$", "$$")
+            return template.replace(SELECTION_PLACEHOLDER, r"\g<0>")
+        return template.replace(SELECTION_PLACEHOLDER, find_text)
 
 
 @dataclass(frozen=True)
@@ -127,6 +137,12 @@ def ordered_tag_snippet_groups(
 ) -> tuple[TagSnippetGroup, ...]:
     """ファイル形式に適したグループを優先して返す。"""
     groups = tag_snippet_groups(dictionaries_path)
+    if dictionaries_path is not None:
+        groups = tuple(
+            replace(group, snippets=_add_missing_editorial_snippets(group.snippets))
+            if group.label_key == "tag.group.markdown" else group
+            for group in groups
+        )
     preferred_label_key = preferred_group or _preferred_group_label_key(save_file_path)
     if preferred_label_key is None:
         return groups
@@ -135,6 +151,26 @@ def ordered_tag_snippet_groups(
             groups,
             key=lambda group: 0 if group.label_key == preferred_label_key else 1,
         )
+    )
+
+
+def _add_missing_editorial_snippets(snippets: tuple[TagSnippet, ...]) -> tuple[TagSnippet, ...]:
+    """既存の編集済み辞書を優先し、不足している記事用項目だけを補う。"""
+    bundled_path = bundled_base_dir() / "dictionaries" / "markdown_dict.json"
+    supplied = {item.label_key for item in snippets}
+    return snippets + tuple(
+        item for item in _load_snippets_from_json(bundled_path)
+        if item.label_key.startswith(_EDITORIAL_LABEL_PREFIX) and item.label_key not in supplied
+    )
+
+
+def editorial_style_snippets(user_folder: Path | None = None) -> tuple[TagSnippet, ...]:
+    """Markdown挿入辞書から、WordPress HTMLの置換に使える配色と枠を返す。"""
+    load_file_path = user_folder / "markdown_dict.json" if user_folder is not None else None
+    snippets = _load_snippets_from_json(load_file_path) if load_file_path and load_file_path.is_file() else ()
+    return tuple(
+        item for item in _add_missing_editorial_snippets(snippets)
+        if item.label_key.startswith(_EDITORIAL_STYLE_PREFIXES)
     )
 
 
@@ -279,6 +315,12 @@ def _html_category_key(label_key: str) -> str:
 
 def _markdown_category_key(label_key: str) -> str:
     """Markdown定型文の分類キーを決める。"""
+    if label_key.startswith(_EDITORIAL_STYLE_PREFIXES):
+        return "tag.category.editorial_style"
+    if label_key.startswith(_EDITORIAL_LABEL_PREFIX + "marker_"):
+        return "tag.category.markdown_markers"
+    if label_key.startswith(_EDITORIAL_LABEL_PREFIX):
+        return "tag.category.editorial_policy"
     if label_key in {
         "tag.markdown.heading1",
         "tag.markdown.heading2",

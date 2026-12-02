@@ -2,7 +2,34 @@
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
+import pytest
+
 from fileio.file_backup_manager import FileBackupManager
+
+
+def test_failed_backup_copy_preserves_the_previous_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """バックアップの途中で書き込みに失敗しても前回のコピーが残る。"""
+    original = tmp_path / "article.txt"
+    original.write_text("previous", encoding="utf-8")
+    manager = FileBackupManager(tmp_path / "backups")
+    backup = manager.backup_existing_file(original)
+    assert backup is not None
+
+    def fail_copy(_source: Path, destination: Path) -> None:
+        """コピー先に不完全な内容を書いてから失敗を再現する。"""
+        destination.write_text("incomplete", encoding="utf-8")
+        raise OSError("write failed")
+
+    monkeypatch.setattr(shutil, "copyfile", fail_copy)
+    with pytest.raises(OSError, match="write failed"):
+        manager.backup_existing_file(original)
+    assert backup.read_text(encoding="utf-8") == "previous"
+    assert list(backup.parent.iterdir()) == [backup]
 
 
 def test_file_backup_manager_creates_backup_for_existing_file(tmp_path) -> None:

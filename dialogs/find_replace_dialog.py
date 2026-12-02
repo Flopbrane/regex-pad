@@ -18,11 +18,13 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from dialogs.regex_input_edit import REGEX_TOKEN_COLOR, RegexInputEdit
+from editor.tag_insert import TagSnippet
 from localization.translator import Translator
 from normalise import NormaliseOperation, normalise_operations
 from search.regex_lint import RegexLint, RegexLintMessage
@@ -64,6 +66,12 @@ class FindReplaceDialog(QDialog):
         self.find_text_label = QLabel(self)
         self.replace_text_label = QLabel(self)
         self.exclusion_text_label = QLabel(self)
+        self.editorial_replacement_button = QToolButton(self)
+        self.editorial_replacement_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._editorial_replacement_menu = QMenu(self.editorial_replacement_button)
+        self.editorial_replacement_button.setMenu(self._editorial_replacement_menu)
+        self._editorial_replacement_snippets: tuple[TagSnippet, ...] = ()
+        self.editorial_replacement_button.hide()
 
         self.case_sensitive_check_box = QCheckBox("Case-sensitive", self)
         self.regular_expression_check_box = QCheckBox("Regular expression", self)
@@ -147,6 +155,23 @@ class FindReplaceDialog(QDialog):
         )
         self.target_file_label.setVisible(bool(name))
 
+    def set_editorial_replacement_snippets(self, snippets: tuple[TagSnippet, ...]) -> None:
+        """指定されたWordPress HTML用の置換候補をメニューに表示する。"""
+        self._editorial_replacement_snippets = snippets
+        self.editorial_replacement_button.setVisible(bool(snippets))
+        self._editorial_replacement_menu.clear()
+        for snippet in snippets:
+            action = self._editorial_replacement_menu.addAction(self.translator.text(snippet.label_key))
+            action.triggered.connect(lambda _checked=False, item=snippet: self._set_editorial_replacement(item))
+
+    def _set_editorial_replacement(self, snippet: TagSnippet) -> None:
+        """編集方針の定型文を置換入力欄へ入れる。"""
+        self.replace_text_edit.setText(snippet.render_replacement(
+            self.find_text_edit.text(), regex=self.regular_expression_check_box.isChecked(),
+        ))
+        self.clear_preview_rows()
+        self.replace_text_edit.setFocus()
+
     def set_error(self, message: str) -> None:
         """エラー欄に指定のメッセージを表示する。"""
         self.error_label.setText(message)
@@ -229,6 +254,9 @@ class FindReplaceDialog(QDialog):
         self.set_target_file_name(self.target_file_name)
         self.find_text_label.setText(self.translator.text("find.find_text"))
         self.replace_text_label.setText(self.translator.text("find.replace_text"))
+        self.editorial_replacement_button.setText(self.translator.text("find.editorial_replacements"))
+        self.editorial_replacement_button.setToolTip(self.translator.text("find.editorial_replacements_hint"))
+        self.set_editorial_replacement_snippets(self._editorial_replacement_snippets)
         self.exclusion_text_label.setText(self.translator.text("find.exclusion_text"))
         self.exclusion_text_edit.setToolTip(self.translator.text("find.exclusion_hint"))
         self.case_sensitive_check_box.setText(self.translator.text("find.case_sensitive"))
@@ -302,7 +330,11 @@ class FindReplaceDialog(QDialog):
         form_layout.addWidget(self.exclusion_text_label, 1, 0)
         form_layout.addWidget(self.exclusion_text_edit, 1, 1)
         form_layout.addWidget(self.replace_text_label, 2, 0)
-        form_layout.addWidget(self.replace_text_edit, 2, 1)
+        replace_input_layout = QGridLayout()
+        replace_input_layout.setContentsMargins(0, 0, 0, 0)
+        replace_input_layout.addWidget(self.replace_text_edit, 0, 0)
+        replace_input_layout.addWidget(self.editorial_replacement_button, 0, 1)
+        form_layout.addLayout(replace_input_layout, 2, 1)
         form_layout.addWidget(self.case_sensitive_check_box, 3, 1)
         form_layout.addWidget(self.regular_expression_check_box, 4, 1)
         form_layout.addWidget(self.whole_word_check_box, 5, 1)
@@ -686,6 +718,7 @@ class FindReplaceDialog(QDialog):
         self.append_dot_to_circled_number_check_box.setEnabled(enabled)
         self.replace_text_label.setEnabled(not enabled)
         self.replace_text_edit.setEnabled(not enabled)
+        self.editorial_replacement_button.setEnabled(not enabled)
         self.replace_text_edit.setToolTip(
             self.translator.text(
                 "find.unicode_normalize_replace_disabled"
