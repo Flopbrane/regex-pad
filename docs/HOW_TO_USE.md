@@ -224,6 +224,12 @@ insertion snippets. Edit `javascript_dict.json` in the preset editor's
 dictionary editor to customize them. JavaScript and plain text have no grammar
 checker. The JavaScript colorizer treats template literals as strings.
 
+### Heading outline
+
+Numbered and unnumbered headings may be mixed. An unnumbered `## Notes` returns to the same parent level as `## 1. Overview` after `## 1-1. Details`. Auto hierarchy still nests an unnumbered `###` below its `##` parent; Chapter numbers treats every unnumbered heading as parent level.
+
+Choose **View > Heading Outline** to show the dock. It follows the current tab and lists Markdown ATX headings or HTML/WordPress HTML `h1`–`h6`. Click a row to jump to the heading in the editor. Select **Auto hierarchy**, **Heading levels**, or **Chapter numbers** above the tree. The last option recognizes numbering such as `## 2-1.`. Closing the dock does not change the text. Table-of-contents creation and anchor-ID editing are separate future features.
+
 ## Tags, CSS, and article conversion
 
 ### Article editing policy

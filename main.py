@@ -1,5 +1,5 @@
-# pylint: disable=C0302,C0301,C0411,C0413,C0116
-# ruff: noqa:E402,RUF100
+# pylint: disable=C0302,C0301,C0411,C0413,C0415,C0116,W0201
+# ruff: noqa:E402,E501,RUF100
 """Regex Padのメインウインドウを提供する。"""
 #########################
 # Author: F.Kurokawa
@@ -28,10 +28,11 @@ from portable_runtime import app_base_dir, bundled_base_dir, configure_portable_
 configure_portable_runtime()
 
 from app_logging import LogLevel, get_logger, install_exception_hooks
+from app_logging.app_logger import AppLogger
 
-LOGGER = get_logger()
+LOGGER: AppLogger = get_logger()
 
-# PySide6 exposes Qt modules dynamically; Pylint may report false no-name-in-module.
+# PySide6はQtモジュールを動的に公開するため、Pylintが誤って「no-name-in-module」と報告する場合があります。
 from PySide6.QtCore import (  # pylint: disable=no-name-in-module
     QByteArray,
     QPoint,
@@ -74,6 +75,7 @@ from dialogs.core_block_repair_dialog import CoreBlockRepairDialog
 from dialogs.dictionary_editor_dialog import DictionaryEditorDialog
 from dialogs.find_replace_dialog import FindReplaceDialog
 from dialogs.grammar_check_dialog import GrammarCheckDialog
+from dialogs.heading_outline_dock import HeadingOutlineDock
 from dialogs.inline_color_dialog import InlineColorDialog
 from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
@@ -396,6 +398,14 @@ class MainWindow(QMainWindow):
                 self.shortcut_settings_error = self.translator.text(problem)
                 self.shortcut_settings = ShortcutSettings()
         self._create_menus()
+        self.heading_outline = HeadingOutlineDock(self)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.heading_outline)
+        self.heading_outline.setAllowedAreas(
+            Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea
+        )
+        self.heading_outline.activated.connect(self._jump_to_heading)
+        self.heading_outline.visibilityChanged.connect(self._heading_outline_visibility_changed)
+        self.view_menu.insertAction(self.unicode_character_info_action, self.heading_outline.toggleViewAction())
         self._apply_shortcut_settings()
         self._create_status_bar()
         self.editor = self._create_editor_tab()
@@ -937,6 +947,11 @@ class MainWindow(QMainWindow):
                 editor, position, removed, added
             )
         )
+        editor.document().contentsChange.connect(
+            lambda position, removed, added, editor=editor: self.heading_outline.document_changed(
+                editor, position, removed, added
+            )
+        )
         editor.textChanged.connect(
             lambda editor=editor: self._invalidate_grammar_lint_result(editor)
         )
@@ -1014,6 +1029,7 @@ class MainWindow(QMainWindow):
         self._update_edit_mode_indicator()
         self._rebuild_insert_tag_menu()
         self._refresh_grammar_dialog_for_current_tab()
+        self.heading_outline.set_source(editor, self._active_edit_mode())
 
     def _sync_current_tab_state(self) -> None:
         """現在のタブの状態をメインウインドウに反映する。"""
@@ -1037,6 +1053,7 @@ class MainWindow(QMainWindow):
             self.current_encoding = encoding
             self.tab_encodings[self.editor] = encoding
         self._update_tab_titles()
+        self.heading_outline.set_source(self.editor, self._active_edit_mode())
         if self.editor is self._find_replace_target and self.find_replace_dialog is not None:
             self.find_replace_dialog.set_target_file_name(self._find_replace_target_name())
 
@@ -1068,6 +1085,22 @@ class MainWindow(QMainWindow):
                 self._sync_editorial_replacement_snippets()
         self._update_edit_mode_indicator()
         self._rebuild_insert_tag_menu()
+        self.heading_outline.set_source(self.editor, mode)
+
+    def _heading_outline_visibility_changed(self, visible: bool) -> None:
+        """非表示中の変更を、見出しパネルを開いた時に反映する。"""
+        if visible:
+            self.heading_outline.refresh()
+
+    def _jump_to_heading(self, editor: TextEditor, position: int) -> None:
+        """見出しパネルから現在のタブの該当行へ移動する。"""
+        if editor is not self._current_editor():
+            return
+        cursor = editor.textCursor()
+        cursor.setPosition(position)
+        editor.setTextCursor(cursor)
+        editor.centerCursor()
+        editor.setFocus()
 
     def _update_edit_mode_indicator(self) -> None:
         """選択中のタブのモードと自動判定の結果を表示する。"""
@@ -1445,6 +1478,8 @@ class MainWindow(QMainWindow):
         self.edit_menu.setTitle(self.translator.text("menu.edit"))
         self.search_menu.setTitle(self.translator.text("menu.search"))
         self.view_menu.setTitle(self.translator.text("menu.view"))
+        self.heading_outline.apply_language(self.translator.text)
+        self.heading_outline.toggleViewAction().setText(self.translator.text("heading_outline.title"))
         self.options_menu.setTitle(self.translator.text("menu.options"))
         self.language_menu.setTitle(self.translator.text("menu.language"))
         self.help_menu.setTitle(self.translator.text("menu.help"))
@@ -1760,7 +1795,7 @@ class MainWindow(QMainWindow):
                 ),
                 lambda target: str(self.tab_file_paths.get(target) or self._draft_title(target)),
                 self.macro_editor_window,
-                lambda target: self._preset_selected_scope(target),
+                self._preset_selected_scope,
                 lambda target: self._visible_search_bounds(len(target.toPlainText())),
             )
             self.macro_editor_controller.execution_requested.connect(self.macro_execution_controller.preview_and_apply)

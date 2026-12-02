@@ -122,6 +122,12 @@ Use the status-bar mode button to switch the active tab. Automatic mode uses
 the file extension. JavaScript files use a dedicated insertion dictionary and
 basic syntax highlighting for keywords, literals, strings, and comments.
 
+## Heading Outline (current source build)
+
+An unnumbered `## Notes` appears at the same parent level as `## 1. Overview`, even after `## 1-1. Details`. In Auto hierarchy, an unnumbered `###` can be a child of the preceding `##`; in Chapter numbers, unnumbered headings appear at the parent level.
+
+Use **View > Heading Outline** to show or hide the dock. It lists Markdown ATX headings and HTML/WordPress HTML `h1`–`h6` headings. Click a heading to jump to its source line. Select automatic, heading-level, or chapter-number hierarchy; numbered `## 2-1.` headings can form a tree even when their Markdown levels are identical. The dock follows the active tab and does not change document content. Table-of-contents/anchor insertion and external-browser synchronization are future work.
+
 ## Search/Replace Presets (current source build)
 
 The preset editor also has **Edit insertion dictionaries** for HTML, Markdown,
