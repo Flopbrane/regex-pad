@@ -1,6 +1,6 @@
 ﻿RegexPad
 ========
-Version: 1.6.1
+Version: 1.7.0 (source; distribution build and acceptance pending)
 
 Portable text editing and regular expression search/replace for Windows 11,
 with HTML/CSS/WordPress article preparation tools and local WordPress Preview.
@@ -54,6 +54,19 @@ ARTICLE MARKERS AND WP-CONV
   replacement field with a color or frame template.
 - Paragraph Split actions default to Ctrl+Shift+F1 through Ctrl+Shift+F7.
   Change them under Options > Shortcut Key Settings.
+
+HEADING OUTLINE, TOC, AND RENDERING TRACE
+- In an HTML or WordPress HTML tab, put the caret on a blank line outside a
+  WordPress block, then click Create table of contents... in Heading Outline.
+  Select headings and automatic or per-heading depth (1-6), sequential or
+  heading-derived new IDs, and optional background/text/link colors. Review
+  the HTML and ID mapping before inserting. Existing IDs are reused; the
+  TOC and heading IDs/WordPress anchors can be undone in one step.
+- Open rendering trace... from the same panel to select a heading, edit the
+  original source, and see a quick rendering of its section update immediately.
+  The footer shows its ID, matching href count, and WordPress anchor mismatch.
+  Qt quick rendering is not the WordPress theme or saved Gutenberg output.
+  Check the full WordPress preview and site before publishing.
 
 PREVIEW
 Run Preview again after editing: each request uses current unsaved text.

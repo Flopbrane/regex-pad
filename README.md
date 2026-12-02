@@ -1,6 +1,6 @@
 # RegexPad
 
-**Version: 1.6.1**
+**Version: 1.7.0 (source; distribution build and acceptance pending)**
 
 [日本語](README_jp.md) · [User guide](docs/HOW_TO_USE.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md)
 
@@ -52,6 +52,7 @@ No commercial Qt entitlement or completed dependency-source delivery is assumed.
 | Regex assistance | Insertion menu, recipes, English/Japanese reference, syntax feedback |
 | HTML and CSS | Tag/CSS insertion, text/background color palettes, multiline tag highlighting |
 | WordPress preparation | Gutenberg block structure checks, block-attribute JSON checks, Markdown table/list conversion |
+| Headings and TOC | Heading outline, configurable TOC and anchor insertion, source-linked quick rendering trace |
 | Preview | Neutral, exported simple pages and live Twenty Twenty-Five pages rendered by local WordPress |
 | Recovery and appearance | Automatic session backups, saved-file generations, restore, ruler, wrapping, visible whitespace, colors |
 
@@ -122,13 +123,15 @@ Use the status-bar mode button to switch the active tab. Automatic mode uses
 the file extension. JavaScript files use a dedicated insertion dictionary and
 basic syntax highlighting for keywords, literals, strings, and comments.
 
-## Heading Outline (current source build)
+## Heading Outline, TOC, and rendering trace (1.7.0 source)
 
-In an HTML or WordPress HTML tab, **Create table of contents...** opens a review dialog. Choose headings and hierarchy, inspect the link-to-ID mapping, then insert the TOC before the first selected heading. Gutenberg heading blocks receive matching `id` and JSON `anchor` values. One Undo restores the original document. Existing Regex-Pad TOCs are not duplicated.
+In an HTML or WordPress HTML tab, put the caret on a blank line outside WordPress blocks, then choose **Create table of contents...** in the heading dock. Select included headings and an automatic hierarchy, or set a depth of 1–6 for each heading. Choose sequential (`toc-1`) or heading-derived IDs and optional background, text, and link colors. Existing IDs take precedence. Review the generated HTML and link-to-ID mapping before **Insert TOC and IDs**. Gutenberg heading blocks receive matching `id` and JSON `anchor` values. One Undo restores the original document. Existing Regex-Pad TOCs are not duplicated or regenerated.
+
+In the same dock, **Open rendering trace...** opens a separate window for HTML and WordPress HTML. Selecting a heading moves the source pane and shows a quick rendering of its section. The source pane shares the original document: typing and Undo/Redo immediately affect the original and refresh the quick rendering. The footer reports its `id`, matching `href` count, and WordPress `anchor` mismatch. Changing tabs closes the trace window. The Qt quick rendering is not a full WordPress or Gutenberg preview; verify the saved article with the existing WordPress preview and site.
 
 An unnumbered `## Notes` appears at the same parent level as `## 1. Overview`, even after `## 1-1. Details`. In Auto hierarchy, an unnumbered `###` can be a child of the preceding `##`; in Chapter numbers, unnumbered headings appear at the parent level.
 
-Use **View > Heading Outline** to show or hide the dock. It lists Markdown ATX headings and HTML/WordPress HTML `h1`–`h6` headings. Click a heading to jump to its source line. Select automatic, heading-level, or chapter-number hierarchy; numbered `## 2-1.` headings can form a tree even when their Markdown levels are identical. The dock follows the active tab and does not change document content. Table-of-contents/anchor insertion and external-browser synchronization are future work.
+Use **View > Heading Outline** to show or hide the dock. It lists Markdown ATX headings and HTML/WordPress HTML `h1`–`h6` headings. Click a heading to jump to its source line. Select automatic, heading-level, or chapter-number hierarchy; numbered `## 2-1.` headings can form a tree even when their Markdown levels are identical. The dock follows the active tab; viewing and navigating it do not change document content. Synchronization with the external WordPress browser remains future work.
 
 ## Search/Replace Presets (current source build)
 
@@ -327,3 +330,4 @@ The published Git tags identify Ver.1.0.0.
 | Ver.1.5.0 | Added per-tab edit modes, basic JavaScript syntax coloring and insertion snippets, and automatic extension completion from the selected file type. Expanded CSS dictionaries, grouped insertion menus and reference tables by category, and added repair direction selection and evidence labels for core blocks. |
 | Ver.1.6.0 | Added hover hints for WordPress block JSON, JSON-to-HTML consistency, and inline CSS. Low-load mode skips hover diagnostics. Diagnostic red bands appear during manual grammar checks and configured pre-save checks. |
 | Ver.1.6.1 | Added editorial policy checks, article templates, the Markdown marker menu for wp-conv, WordPress HTML replacement templates, and configurable Paragraph Split shortcuts. Fixed regex replacement preview and context, and hardened file saving and recovery. |
+| Ver.1.7.0 (source; build pending) | Added a heading outline and configurable TOC with blank-line insertion, ID/anchor synchronization, colors, and per-heading depth. Added a separate source-linked quick rendering trace with live edits and ID/href/anchor reference information. Packaged EXE and WordPress site acceptance remain unverified. |
