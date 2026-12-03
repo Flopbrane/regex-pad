@@ -1,4 +1,7 @@
 {
+  "action.transcript_to_markdown": "文字起こし → 時刻見出し付きMarkdown",
+  "action.markdown_to_text": "Markdown → 読みやすいテキスト",
+  "status.transcript_time_not_found": "行頭に時刻のある発言が見つかりません。",
   "diagnostic_hover.invalid_json": "ブロックコメント内のJSONの{line}行目、{column}列目を確認してください。キーと文字列には二重引用符を付け、数値・true・false・nullには付けません。",
   "diagnostic_hover.json_example": "ブロックコメント内のJSONの{line}行目、{column}列目を確認してください。{example} のように書きます。",
   "diagnostic_hover.json_object": "ブロック属性はJSONオブジェクトで記述し、キーには二重引用符を付けてください。",

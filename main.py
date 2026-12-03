@@ -160,6 +160,11 @@ from localization.translator import Translator
 from macro.editor_data_model import MacroEditorDocumentData, MacroEditorStepData
 from macro.json_loader import MacroJsonLoader, MacroJsonLoadError
 from macro.json_paths import configured_macro_folder, default_macro_folder
+from md_to_txt import (
+    contains_timestamped_line,
+    markdown_to_text,
+    transcript_to_markdown,
+)
 from normalise import apply_normalise_operation
 from preview.wordpress_preview import WordPressPreview
 from preview.wordpress_runtime import default_runtime_root
@@ -169,7 +174,11 @@ from search.editorial_policy_lint import lint_editorial_policy
 from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
 from search.incremental_markers import IndexedSource
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
-from settings.color_presets import ColorPreset, ColorPresetCatalog, load_color_preset_catalog
+from settings.color_presets import (
+    ColorPreset,
+    ColorPresetCatalog,
+    load_color_preset_catalog,
+)
 from settings.settings_manager import EditorSettings, SettingsManager
 from settings.shortcut_settings import (
     ShortcutSettings,
@@ -503,6 +512,13 @@ class MainWindow(QMainWindow):
         self.save_as_action.setShortcut("Ctrl+Shift+S")
         self.save_as_action.triggered.connect(self.save_file_as)
 
+        self.transcript_to_markdown_action = QAction(self)
+        self.transcript_to_markdown_action.triggered.connect(
+            self.convert_transcript_to_markdown
+        )
+        self.markdown_to_text_action = QAction(self)
+        self.markdown_to_text_action.triggered.connect(self.convert_markdown_to_text)
+
         self.restore_file_backup_action = QAction(self)
         self.restore_file_backup_action.triggered.connect(self.restore_file_backup)
 
@@ -794,6 +810,9 @@ class MainWindow(QMainWindow):
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.save_action)
         self.file_menu.addAction(self.save_as_action)
+        self.file_menu.addSeparator()
+        self.file_menu.addAction(self.transcript_to_markdown_action)
+        self.file_menu.addAction(self.markdown_to_text_action)
         self.file_menu.addAction(self.restore_file_backup_action)
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.exit_action)
@@ -1566,6 +1585,12 @@ class MainWindow(QMainWindow):
         )
         self.save_action.setText(self.translator.text("action.save"))
         self.save_as_action.setText(self.translator.text("action.save_as"))
+        self.transcript_to_markdown_action.setText(
+            self.translator.text("action.transcript_to_markdown")
+        )
+        self.markdown_to_text_action.setText(
+            self.translator.text("action.markdown_to_text")
+        )
         self.restore_file_backup_action.setText(
             self.translator.text("action.restore_file_backup")
         )
@@ -3637,6 +3662,25 @@ class MainWindow(QMainWindow):
         """無題の文書を持つエディターのタブを作る。"""
         self._create_editor_tab()
         self._update_window_title()
+
+    def convert_transcript_to_markdown(self) -> None:
+        """現在の文字起こしを時刻見出し付き Markdown として新規タブに開く。"""
+        load_data = self.editor.toPlainText()
+        if not contains_timestamped_line(load_data):
+            self.statusBar().showMessage(
+                self.translator.text("status.transcript_time_not_found")
+            )
+            return
+        title_path = self.tab_file_paths.get(self.editor)
+        title = title_path.stem if title_path is not None else ""
+        save_data = transcript_to_markdown(load_data, title=title)
+        self._create_editor_tab(text=save_data, modified=True, edit_mode=EditMode.MARKDOWN)
+
+    def convert_markdown_to_text(self) -> None:
+        """現在の Markdown の見出しとスペーサーを整形して新規タブに開く。"""
+        load_data = self.editor.toPlainText()
+        save_data = markdown_to_text(load_data)
+        self._create_editor_tab(text=save_data, modified=True, edit_mode=EditMode.TEXT)
 
     def open_file(self, encoding: str | None = None) -> None:
         """ファイル選択画面を開き、選ばれたテキストファイルを新しいタブに読み込む。"""

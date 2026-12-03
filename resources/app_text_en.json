@@ -1,4 +1,7 @@
 {
+  "action.transcript_to_markdown": "Transcript → timed Markdown",
+  "action.markdown_to_text": "Markdown → readable text",
+  "status.transcript_time_not_found": "No timestamped lines were found.",
   "edit_mode.auto": "Automatic",
   "edit_mode.wordpress": "WordPress HTML",
   "edit_mode.html": "HTML",
