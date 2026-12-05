@@ -1,5 +1,5 @@
 # pylint: disable=C0302,C0301,C0411,C0413,C0415,C0116,W0201
-# ruff: noqa:E402,E501,RUF100
+# ruff: noqa:E402,E501,I001,RUF100
 """Regex Padのメインウインドウを提供する。"""
 #########################
 # Author: F.Kurokawa
