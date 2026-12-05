@@ -82,6 +82,7 @@ from dialogs.inline_color_dialog import InlineColorDialog
 from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
 from dialogs.macro_execution_controller import MacroExecutionController
+from dialogs.markdown_viewer_dialog import MarkdownViewerDialog
 from dialogs.options_dialog import OptionsDialog
 from dialogs.regex_help_dialog import RegexHelpDialog
 from dialogs.schema_reference_dialog import SchemaReferenceDialog
@@ -317,6 +318,7 @@ class MainWindow(QMainWindow):
         self.options_dialog: OptionsDialog | None = None
         self.heading_trace_dialog: HeadingTraceDialog | None = None
         self.wordpress_preview: WordPressPreview | None = None
+        self.markdown_viewer_dialog: MarkdownViewerDialog | None = None
         self.wordpress_theme_preview: WordPressPreview | None = None
         self.wordpress_preview_snapshot: tuple[TextEditor, str] | None = None
         self.wordpress_theme_preview_snapshot: tuple[TextEditor, str] | None = None
@@ -681,6 +683,8 @@ class MainWindow(QMainWindow):
         )
 
         self.wordpress_preview_action = QAction(self)
+        self.markdown_viewer_action = QAction(self)
+        self.markdown_viewer_action.triggered.connect(self.show_markdown_viewer)
         self.wordpress_preview_action.setShortcut("Ctrl+Alt+P")
         self.wordpress_preview_action.triggered.connect(self.show_wordpress_preview)
         self.wordpress_theme_preview_action = QAction(self)
@@ -875,6 +879,7 @@ class MainWindow(QMainWindow):
         self.view_menu.addSeparator()
         self.view_menu.addAction(self.wordpress_preview_action)
         self.view_menu.addAction(self.wordpress_theme_preview_action)
+        self.view_menu.addAction(self.markdown_viewer_action)
         self.view_menu.addAction(self.stop_wordpress_preview_action)
         menu_bar.addMenu(self.view_menu)
 
@@ -1662,6 +1667,10 @@ class MainWindow(QMainWindow):
             self.translator.text("action.unicode_character_info")
         )
         self.wordpress_preview_action.setText(self.translator.text("action.wordpress_preview"))
+        self.markdown_viewer_action.setText(self.translator.text("action.markdown_viewer"))
+        if self.markdown_viewer_dialog is not None:
+            self.markdown_viewer_dialog.setWindowTitle(self.translator.text("action.markdown_viewer"))
+            self.markdown_viewer_dialog.refresh_button.setText(self.translator.text("markdown_viewer.refresh"))
         self.wordpress_theme_preview_action.setText(self.translator.text("action.wordpress_theme_preview"))
         self.stop_wordpress_preview_action.setText(self.translator.text("action.stop_wordpress_preview"))
         self.word_wrap_action.setText(self.translator.text("action.word_wrap"))
@@ -2431,6 +2440,31 @@ class MainWindow(QMainWindow):
         )
         self.stop_wordpress_preview_action.setEnabled(True)
         self.wordpress_preview.show_preview(title, source_text)
+
+    def show_markdown_viewer(self) -> None:
+        """Preview the active Markdown tab without saving or starting a timer."""
+        if self._active_edit_mode() is not EditMode.MARKDOWN:
+            self.statusBar().showMessage(self.translator.text("markdown_viewer.markdown_only"), 6000)
+            return
+        if self.markdown_viewer_dialog is None:
+            viewer = MarkdownViewerDialog(self.translator.text("markdown_viewer.refresh"), self)
+            viewer.refresh_button.clicked.connect(self.refresh_markdown_viewer)
+            self.markdown_viewer_dialog = viewer
+        self.refresh_markdown_viewer()
+        self.markdown_viewer_dialog.show()
+        self.markdown_viewer_dialog.raise_()
+        self.markdown_viewer_dialog.activateWindow()
+
+    def refresh_markdown_viewer(self) -> None:
+        """Render the current editor text only when the user requests it."""
+        viewer = self.markdown_viewer_dialog
+        if viewer is None:
+            return
+        if self._active_edit_mode() is not EditMode.MARKDOWN:
+            self.statusBar().showMessage(self.translator.text("markdown_viewer.markdown_only"), 6000)
+            return
+        viewer.setWindowTitle(self.translator.text("action.markdown_viewer"))
+        viewer.render(self.editor.toPlainText(), self.current_save_file_path)
 
     def _ensure_simple_wordpress_preview(self) -> None:
         """簡易WordPressプレビューのコントローラーを用意する。"""

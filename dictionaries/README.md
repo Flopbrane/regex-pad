@@ -59,6 +59,12 @@ The following bundled files use the same snippet format:
 - `markdown_dict.json`
 - `wordpress_html_dict.json`
 
+In Ver.1.8.0 the bundled `markdown_dict.json` Table of contents frame snippet
+uses a framed HTML container and a `span` line rather than `ol`/`li`.
+Indent further levels with `padding-left` when editing the generated HTML.
+The separate automatic TOC generator produces its WordPress output in
+`<!-- wp:html -->`; changing this dictionary does not change that generator.
+
 Each item is an object with these required fields:
 
 ```json

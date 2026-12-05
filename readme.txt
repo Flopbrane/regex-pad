@@ -1,6 +1,6 @@
 ﻿RegexPad
 ========
-Version: 1.7.0 (source; distribution build and acceptance pending)
+Version: 1.8.0 (source; distribution build and acceptance pending)
 
 Portable text editing and regular expression search/replace for Windows 11,
 with HTML/CSS/WordPress article preparation tools and local WordPress Preview.
@@ -23,6 +23,8 @@ MAIN OPERATIONS
 - Right-click the document: CSS, text colors, and Markdown table/list tools.
 - Ctrl+Alt+P: Simple WordPress Preview with the neutral theme and HTML export.
 - Ctrl+Alt+Shift+P: Live Twenty Twenty-Five theme preview.
+- View > Markdown Viewer: read the current Markdown tab; press Refresh current
+  tab to render unsaved changes. Typing does not trigger a refresh.
 - Ctrl+,: Options, including display and backup settings.
 - F1: Built-in help.
 
@@ -54,6 +56,10 @@ ARTICLE MARKERS AND WP-CONV
   replacement field with a color or frame template.
 - Paragraph Split actions default to Ctrl+Shift+F1 through Ctrl+Shift+F7.
   Change them under Options > Shortcut Key Settings.
+- In WordPress HTML mode, select an entire Markdown table or wp:table block.
+  Right-click > Paragraph Split > Markdown table / existing table to Custom HTML
+  (styled) to make an editable table in a wp:html block. The old Table block
+  conversion is still available. Framed paragraph splitting keeps <br><br>.
 
 HEADING OUTLINE, TOC, AND RENDERING TRACE
 - In an HTML or WordPress HTML tab, put the caret on a blank line outside a
@@ -62,6 +68,8 @@ HEADING OUTLINE, TOC, AND RENDERING TRACE
   heading-derived new IDs, and optional background/text/link colors. Review
   the HTML and ID mapping before inserting. Existing IDs are reused; the
   TOC and heading IDs/WordPress anchors can be undone in one step.
+- Generated WordPress TOCs use a framed Custom HTML block. Each link is on
+  its own span line; padding-left shows its hierarchy without list tags.
 - Open rendering trace... from the same panel to select a heading and edit the
   original source. The full quick rendering follows the top visible HTML element
   as the source scrolls and updates immediately after edits. The source pane has
@@ -88,9 +96,9 @@ The following files are beside this EXE:
 - docs/images/: Screenshots used by the guides.
 - SCRIPT_STEPS.md: Development and verification record.
 
-Markdown documents are readable as text; use a Markdown viewer for formatted
-tables, links, and images. The complete distribution keeps their relative
-paths intact.
+The built-in Markdown Viewer displays headings, tables, and relative images
+from saved files. It is read-only and does not reproduce WordPress rendering.
+The complete distribution keeps relative documentation paths intact.
 
 SETTINGS AND RECOVERY
 Settings: config.json beside the EXE.

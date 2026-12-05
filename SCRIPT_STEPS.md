@@ -1,6 +1,6 @@
 # Regex Pad 開発計画・作業記録
 
-今後の開発方針、実装状況、残作業、確認結果はこのファイルに記録する。利用者向けの操作手順は [日本語ガイド](docs_jp/HOW_TO_USE_jp.md) と [英語ガイド](docs/HOW_TO_USE.md) を参照。最終整理は2026-12-03。
+今後の開発方針、実装状況、残作業、確認結果はこのファイルに記録する。利用者向けの操作手順は [日本語ガイド](docs_jp/HOW_TO_USE_jp.md) と [英語ガイド](docs/HOW_TO_USE.md) を参照。最終整理は2026-12-05。
 
 ## 開発・検証の方針
 
@@ -49,6 +49,16 @@ Unicode文字情報と、予定していたコアブロックチェック・修�
 - 検討候補として、色見本の `#RGB`・8桁HEX・`rgb()`・`rgba()`、文字色と背景色の組み合わせ、お気に入り配色の保存がある。文法チェック画面のError絞り込み、同種警告の折りたたみ、日本語校正も候補とする。
 
 ## 現在の実装と確認状況
+
+### 2026-12-05 Ver.1.8.0ソース版の表・枠組み・目次・Markdownビュワー
+
+- **表**：WordPress HTMLモードの右クリック「段落分割」に、Markdown表全体または既存の `wp:table` ブロック全体を選択して装飾付き `wp:html` 表へ変換する項目を追加。従来のWordPress表ブロック変換は残した。変更：`main.py`、`editor/wordpress_markdown_converter.py`、日英リソース、関連テスト。
+- **枠組み**：段落分割からの枠組み挿入で、選択範囲内と枠外に残る本文の `<br>`・`<br><br>` を保持。WordPressの従来のコードブロック処理は保持。変更：`editor/paragraph_splitter.py`、関連テスト。
+- **目次**：WordPress用の自動生成目次を枠付きカスタムHTMLにし、各リンク行の `span` の `padding-left` で階層を表現。`markdown_dict.json` の手動挿入用目次枠も `ol` / `li` を使わない形式へ変更。見出しの既存ID利用とWordPress見出し `anchor` の同期は継続。変更：`editor/toc_builder.py`、辞書、関連テスト。
+- **Markdownビュワー**：「表示」メニューのWordPressプレビュー項目の下に、独立した読み取り専用ウインドウを追加。`.md` / `.markdown` またはMarkdown編集モードの現在のタブから、保存前の内容を手動で再描画する。表に対応し、保存済みファイルの相対画像を元ファイルのフォルダーから解決。リンクの移動と入力ごとの自動更新はしない。変更：`dialogs/markdown_viewer_dialog.py`、`main.py`、日英リソース、`tests/test_markdown_viewer.py`。
+- **検証済み**：Cドライブ作業コピー `C:\workspace\regex_pad_table_frame_work` でQtオフスクリーンの全pytest **1,194件成功・4件スキップ**。Markdownビュワーの見出し・表の描画、未保存内容の手動更新、枠組み・表・目次の関連テストを含む。ビュワー関連PythonのRuffも成功。
+- **未確認**：Dドライブ正本での統合後のテストとWindows実画面での長文操作、配布EXEのBuild・起動、WordPress実サイトでのカスタムHTML表・目次の保存と再表示。カスタムHTMLの表示はサイトのテーマ・権限・CSSにも影響される。公開済みタグやリリースを1.8.0と見なさない。
+- 日英のルートREADME・readme、日英操作ガイド、`md_to_txt/README.md`、`dictionaries/README.md`、本記録、`release_notes_draft.md` をソース版1.8.0として更新。`dist` 内の配布文書は未更新。
 
 ### 2026-12-03 Build前の1.7.0説明書と実装範囲
 

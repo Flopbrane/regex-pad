@@ -1,6 +1,6 @@
 # RegexPad
 
-**Version: 1.7.0 (source; distribution build and acceptance pending)**
+**Version: 1.8.0 (source; distribution build and acceptance pending)**
 
 [日本語](README_jp.md) · [User guide](docs/HOW_TO_USE.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md)
 
@@ -51,9 +51,9 @@ No commercial Qt entitlement or completed dependency-source delivery is assumed.
 | Search and replace | Python `re`, exclusions, selection/visible scopes, highlights, replacement preview |
 | Regex assistance | Insertion menu, recipes, English/Japanese reference, syntax feedback |
 | HTML and CSS | Tag/CSS insertion, text/background color palettes, multiline tag highlighting |
-| WordPress preparation | Gutenberg block structure checks, block-attribute JSON checks, Markdown table/list conversion |
+| WordPress preparation | Gutenberg block checks, Markdown table/list conversion, styled Custom HTML tables, paragraph frames |
 | Headings and TOC | Heading outline, configurable TOC and anchor insertion, source-linked quick rendering trace |
-| Preview | Neutral, exported simple pages and live Twenty Twenty-Five pages rendered by local WordPress |
+| Preview | Manual-refresh Markdown viewer, simple WordPress pages and live Twenty Twenty-Five pages |
 | Recovery and appearance | Automatic session backups, saved-file generations, restore, ruler, wrapping, visible whitespace, colors |
 
 Regular expression search and replacement use Python's standard-library `re` module.
@@ -123,9 +123,17 @@ Use the status-bar mode button to switch the active tab. Automatic mode uses
 the file extension. JavaScript files use a dedicated insertion dictionary and
 basic syntax highlighting for keywords, literals, strings, and comments.
 
-## Heading Outline, TOC, and rendering trace (1.7.0 source)
+## Tables and paragraph frames (1.8.0)
+
+In WordPress HTML mode, select a complete Markdown table or a complete `<!-- wp:table -->` block and choose **Paragraph Split > Markdown table / existing table → Custom HTML (styled)** from the editor's right-click menu. The new action inserts a styled `<table>` inside `<!-- wp:html -->`, so table cells and the heading row can be edited without synchronizing a core Table block's JSON with its saved HTML. The existing core Table conversion remains available. Review the result in WordPress before publishing.
+
+When splitting a paragraph and inserting a frame, the selected text and remaining text keep their original `<br>` and `<br><br>` line breaks.
+
+## Heading Outline, TOC, and rendering trace
 
 In an HTML or WordPress HTML tab, put the caret on a blank line outside WordPress blocks, then choose **Create table of contents...** in the heading dock. Select included headings and an automatic hierarchy, or set a depth of 1–6 for each heading. Choose sequential (`toc-1`) or heading-derived IDs and optional background, text, and link colors. Existing IDs take precedence. Review the generated HTML and link-to-ID mapping before **Insert TOC and IDs**. Gutenberg heading blocks receive matching `id` and JSON `anchor` values. One Undo restores the original document. Existing Regex-Pad TOCs are not duplicated or regenerated.
+
+In WordPress mode the generated TOC uses a framed Custom HTML block. Links appear on separate `span` lines, with `padding-left` indicating hierarchy. The manual **Table of contents frame** snippet also omits list tags.
 
 In the same dock, **Open rendering trace...** opens a separate window for HTML and WordPress HTML. Selecting a heading moves the source pane; scrolling it moves the full quick rendering to the corresponding top visible HTML element. The source pane offers the main editor's right-click insertion menu and inline color swatches. It shares the original document: typing and Undo/Redo immediately affect the original and refresh the rendering. The footer reports the selected heading's `id`, matching `href` count, and WordPress `anchor` mismatch. Changing tabs closes the trace window. The Qt quick rendering is not a full WordPress or Gutenberg preview; verify the saved article with the existing WordPress preview and site.
 
@@ -200,7 +208,9 @@ such as Replace, Regex Rewrite, snippet insertion, and Markdown conversion are
 performed explicitly by the user. File saving applies the selected encoding and
 line-ending setting.
 
-## Two WordPress preview modes
+## Markdown viewer and WordPress previews
+
+Choose **View > Markdown Viewer** for a `.md` tab or a tab set to Markdown mode. It opens a separate read-only Qt window. **Refresh current tab** renders the latest unsaved text on demand; typing does not cause repeated rendering. Markdown tables are supported, and relative image paths use the saved Markdown file's folder. Links do not navigate from this viewer. The viewer is not a WordPress or browser rendering check.
 
 | Mode | Menu / shortcut | What happens |
 |---|---|---|
@@ -331,3 +341,4 @@ The published Git tags identify Ver.1.0.0.
 | Ver.1.6.0 | Added hover hints for WordPress block JSON, JSON-to-HTML consistency, and inline CSS. Low-load mode skips hover diagnostics. Diagnostic red bands appear during manual grammar checks and configured pre-save checks. |
 | Ver.1.6.1 | Added editorial policy checks, article templates, the Markdown marker menu for wp-conv, WordPress HTML replacement templates, and configurable Paragraph Split shortcuts. Fixed regex replacement preview and context, and hardened file saving and recovery. |
 | Ver.1.7.0 (source; build pending) | Added a heading outline and configurable TOC with blank-line insertion, ID/anchor synchronization, colors, and per-heading depth. Added a separate source-linked quick rendering trace with live edits and ID/href/anchor reference information. Packaged EXE and WordPress site acceptance remain unverified. |
+| Ver.1.8.0 (source; build pending) | Added styled Markdown table conversion to a WordPress Custom HTML block and a manual-refresh Markdown viewer. Preserved `<br><br>` when inserting paragraph frames. Generated TOCs and the manual TOC frame use framed HTML link lines with `span` indentation. EXE and WordPress site acceptance remain unverified. |
