@@ -1,4 +1,5 @@
 {
+  "action.wordpress_custom_html_table": "Markdown / WP Table → Custom HTML (styled)",
   "action.transcript_to_markdown": "Transcript → timed Markdown",
   "action.markdown_to_text": "Markdown → readable text",
   "status.transcript_time_not_found": "No timestamped lines were found.",

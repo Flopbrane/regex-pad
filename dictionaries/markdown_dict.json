@@ -217,7 +217,7 @@
   {
     "label_key": "tag.markdown.policy.frame_toc",
     "hint_key": "tag.hint.markdown.policy.frame_toc",
-    "template": "\n\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n<ol>\n<li>{selection}{cursor}</li>\n</ol>\n</div>\n\n"
+    "template": "\n\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; font-weight: bold; line-height: 1.8;\">\n<span style=\"display: block; padding-left: 0em;\">{selection}{cursor}</span>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.frame_list",

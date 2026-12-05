@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPlainTextDocumentLayout,
     QSplitter,
     QTextBrowser,
@@ -167,7 +168,7 @@ class HeadingTraceDialog(QDialog):
             self._update_preview()
 
     def _update_preview(self) -> None:
-        source = self.editor.toPlainText()
+        source: str = self.editor.toPlainText()
         self._position_map = IndexedSource(source)
         rendered, self._element_positions = marked_html(source)
         self.preview.setHtml("<html><body>" + rendered + "</body></html>")
@@ -175,33 +176,37 @@ class HeadingTraceDialog(QDialog):
 
     def _sync_preview_scroll(self, _value: int = 0) -> None:
         """Align the preview with the top source element (not the selected heading)."""
-        block = self.code.firstVisibleBlock()
+        block: QTextBlock = self.code.firstVisibleBlock()
         if not block.isValid():
             return
-        source_position = self._position_map.python_position(block.position())
+        source_position: int = self._position_map.python_position(block.position())
         element = element_at_line(self._element_positions, source_position)
         if element is not None:
             self.preview.scrollToAnchor(f"trace-source-{element}")
 
     def _show_code_context_menu(self, position) -> None:
         """Use the main editor's insertion actions on its shared document."""
-        host = cast("MainWindow", self.parent())
+        host: MainWindow = cast("MainWindow", self.parent())
         if host is None:
             return
-        source_cursor = self.code.textCursor()
+        source_cursor: QTextCursor = self.code.textCursor()
         if not source_cursor.hasSelection():
             source_cursor = self.code.cursorForPosition(position)
             self.code.setTextCursor(source_cursor)
         self.editor.setTextCursor(source_cursor)
-        menu = host._create_editor_context_menu()
+        create_context_menu = getattr(host, "_create_editor_context_menu", None)
+        if not callable(create_context_menu):
+            return
+
+        menu: QMenu = cast(QMenu, create_context_menu())
         menu.exec(self.code.mapToGlobal(position))
         self.code.setTextCursor(self.editor.textCursor())
         self.code.setFocus()
 
     def _choose_inline_color(self, start: int, color: str) -> None:
-        host = cast("MainWindow", self.parent())
+        host: MainWindow = cast("MainWindow", self.parent())
         if host is not None:
-            host._choose_inline_color(self.editor, start, color)
+            host._choose_inline_color(self.editor, start, color)  # pylint: disable=protected-access
 
     def _update_trace_status(self) -> None:
         """選択した見出しのリンク先とブロックanchorを参照用に表示する。"""

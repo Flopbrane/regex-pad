@@ -6,9 +6,10 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from html import escape
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from editor.edit_mode import EditMode
 from editor.heading_outline import Heading, HierarchyMode, heading_depth
@@ -45,7 +46,6 @@ class _Node:
     title: str
     anchor: str
     depth: int
-    children: list[_Node] = field(default_factory=list)
 
 
 def build_toc_plan(
@@ -145,14 +145,16 @@ def build_toc_plan(
         if insertion_position is None else _blank_line_insertion(source, insertion_position, mode)
     )
     palette: Mapping[str, str] | dict[str, str] = colors or {}
-    nav_style: str = "; ".join(
-        f"{property_name}: {palette[key]}" for key, property_name in
-        (("background", "background-color"), ("text", "color")) if key in palette
+    background = palette.get("background", "#E8F4FC")
+    foreground = palette.get("text", "#24445C")
+    nav_style = (
+        f"color: {foreground}; background-color: {background}; "
+        f"border: 1px solid {foreground}; border-left: 4px solid {foreground}; "
+        "border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; "
+        "font-weight: bold; line-height: 1.8;"
     )
-    nav = '<nav class="regex-pad-toc" aria-label="目次"'
-    if nav_style:
-        nav += f' style="{nav_style};"'
-    body: str = nav + ">\n<p>目次</p>\n" + _render_nodes(nodes, palette.get("link")) + "\n</nav>"
+    nav = f'<nav class="regex-pad-toc" aria-label="目次" style="{nav_style}">'
+    body: str = nav + "\n<p>目次</p>\n" + _render_nodes(nodes, palette.get("link")) + "\n</nav>"
     toc: str = f"<!-- wp:html -->\n{body}\n<!-- /wp:html -->" if mode is EditMode.WORDPRESS else body
     edits.append(TocEdit(insertion, insertion, toc + "\n\n"))
     return TocPlan(
@@ -218,24 +220,15 @@ def _opening_tag_end(source: str, start: int, end: int) -> int:
 
 
 def _render_nodes(nodes: list[_Node], link_color: str | None = None) -> str:
-    """親子関係を保った入れ子のリストを作る。"""
-    roots: list[_Node] = []
-    stack: list[_Node] = []
+    """リンクを行ごとに並べ、階層は余白で示す。"""
+    base_depth = min(node.depth for node in nodes)
+    lines: list[str] = []
     for node in nodes:
-        while stack and stack[-1].depth >= node.depth:
-            stack.pop()
-        (stack[-1].children if stack else roots).append(node)
-        stack.append(node)
-
-    def render(items: list[_Node]) -> str:
-        lines: list[str] = ["<ul>"]
-        for item in items:
-            style: str = f' style="color: {link_color};"' if link_color else ""
-            lines.append(f'<li><a href="#{escape(item.anchor, quote=True)}"{style}>{escape(item.title)}</a>')
-            if item.children:
-                lines.append(render(item.children))
-            lines.append("</li>")
-        lines.append("</ul>")
-        return "\n".join(lines)
-
-    return render(roots)
+        indentation = (node.depth - base_depth) * 1.5
+        link_style = f' style="color: {link_color};"' if link_color else ""
+        lines.append(
+            f'<span style="display: block; padding-left: {indentation:g}em;">'
+            f'<a href="#{escape(node.anchor, quote=True)}"{link_style}>'
+            f'{escape(node.title)}</a></span>'
+        )
+    return "\n".join(lines)

@@ -162,6 +162,32 @@ def test_wordpress_table_transform_converts_selected_markdown_table(
     assert "<td>B-roll</td><td>Runway</td>" in editor_text
 
 
+def test_custom_html_table_action_converts_existing_table_block(
+    app: QApplication,
+) -> None:
+    _ = app
+    window = MainWindow()
+    table = (
+        "<!-- wp:table -->\n"
+        '<figure class="wp-block-table"><table class="has-fixed-layout">'
+        "<tbody><tr><td>豆腐</td></tr></tbody></table></figure>\n"
+        "<!-- /wp:table -->"
+    )
+    original = f"前\n{table}\n後"
+    window.editor.setPlainText(original)
+    start = original.index(table)
+    select_text(window, start, start + len(table))
+
+    window.wordpress_custom_html_table_action.trigger()
+
+    result = window.editor.toPlainText()
+    assert result.startswith("前\n<!-- wp:html -->")
+    assert "<td style=" in result
+    assert result.endswith("<!-- /wp:html -->\n後")
+    window.editor.undo()
+    assert window.editor.toPlainText() == original
+
+
 def test_wordpress_table_transform_replaces_whole_paragraph_block(
     app: QApplication,
 ) -> None:
@@ -354,12 +380,13 @@ def test_html_transform_context_menu_is_available(app: QApplication) -> None:
     ]
     assert paragraph_split_menu is not None
     paragraph_action_texts = [action.text() for action in paragraph_split_menu.actions()]
-    assert paragraph_action_texts[-5:] == [
+    assert paragraph_action_texts[-6:] == [
         "",
         "表変換",
         "リスト変換",
         "リストを枠囲みに変換",
         "Markdown表/リストをWordPressブロック化",
+        "Markdown表・既存表 → カスタムHTML（装飾付き）",
     ]
 
 

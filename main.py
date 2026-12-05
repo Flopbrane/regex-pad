@@ -143,6 +143,7 @@ from editor.wordpress_markdown_converter import (
     convert_complex_markdown_blocks_to_wordpress_html,
     convert_list_to_wordpress_frame_html,
     convert_markdown_lists_to_wordpress_html,
+    convert_markdown_tables_to_custom_html,
     convert_markdown_tables_to_wordpress_html,
 )
 from fileio.file_backup_manager import FileBackupManager
@@ -607,6 +608,10 @@ class MainWindow(QMainWindow):
         self.wordpress_table_transform_action = QAction(self)
         self.wordpress_table_transform_action.triggered.connect(
             self.convert_selected_markdown_tables_to_wordpress_tables
+        )
+        self.wordpress_custom_html_table_action = QAction(self)
+        self.wordpress_custom_html_table_action.triggered.connect(
+            self.convert_selected_markdown_tables_to_custom_html
         )
 
         self.wordpress_list_transform_action = QAction(self)
@@ -1624,6 +1629,9 @@ class MainWindow(QMainWindow):
         self.wordpress_table_transform_action.setText(
             self.translator.text("action.wordpress_table_transform")
         )
+        self.wordpress_custom_html_table_action.setText(
+            self.translator.text("action.wordpress_custom_html_table")
+        )
         self.wordpress_list_transform_action.setText(
             self.translator.text("action.wordpress_list_transform")
         )
@@ -1826,6 +1834,7 @@ class MainWindow(QMainWindow):
             if index == 3:
                 paragraph_split_menu.addSeparator()
             paragraph_split_menu.addAction(action)
+        paragraph_split_menu.addAction(self.wordpress_custom_html_table_action)
         context_menu.addMenu(paragraph_split_menu)
         insert_tag_menu = QMenu(self.translator.text("action.insert_tag"), context_menu)
         self._set_tag_menu_tooltips_visible(insert_tag_menu)
@@ -3485,6 +3494,12 @@ class MainWindow(QMainWindow):
         """選択したMarkdownの表をWordPressの表に変換する。"""
         self._convert_selected_markdown_to_wordpress(
             convert_markdown_tables_to_wordpress_html
+        )
+
+    def convert_selected_markdown_tables_to_custom_html(self) -> None:
+        """選択したMarkdown表を装飾可能なカスタムHTMLブロックへ変換する。"""
+        self._convert_selected_markdown_to_wordpress(
+            convert_markdown_tables_to_custom_html
         )
 
     def convert_selected_markdown_lists_to_wordpress_lists(self) -> None:

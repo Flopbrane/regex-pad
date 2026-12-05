@@ -387,8 +387,13 @@ def _replace_current_paragraph_selection(
     block = prepared.block
     before_content = text[block.content_start : prepared.selection_start]
     after_content = text[prepared.selection_end : block.content_end]
-    before_block = _build_paragraph_block(before_content, rule_book)
-    after_block = _build_paragraph_block(after_content, rule_book)
+    preserve_breaks = prepared.rule.content_transform == "decorated"
+    before_block = _build_paragraph_block(
+        before_content, rule_book, preserve_edge_breaks=preserve_breaks
+    )
+    after_block = _build_paragraph_block(
+        after_content, rule_book, preserve_edge_breaks=preserve_breaks
+    )
     replacement_text, cursor_offset = _join_split_blocks(
         before_block,
         inserted_block,
@@ -430,9 +435,14 @@ def _join_split_blocks(
 def _build_paragraph_block(
     content: str,
     rule_book: ParagraphInsertRuleBook,
+    *,
+    preserve_edge_breaks: bool = False,
 ) -> str:
     """本文を辞書の段落テンプレートに当てはめる。"""
-    clean_content = _clean_paragraph_edge_breaks(content, rule_book)
+    clean_content = (
+        content.strip() if preserve_edge_breaks
+        else _clean_paragraph_edge_breaks(content, rule_book)
+    )
     if not clean_content:
         return ""
     return rule_book.grammar.paragraph_replacement.replace(
@@ -469,6 +479,11 @@ def _transform_content(
     """指定規則で挿入用の本文を整える。"""
     if rule.content_transform == "none":
         return content
+    if rule.content_transform == "decorated":
+        # Preserve the user's line-break tags, including repeated and trailing <br>.
+        if not re.sub(r"(?i)<br\s*/?>", "", content).strip():
+            return ""
+        return content
     clean_content = _clean_paragraph_edge_breaks(content, rule_book)
     code_text = _apply_text_rule(
         clean_content,
@@ -476,13 +491,6 @@ def _transform_content(
     ).strip()
     if rule.content_transform == "code":
         return escape(code_text, quote=False)
-    if rule.content_transform == "decorated":
-        lines = [line.strip() for line in code_text.splitlines()]
-        compact_text = "\n".join(line for line in lines if line)
-        return _apply_text_rule(
-            compact_text,
-            rule_book.grammar.newline_to_break,
-        )
     raise ParagraphSplitError(
         INVALID_RULE_KEY,
         {"operation": rule.key, "error": rule.content_transform},

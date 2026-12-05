@@ -217,6 +217,26 @@ def test_wrap_selection_as_decorated_block_uses_div_frame() -> None:
     assert "2en" not in replacement.text
     assert "wp:preformatted" not in replacement.text
     assert "<!-- wp:html -->" in replacement.text
+    assert "・行2<br><br>\n</div>" in replacement.text
+
+
+def test_decorated_block_keeps_repeated_breaks_inside_selected_lines() -> None:
+    text = (
+        "<!-- wp:paragraph -->\n"
+        "<p>前<br><br>\n"
+        "選択A<br><br>\n"
+        "選択B<br><br>\n"
+        "後</p>\n"
+        "<!-- /wp:paragraph -->"
+    )
+    start = text.index("選択A")
+    end = text.index("選択B") + len("選択B")
+
+    replacement = wrap_selection_as_decorated_block(text, start, end)
+
+    assert "選択A<br><br>\n選択B<br><br>" in replacement.text
+    assert replacement.text.count("選択A<br><br>") == 1
+    assert "<p>後</p>" in replacement.text
 
 
 def test_wrap_selection_as_decorated_block_reads_paragraph_insert_dictionary(
@@ -265,8 +285,9 @@ def test_wrap_selection_as_decorated_block_expands_partial_selection_to_lines() 
     replacement = wrap_selection_as_decorated_block(text, start, end)
 
     assert "・行1<br>\n・行2" in replacement.text
-    assert "<p>行A</p>" in replacement.text
-    assert "<p>行B</p>" in replacement.text
+    assert "<p>行A<br><br></p>" in replacement.text
+    assert "<p>行B<br><br></p>" in replacement.text
+    assert replacement.text.count("<br>") == text.count("<br>")
 
 
 def test_split_rejects_position_outside_paragraph_block() -> None:

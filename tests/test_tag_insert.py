@@ -422,6 +422,7 @@ def test_editor_context_menu_has_tag_insert_actions(app: QApplication) -> None:
         "リスト変換",
         "リストを枠囲みに変換",
         "Markdown表/リストをWordPressブロック化",
+        "Markdown表・既存表 → カスタムHTML（装飾付き）",
     ]
     assert [menu.title() for menu in child_menus(insert_tag_menu)] == [
         "HTML",

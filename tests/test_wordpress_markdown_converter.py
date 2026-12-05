@@ -9,6 +9,7 @@ from editor.wordpress_markdown_converter import (
     convert_complex_markdown_blocks_to_wordpress_html,
     convert_list_to_wordpress_frame_html,
     convert_markdown_lists_to_wordpress_html,
+    convert_markdown_tables_to_custom_html,
     convert_markdown_tables_to_wordpress_html,
 )
 
@@ -25,6 +26,41 @@ def test_convert_complex_markdown_blocks_converts_table() -> None:
     assert "<th>Purpose</th><th>AI</th>" in result
     assert "<td>B-roll</td><td><strong>Runway / Veo / Luma</strong></td>" in result
     assert result.endswith("<!-- /wp:table -->")
+
+
+def test_convert_table_to_styled_custom_html_keeps_escaped_content() -> None:
+    result = convert_markdown_tables_to_custom_html(
+        "| 食材 | 変化 |\n"
+        "|---|---|\n"
+        "| 豆腐 | **水分**が抜ける <script> |"
+    )
+    assert result.startswith("<!-- wp:html -->")
+    assert result.endswith("<!-- /wp:html -->")
+    assert "<!-- wp:table -->" not in result
+    assert '<table style="width:100%;border-collapse:collapse;">' in result
+    assert "<strong>水分</strong>が抜ける &lt;script&gt;" in result
+
+
+def test_existing_table_block_can_be_switched_to_custom_html() -> None:
+    source = (
+        "<!-- wp:table -->\n"
+        '<figure class="wp-block-table"><table class="has-fixed-layout">'
+        "<thead style=\"font-weight:bold;\"><tr><th>食材</th></tr></thead>"
+        "<tbody><tr><td>豆腐</td></tr></tbody></table></figure>\n"
+        "<!-- /wp:table -->"
+    )
+    result = convert_markdown_tables_to_custom_html(source)
+    assert "<!-- wp:table -->" not in result
+    assert '<table style="width:100%;border-collapse:collapse;" class="has-fixed-layout">' in result
+    assert '<thead style="font-weight:bold;">' in result
+    assert "<td style=" in result
+
+
+def test_partial_table_block_is_rejected() -> None:
+    with pytest.raises(WordPressMarkdownConversionError):
+        convert_markdown_tables_to_custom_html(
+            '<figure class="wp-block-table"><table><tr><td>一部</td></tr></table></figure>'
+        )
 
 
 def test_convert_complex_markdown_blocks_accepts_escaped_pipe_text() -> None:

@@ -45,7 +45,8 @@ def test_wordpress_toc_links_match_html_ids_and_block_anchors() -> None:
     assert '<!-- wp:heading {"level":3,"anchor":"known"} -->' in result
     assert result.count('class="regex-pad-toc"') == 1
     assert result.index('<nav class="regex-pad-toc"') < result.index('>1. 概要</h2>')
-    assert result.count("<ul>") == 2 and result.count("</ul>") == 2
+    assert "<ul>" not in result and "<li>" not in result
+    assert result.count('<span style="display: block; padding-left:') == 3
     assert not [issue for issue in lint_html_typos(result) if issue.severity.lower() == "error"]
     with pytest.raises(TocError, match="既存の Regex-Pad 目次"):
         build_toc_plan(result, parse_headings(result, EditMode.WORDPRESS), [0], EditMode.WORDPRESS, "auto")
@@ -154,7 +155,7 @@ def test_dialog_excludes_heading_and_recomputes_hierarchy(tmp_path: Path) -> Non
     assert dialog.plan is not None
     assert len(dialog.plan.anchors) == 2 and "除外" not in dialog.preview.toPlainText()
     dialog.hierarchy_choice.setCurrentIndex(dialog.hierarchy_choice.findData("level"))
-    assert dialog.plan is not None and dialog.plan.preview.count("<ul>") == 1
+    assert dialog.plan is not None and dialog.plan.preview.count("<span style=") == 2
     dialog.close()
 
 
@@ -252,9 +253,10 @@ def test_toc_heading_ids_colors_and_manual_depths() -> None:
     )
     result = apply(source, plan)
     assert [anchor for _, anchor in plan.anchors] == ["toc-概要-手順-2", "toc-概要-手順-3", "toc-まとめ"]
-    assert 'style="background-color: #EDF9ED; color: #24445C;"' in result
+    assert 'color: #24445C; background-color: #EDF9ED;' in result
     assert result.count('style="color: #0055AA;"') == 3
-    assert result.count("<ul>") == 2
+    assert result.count('padding-left: 1.5em;') == 1
+    assert "<li>" not in result
     for _, anchor in plan.anchors:
         assert f'href="#{anchor}"' in result
         assert f'id="{anchor}"' in result
@@ -291,7 +293,7 @@ def test_dialog_options_update_preview_without_changing_source() -> None:
     dialog.update_preview()
     assert dialog.plan is not None
     assert dialog.plan.anchors == (("First", "toc-first"), ("Second", "toc-second"))
-    assert dialog.plan.preview.count("<ul>") == 2
+    assert dialog.plan.preview.count('padding-left: 1.5em;') == 1
     assert 'style="color: #112233;"' in dialog.plan.preview
     assert dialog.source == source
     dialog._reset_colors()

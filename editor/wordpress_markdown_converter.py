@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from html.parser import HTMLParser
 
@@ -31,6 +32,50 @@ def convert_markdown_tables_to_wordpress_html(markdown_text: str) -> str:
         wp_convert_markdown_tables_to_wordpress,
         markdown_text,
     )
+
+
+def convert_markdown_tables_to_custom_html(markdown_text: str) -> str:
+    """Markdown表または既存の表ブロックをカスタムHTMLへ変換する。"""
+    selected = markdown_text.strip()
+    if selected.startswith("<!-- wp:table"):
+        table_blocks = selected
+    else:
+        table_blocks = convert_markdown_tables_to_wordpress_html(selected)
+
+    block_pattern = re.compile(
+        r"<!-- wp:table(?:\s+\{[^\n]*\})? -->\s*"
+        r"(?P<table><figure\b[^>]*>.*?</figure>)\s*<!-- /wp:table -->",
+        flags=re.DOTALL,
+    )
+    matches = list(block_pattern.finditer(table_blocks))
+    remaining = block_pattern.sub("", table_blocks)
+    if not matches or remaining.strip():
+        raise WordPressMarkdownConversionError(
+            "Select complete Markdown tables or WordPress table blocks."
+        )
+
+    def wrap_table(match: re.Match[str]) -> str:
+        table_html = match.group("table")
+        table_html = re.sub(
+            r"<table(?P<attributes>[^>]*)>",
+            lambda table: (
+                table.group(0) if "style=" in table["attributes"].lower()
+                else '<table style="width:100%;border-collapse:collapse;"'
+                f'{table["attributes"]}>'
+            ),
+            table_html,
+            count=1,
+        )
+        table_html = table_html.replace(
+            "<th>",
+            '<th style="border:1px solid #b9cad4;padding:8px;'
+            'background-color:#edf9ed;color:#24445c;text-align:left;">',
+        ).replace(
+            "<td>", '<td style="border:1px solid #b9cad4;padding:8px;">'
+        )
+        return f"<!-- wp:html -->\n{table_html}\n<!-- /wp:html -->"
+
+    return block_pattern.sub(wrap_table, table_blocks)
 
 
 def convert_markdown_lists_to_wordpress_html(markdown_text: str) -> str:
