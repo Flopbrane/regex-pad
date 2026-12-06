@@ -238,3 +238,19 @@ Ver.1.1.0はUnicode正規化を追加したコミットと当時のREADMEを参�
 
 - Ver.1.6.0の日英READMEと同梱テキスト版を更新し、既存の `dist/regex-pad_Ver.1.6.0` に反映した。公開日と対応する公開タグは、公開時に確認して記録する。
 - 2026-12-02。次回ビルド用のプロジェクト直下の日英READMEと同梱テキスト版をVer.1.6.1にそろえた。日英の操作ガイドにwp-conv連携とタイトル欄の手順を追記した。
+
+
+## 2026-12-07 CSV・TSV・SSVのMarkdown表整形／表変換のカスタムHTML化
+
+- 「段落分割」の区切り線直下にCSV・TSV・SSV → Markdown表の入口を追加。CSV、TSV、セミコロン、1個以上／2個以上の空白区切りに対応。
+- 表とMarkdownの確認画面、先頭行の見出し指定、SSVの余剰項目を最後の列へまとめる指定を追加。引用符、引用符内改行、空欄、BOM、行末の違いを扱い、列数不一致と不正な引用符は適用前に通知する。
+- 選択範囲のみを1回のUndo単位で置換。キャンセルは本文・選択・変更状態・Undo履歴を保持し、対象文書が変わった場合は適用を中止する。新たな依存・周期タイマーは追加していない。
+- 利用者の追加依頼により「表変換」アクションを既存の装飾付きカスタムHTML変換へ接続。wp:htmlを出力する。別の一括WordPressブロック変換メニューは変更していない。
+- 変更: main.py、editor/delimited_table.py、dialogs/delimited_table_dialog.py、日英の表示辞書、追加テスト2本、既存メニューテスト2本、README_jp.md、docs_jp/DELIMITED_TABLE.md、release_notes_draft.md、本記録。
+- PASS: 指定Python D:/Dev/venvs/venv_txt_edit312/Scripts/python.exeでC:/workspace/regex_pad_table_20261207を検証。全pytestは1,227 passed / 4 skipped（31.23秒）。Qtはoffscreen。Ruff全体チェックは合格。追加した変換・ダイアログ・テストのPyrightは0 errors（--pythonpathで指定環境を明示）。
+- FAIL（既存）: 全体Pyrightはdialogs/markdown_viewer_dialog.py:38のrenderとQWidget.renderの型不一致が1件。該当ファイルは元プロジェクトとSHA-256が一致し、今回変更していない。初回の環境自動検出では依存を見つけられず、--pythonpath指定でこの1件に切り分けた。
+- 初回の全体pytest失敗は、作業コピーに未追跡の既存テスト資料（tests/fixturesとDELET_ITEMS_LIST.md）を含めていなかったため。それらを元プロジェクトから読み取り専用でコピーした後、全体テストが上記の結果になった。資料そのものは変更・配布しない。
+- UNVERIFIED: D:/PC/Python/regex_pad_projectへの直接反映は書き込み権限の制限で未実施。差し替えパッケージに変更前SHA-256の照合、バックアップ、変更後SHA-256の確認を行う適用スクリプトを含める。適用スクリプトの実行は利用者側で行う。
+- UNVERIFIED: 元プロジェクト反映後の再検証、Windows実画面での操作、配布EXEの再ビルドと動作確認、WordPress実サイトの表示。コミット・ビルドは実施していない。
+
+- PASS: 適用スクリプトをC:/workspace/regex_pad_table_apply_test_20261207に対して検証。バックアップ、13ファイルのコピーとSHA-256照合、再実行時の変更なしを確認。D側には実行していない。

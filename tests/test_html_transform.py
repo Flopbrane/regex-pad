@@ -380,8 +380,9 @@ def test_html_transform_context_menu_is_available(app: QApplication) -> None:
     ]
     assert paragraph_split_menu is not None
     paragraph_action_texts = [action.text() for action in paragraph_split_menu.actions()]
-    assert paragraph_action_texts[-6:] == [
+    assert paragraph_action_texts[-7:] == [
         "",
+        "CSV・TSV・SSV → Markdown表…",
         "表変換",
         "リスト変換",
         "リストを枠囲みに変換",

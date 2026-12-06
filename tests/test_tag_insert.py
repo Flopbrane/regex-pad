@@ -418,6 +418,7 @@ def test_editor_context_menu_has_tag_insert_actions(app: QApplication) -> None:
         "HTML挿入",
         "枠組み指定",
         "",
+        "CSV・TSV・SSV → Markdown表…",
         "表変換",
         "リスト変換",
         "リストを枠囲みに変換",

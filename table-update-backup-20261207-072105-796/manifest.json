@@ -1,0 +1,69 @@
+{
+  "files": [
+    {
+      "name": "main.py",
+      "original_sha256": "a7fafb4750580da087e9d363769c985aa8a78be05de168d5c31654a487d221a4",
+      "updated_sha256": "88f776261611e0d2e2a3787471f8a4c12227695638e740c0c4dd39004c044d90"
+    },
+    {
+      "name": "editor/delimited_table.py",
+      "original_sha256": null,
+      "updated_sha256": "3c251c04e658fbdaec3bf7e92b5853a295d11bb2e0d8f6df70648d1cd867ab64"
+    },
+    {
+      "name": "dialogs/delimited_table_dialog.py",
+      "original_sha256": null,
+      "updated_sha256": "1bd9cd0255ff95fbc90cfd789080ac6d17865b74a4e7ddd1ce3828bc44c700ae"
+    },
+    {
+      "name": "resources/app_text_ja.json",
+      "original_sha256": "0515b6d72ab699251f4a83b2da5a66d78085b167233b801e7dc647c5dbcf9d26",
+      "updated_sha256": "24fee606145e481e5e8636292bb7bec06a065eb9a57bcfa7109527eb2e6708a7"
+    },
+    {
+      "name": "resources/app_text_en.json",
+      "original_sha256": "c07c969442d3269042fc7fad54b50205493772d4cf0fc0574fb244f9bbee259b",
+      "updated_sha256": "c63390647bec781d7a91a1d8204eeee7cfa2711a0fa1adea62985fa3a51213d8"
+    },
+    {
+      "name": "tests/test_delimited_table.py",
+      "original_sha256": null,
+      "updated_sha256": "47a61601fe24029859e5ba2fb987462f1189bc91d4094696ac0ae304929e58d8"
+    },
+    {
+      "name": "tests/test_delimited_table_dialog.py",
+      "original_sha256": null,
+      "updated_sha256": "e21db2f27d418f341d6e82018800059303dac142bf01e89430a9fafd9c72246f"
+    },
+    {
+      "name": "tests/test_html_transform.py",
+      "original_sha256": "b173b02576ff0fb26856d25a5f61ffd67fa187adc06db0d36550521c0b831f3d",
+      "updated_sha256": "4d96ddc363155597761734fbb8927d9aeac878b7fa45d17195e66009bee33cd5"
+    },
+    {
+      "name": "tests/test_tag_insert.py",
+      "original_sha256": "2b4965b0c14e4995e02e514595a4ce0094f1bf0ac14c59cd23c4b5452200861c",
+      "updated_sha256": "36b152db94eb98c53bae3fa914e553492ad96bafa6554477e962579deeb9812f"
+    },
+    {
+      "name": "docs_jp/DELIMITED_TABLE.md",
+      "original_sha256": null,
+      "updated_sha256": "3462b9526be46b3d6e335acec3759d82763ce03e5e9dd2175664e803b585a0cc"
+    },
+    {
+      "name": "README_jp.md",
+      "original_sha256": "91e19e5adc077f034e8848697e0b46626b3d42770d28f6aab1261981e2c0c0b1",
+      "updated_sha256": "d162130ccf7a34a707e45a0d9438f5711efd1a2ceaddf9c8d37d7062a931659d"
+    },
+    {
+      "name": "release_notes_draft.md",
+      "original_sha256": "84dbaa50db1c4222af651e0905af32afd25aa77e72a4eacd1064f3961fc4671d",
+      "updated_sha256": "81db90395fc460a42dfe1e01b0498b9f22fd75031a098ec1e9f57267e80aef97"
+    },
+    {
+      "name": "SCRIPT_STEPS.md",
+      "original_sha256": "828858c222f68447d92171afce4463f983a387c334b66f213df2bd9b2f287993",
+      "updated_sha256": "29b182cb592398e620782e4d77964d75574b7e5f582d64a5e75cf6eaaf425137"
+    }
+  ]
+}

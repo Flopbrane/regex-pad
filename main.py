@@ -73,6 +73,7 @@ from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
 from config import default_config_path, migrate_legacy_settings_if_needed
 from dialogs.core_block_repair_controller import repair_core_blocks
 from dialogs.core_block_repair_dialog import CoreBlockRepairDialog
+from dialogs.delimited_table_dialog import DelimitedTableDialog
 from dialogs.dictionary_editor_dialog import DictionaryEditorDialog
 from dialogs.find_replace_dialog import FindReplaceDialog
 from dialogs.grammar_check_dialog import GrammarCheckDialog
@@ -609,11 +610,16 @@ class MainWindow(QMainWindow):
 
         self.wordpress_table_transform_action = QAction(self)
         self.wordpress_table_transform_action.triggered.connect(
-            self.convert_selected_markdown_tables_to_wordpress_tables
+            self.convert_selected_markdown_tables_to_custom_html
         )
         self.wordpress_custom_html_table_action = QAction(self)
         self.wordpress_custom_html_table_action.triggered.connect(
             self.convert_selected_markdown_tables_to_custom_html
+        )
+
+        self.delimited_table_action = QAction(self)
+        self.delimited_table_action.triggered.connect(
+            self.convert_selected_delimited_data_to_markdown
         )
 
         self.wordpress_list_transform_action = QAction(self)
@@ -1637,6 +1643,7 @@ class MainWindow(QMainWindow):
         self.wordpress_custom_html_table_action.setText(
             self.translator.text("action.wordpress_custom_html_table")
         )
+        self.delimited_table_action.setText(self.translator.text("action.delimited_table"))
         self.wordpress_list_transform_action.setText(
             self.translator.text("action.wordpress_list_transform")
         )
@@ -1842,6 +1849,7 @@ class MainWindow(QMainWindow):
         for index, action in enumerate(self._paragraph_actions.values()):
             if index == 3:
                 paragraph_split_menu.addSeparator()
+                paragraph_split_menu.addAction(self.delimited_table_action)
             paragraph_split_menu.addAction(action)
         paragraph_split_menu.addAction(self.wordpress_custom_html_table_action)
         context_menu.addMenu(paragraph_split_menu)
@@ -3517,6 +3525,40 @@ class MainWindow(QMainWindow):
             )
 
         self._replace_selected_text(build_wordpress_code_block)
+
+    def convert_selected_delimited_data_to_markdown(self) -> None:
+        """Preview CSV/TSV/SSV and replace the original selection in one undo step."""
+        editor = self.editor
+        cursor = QTextCursor(editor.textCursor())
+        if not cursor.hasSelection():
+            self.statusBar().showMessage(self.translator.text("status.select_text"))
+            return
+        document = editor.document()
+        revision = document.revision()
+        selected_text = cursor.selectedText()
+        dialog = DelimitedTableDialog(
+            selected_text.replace("\u2029", "\n"), self.translator, self,
+        )
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.markdown_text:
+                return
+            if (
+                self.editor is not editor
+                or editor.document() is not document
+                or document.revision() != revision
+                or cursor.selectedText() != selected_text
+            ):
+                self.statusBar().showMessage(
+                    self.translator.text("delimited_table.stale")
+                )
+                return
+            cursor.beginEditBlock()
+            cursor.insertText(dialog.markdown_text)
+            cursor.endEditBlock()
+            editor.setTextCursor(cursor)
+            editor.setFocus()
+        finally:
+            dialog.deleteLater()
 
     def convert_selected_markdown_blocks_to_wordpress_blocks(self) -> None:
         """選択したMarkdownの表とリストをWordPressのブロックに変換する。"""

@@ -1,5 +1,7 @@
 # RegexPad
 
+CSV・TSV・SSVからの表整形は、右クリック →「段落分割」→「CSV・TSV・SSV → Markdown表…」から開きます。[操作手順](docs_jp/DELIMITED_TABLE.md)。「表変換」の出力は装飾付きカスタムHTMLです。
+
 **バージョン：1.8.0（ソース版。配布Build・実働確認は未実施）**
 
 [English](README.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md) · [English user guide](docs/HOW_TO_USE.md)
