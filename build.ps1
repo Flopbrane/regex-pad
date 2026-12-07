@@ -99,9 +99,11 @@ function Copy-ReleaseDocumentation {
 
     $DocumentFiles = @(
         "readme.txt", "readme_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
-        "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md"
+        "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
+        "release_notes_draft.md"
     )
     $DocumentFolders = @("docs", "docs_jp", "LICENSES")
+    $RequiredGuideFiles = @("docs\LINKS.md", "docs_jp\LINKS.md", "docs\LINK_COMPATIBILITY.md")
 
     $RequiredLicenseFiles = @(
         "qt-for-python\LGPL-3.0-only.txt", "qt-for-python\GPL-3.0-only.txt",
@@ -129,6 +131,12 @@ function Copy-ReleaseDocumentation {
         $SourcePath = Join-Path (Join-Path $SourceRoot "LICENSES") $Name
         if (-not (Test-Path -LiteralPath $SourcePath -PathType Leaf)) {
             throw "Required upstream license document was not found: $SourcePath"
+        }
+    }
+    foreach ($Name in $RequiredGuideFiles) {
+        $SourcePath = Join-Path $SourceRoot $Name
+        if (-not (Test-Path -LiteralPath $SourcePath -PathType Leaf)) {
+            throw "Required link guide was not found: $SourcePath"
         }
     }
     foreach ($Name in $DocumentFiles) {
@@ -178,10 +186,11 @@ function Assert-ProjectJsonFilesBundled {
     $IgnoredParts = @(
         "build", "dist", "_internal", ".git", ".vscode", "runtime",
         "Temp", "install_records", "logs", "cache", "modules", "data",
-        "user_dictionaries", "preset_json_files", ".deleted_presets"
+        "user_dictionaries", "preset_json_files", ".deleted_presets",
+        "tests", "test_sample", "sample", "autosave", ".depricated"
     )
     $IgnoredNames = @("pyrightconfig.json")
-    $PortableRootJson = @("config.json", "color_presets.json", "shortcutkey_ref.json")
+    $PortableRootJson = @("config.json", "settings.json", "color_presets.json", "shortcutkey_ref.json")
 
     Get-ChildItem -LiteralPath $SourceRoot -Recurse -File -Filter "*.json" | ForEach-Object {
         $RelativePath = [System.IO.Path]::GetRelativePath($SourceRoot, $_.FullName)
@@ -193,6 +202,9 @@ function Assert-ProjectJsonFilesBundled {
             return
         }
         if (@($RelativeParts | Where-Object { $IgnoredParts -contains $_ }).Count -gt 0) {
+            return
+        }
+        if (@($RelativeParts | Where-Object { $_.StartsWith("table-update-backup-", [System.StringComparison]::Ordinal) }).Count -gt 0) {
             return
         }
 
@@ -280,6 +292,22 @@ ctypes.WinDLL(str(internal / "PySide6" / "Qt6Gui.dll"))
 ctypes.WinDLL(str(internal / "PySide6" / "QtGui.pyd"))
 ctypes.WinDLL(str(internal / "PySide6" / "Qt6Widgets.dll"))
 ctypes.WinDLL(str(internal / "PySide6" / "QtWidgets.pyd"))
+ctypes.WinDLL(str(internal / "PySide6" / "Qt6Network.dll"))
+ctypes.WinDLL(str(internal / "PySide6" / "QtNetwork.pyd"))
+tls_dir = internal / "PySide6" / "plugins" / "tls"
+tls_backends = [tls_dir / name for name in ("qschannelbackend.dll", "qopensslbackend.dll")
+                if (tls_dir / name).is_file()]
+if not tls_backends:
+    raise RuntimeError(f"No bundled TLS transport backend was found: {tls_dir}")
+tls_errors = []
+for backend in tls_backends:
+    try:
+        ctypes.WinDLL(str(backend))
+        break
+    except OSError as error:
+        tls_errors.append(str(error))
+else:
+    raise RuntimeError("No bundled TLS transport backend could load: " + "; ".join(tls_errors))
 ctypes.WinDLL(str(internal / "PySide6" / "plugins" / "platforms" / "qwindows.dll"))
 print("Bundled Qt DLL load: OK")
 '@

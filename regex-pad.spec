@@ -42,6 +42,9 @@ DIST_FOLDER_NAME = "regex-pad"
 # Keep the recording-only Logger core and the staged pseudo-macro modules in
 # the executable even before every module has a direct runtime import path.
 APP_HIDDEN_IMPORTS = [
+    # QtNetwork is required by explicit asynchronous link checks. Its
+    # PyInstaller hook also selects the matching Qt network dependencies.
+    "PySide6.QtNetwork",
     "app_logging",
     "app_logging.app_logger",
     "app_logging.log_storage",
@@ -81,9 +84,9 @@ def _project_json_datas():
     # Keep Linter evidence JSON (including analysis_cases and root verification
     # records) in the bundle.  They are retained research material; only the
     # validated dictionaries under dictionaries/ are used as runtime rules.
-    ignored_parts = {"build", "dist", "_internal", ".git", ".vscode", "runtime", "Temp", "install_records", "logs", "cache", "modules", "data", "user_dictionaries", "preset_json_files", ".deleted_presets"}
+    ignored_parts = {"build", "dist", "_internal", ".git", ".vscode", "runtime", "Temp", "install_records", "logs", "cache", "modules", "data", "user_dictionaries", "preset_json_files", ".deleted_presets", "tests", "test_sample", "sample", "autosave", ".depricated"}
     ignored_names = {"pyrightconfig.json"}
-    user_editable_root_json = {Path("config.json"), Path("color_presets.json"), Path("shortcutkey_ref.json")}
+    user_editable_root_json = {Path("config.json"), Path("settings.json"), Path("color_presets.json"), Path("shortcutkey_ref.json")}
     datas = []
     for json_path in PROJECT_ROOT.rglob("*.json"):
         relative_path = json_path.relative_to(PROJECT_ROOT)
@@ -92,6 +95,8 @@ def _project_json_datas():
         if relative_path in user_editable_root_json:
             continue
         if any(part in ignored_parts for part in relative_path.parts):
+            continue
+        if any(part.startswith("table-update-backup-") for part in relative_path.parts):
             continue
         datas.append(
             (

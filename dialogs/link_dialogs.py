@@ -17,13 +17,16 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from dialogs.link_checker import LinkChecker
 from dialogs.link_document_session import LinkDocumentSession
+from links.check_targets import HttpCheckResult, check_targets
 from links.classifier import LinkKind, SiteDomainPolicy, classify_link
 from links.html_links import (
     LinkEditError,
@@ -39,6 +42,7 @@ class LinkSettingsDialog(QDialog):
     def __init__(
         self, domains: tuple[str, ...], include_subdomains: bool, error: str,
         text: Callable[[str], str], parent: QWidget,
+        *, warn_external_target: bool = False,
     ) -> None:
         super().__init__(parent)
         self.text = text
@@ -54,6 +58,9 @@ class LinkSettingsDialog(QDialog):
         self.subdomains = QCheckBox(text("links.include_subdomains"), self)
         self.subdomains.setChecked(include_subdomains)
         layout.addWidget(self.subdomains)
+        self.warn_target = QCheckBox(text("links.warn_external_target"), self)
+        self.warn_target.setChecked(warn_external_target)
+        layout.addWidget(self.warn_target)
         self.error = QLabel(text("links.invalid_settings") if error else "", self)
         self.error.setWordWrap(True)
         layout.addWidget(self.error)
@@ -175,16 +182,20 @@ class LinkManagerDialog(QDialog):
         self.session, self.policy, self.text = session, policy, text
         self.links = find_links(session.source)
         self.pending: LinkPlan | None = None
+        self.checker = LinkChecker(self)
+        self.check_rows: dict[str, tuple[int, ...]] = {}
         self.setWindowTitle(text("links.manage"))
         layout = QVBoxLayout(self)
         self.tree = QTreeWidget(self)
         self.tree.setHeaderLabels([text("links." + key) for key in
-                                   ("line", "label", "kind", "href", "target", "rel", "status")])
+                                   ("line", "label", "kind", "href", "target", "rel", "status", "http_result", "final_url")])
         self.tree.setRootIsDecorated(False)
         self.tree.setSortingEnabled(False)
         self.tree.header().setStretchLastSection(False)
-        for column, width in enumerate((45, 170, 85, 330, 90, 170, 170)):
+        for column, width in enumerate((45, 170, 85, 330, 90, 170, 170, 190, 330)):
             self.tree.setColumnWidth(column, width)
+        self.tree.header().moveSection(7, 3)
+        self.tree.header().moveSection(8, 4)
         layout.addWidget(self.tree)
         form = QFormLayout()
         self.href, self.target, self.rel = QLineEdit(self), QLineEdit(self), QLineEdit(self)
@@ -199,6 +210,21 @@ class LinkManagerDialog(QDialog):
         self.error = QLabel(self)
         self.error.setWordWrap(True)
         layout.addWidget(self.error)
+        network_row = QHBoxLayout()
+        self.check_button = QPushButton(text("links.check"), self)
+        self.stop_button = QPushButton(text("links.cancel_check"), self)
+        self.stop_button.setEnabled(False)
+        self.timeout = QSpinBox(self)
+        self.timeout.setRange(1, 60)
+        self.timeout.setValue(10)
+        network_row.addWidget(self.check_button)
+        network_row.addWidget(self.stop_button)
+        network_row.addWidget(QLabel(text("links.timeout_seconds"), self))
+        network_row.addWidget(self.timeout)
+        self.check_progress = QLabel(text("links.check_hint"), self)
+        self.check_progress.setWordWrap(True)
+        network_row.addWidget(self.check_progress, 1)
+        layout.addLayout(network_row)
         row = QHBoxLayout()
         self.buttons: dict[str, QPushButton] = {}
         for key, callback in (("refresh", self.refresh), ("jump", self.jump), ("open", self.open_url),
@@ -210,6 +236,11 @@ class LinkManagerDialog(QDialog):
             row.addWidget(button)
         layout.addLayout(row)
         self.tree.currentItemChanged.connect(self.selection_changed)
+        self.check_button.clicked.connect(self.start_checks)
+        self.stop_button.clicked.connect(self.checker.cancel)
+        self.checker.result_ready.connect(self.check_result)
+        self.checker.progress.connect(self.update_check_progress)
+        self.checker.finished.connect(self.check_finished)
         self.populate()
         self.resize(1150, 650)
 
@@ -252,6 +283,8 @@ class LinkManagerDialog(QDialog):
         self.error.setText(self.text("links.operation_failed"))
 
     def refresh(self) -> None:
+        self.checker.cancel()
+        self.check_rows.clear()
         try:
             if not self.session.is_current():
                 raise LinkEditError("stale_target")
@@ -320,3 +353,56 @@ class LinkManagerDialog(QDialog):
                 raise LinkEditError("open_failed")
         except LinkEditError:
             self._failed()
+
+    def start_checks(self) -> None:
+        try:
+            self.session.validate()
+            if self.checker.running:
+                return
+            self.check_rows = check_targets(self.links)
+            for row in range(self.tree.topLevelItemCount()):
+                item = self.tree.topLevelItem(row)
+                if item is not None:
+                    item.setText(7, self.text("links.check_skipped"))
+                    item.setText(8, "")
+                    item.setToolTip(7, "")
+            for rows in self.check_rows.values():
+                for row in rows:
+                    item = self.tree.topLevelItem(row)
+                    if item is not None:
+                        item.setText(7, self.text("links.check_pending"))
+            self.check_button.setEnabled(False)
+            self.stop_button.setEnabled(True)
+            self.timeout.setEnabled(False)
+            self.checker.start(list(self.check_rows), timeout_ms=self.timeout.value() * 1000)
+        except (LinkEditError, ValueError):
+            self._failed()
+
+    def check_result(self, result: HttpCheckResult) -> None:
+        try:
+            self.session.validate()
+        except LinkEditError:
+            self.checker.cancel()
+            self._failed()
+            return
+        label = self.text("links.http_" + result.outcome)
+        if result.status is not None:
+            label += f" ({result.status})"
+        for row in self.check_rows.get(result.requested_url, ()):
+            item = self.tree.topLevelItem(row)
+            if item is not None:
+                item.setText(7, label)
+                item.setText(8, result.final_url)
+                item.setToolTip(7, "\n".join((*result.redirects, result.detail)))
+
+    def update_check_progress(self, completed: int, total: int) -> None:
+        self.check_progress.setText(f'{self.text("links.check_progress")}: {completed} / {total}')
+
+    def check_finished(self) -> None:
+        self.check_button.setEnabled(True)
+        self.stop_button.setEnabled(False)
+        self.timeout.setEnabled(True)
+
+    def done(self, result: int) -> None:
+        self.checker.cancel()
+        super().done(result)

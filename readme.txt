@@ -1,6 +1,13 @@
 ﻿RegexPad
 ========
-Version: 1.8.0 (source; distribution build and acceptance pending)
+Development target: 1.9.0 (source only; distribution build and acceptance pending)
+
+The Links menu includes own-site domains, link creation/editing, reviewed
+external attributes, explicit asynchronous HTTP checks and offline diagnostics.
+Register a separately installed wp-conv EXE in Options > Options > General,
+then choose Options > Launch wp-conv. Link guide: docs/LINKS.md.
+Compatibility assessment: docs/LINK_COMPATIBILITY.md.
+This update does not itself rebuild or publish the packaged executable.
 
 Portable text editing and regular expression search/replace for Windows 11,
 with HTML/CSS/WordPress article preparation tools and local WordPress Preview.

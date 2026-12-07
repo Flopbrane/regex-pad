@@ -54,17 +54,21 @@ class LinkController:
     def settings(self) -> None:
         window = self.window
         dialog = LinkSettingsDialog(window.link_site_domains, window.link_include_subdomains,
-                                    window.link_settings_error, window.translator.text, window)
+                                    window.link_settings_error, window.translator.text, window,
+                                    warn_external_target=window.link_warn_external_target)
         if self._exec(dialog) != QDialog.DialogCode.Accepted or dialog.policy is None:
             return
         previous = window.link_site_domains, window.link_include_subdomains, window.link_settings_error
+        previous_warning = window.link_warn_external_target
         window.link_site_domains = dialog.policy.domains
         window.link_include_subdomains = dialog.policy.include_subdomains
         window.link_settings_error = ""
+        window.link_warn_external_target = dialog.warn_target.isChecked()
         try:
             window._save_settings()
         except (OSError, ValueError):
             window.link_site_domains, window.link_include_subdomains, window.link_settings_error = previous
+            window.link_warn_external_target = previous_warning
             QMessageBox.warning(window, window.translator.text("links.settings"),
                                 window.translator.text("links.save_failed"))
 

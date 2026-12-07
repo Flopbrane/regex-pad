@@ -81,6 +81,9 @@ from dialogs.heading_outline_dock import HeadingOutlineDock
 from dialogs.heading_trace_dialog import HeadingTraceDialog
 from dialogs.inline_color_dialog import InlineColorDialog
 from dialogs.link_controller import LinkController
+from integrations.wp_converter import launch_converter
+from links.classifier import SiteDomainPolicy
+from search.link_lint import LINK_BOUNDARY_ERRORS, lint_links
 from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
 from dialogs.macro_execution_controller import MacroExecutionController
@@ -291,6 +294,8 @@ class MainWindow(QMainWindow):
         self.link_site_domains = settings.link_site_domains
         self.link_include_subdomains = settings.link_include_subdomains
         self.link_settings_error = settings.link_settings_error
+        self.link_warn_external_target = settings.link_warn_external_target
+        self.wp_converter_executable = settings.wp_converter_executable
         self.translator = Translator(self.resources_path, settings.language_code)
         self.color_presets: ColorPresetCatalog = load_color_preset_catalog()
         self.file_manager = FileManager()
@@ -899,6 +904,8 @@ class MainWindow(QMainWindow):
         self.options_menu = QMenu(self)
         self.options_menu.addAction(self.options_action)
         self.options_menu.addAction(self.shortcut_settings_action)
+        self.wp_converter_action = self.options_menu.addAction("")
+        self.wp_converter_action.triggered.connect(self.launch_wp_converter)
         menu_bar.addMenu(self.options_menu)
 
         self.language_menu = QMenu(self)
@@ -1521,6 +1528,8 @@ class MainWindow(QMainWindow):
             link_site_domains=self.link_site_domains,
             link_include_subdomains=self.link_include_subdomains,
             link_settings_error=self.link_settings_error,
+            link_warn_external_target=self.link_warn_external_target,
+            wp_converter_executable=self.wp_converter_executable,
             macro_folder=self.macro_folder,
             macro_editor_geometry=self.macro_editor_geometry,
             macro_editor_splitter_state=self.macro_editor_splitter_state,
@@ -1592,6 +1601,7 @@ class MainWindow(QMainWindow):
                 self.macro_editor_controller.validate()
         self.file_menu.setTitle(self.translator.text("menu.file"))
         self.links_controller.retranslate()
+        self.wp_converter_action.setText(self.translator.text("wp_converter.launch"))
         self.edit_menu.setTitle(self.translator.text("menu.edit"))
         self.search_menu.setTitle(self.translator.text("menu.search"))
         self.view_menu.setTitle(self.translator.text("menu.view"))
@@ -2126,6 +2136,7 @@ class MainWindow(QMainWindow):
     def show_options_dialog(self) -> None:
         """エディターとアプリの設定を変更するオプション画面を開く。"""
         settings = EditorSettings(
+            wp_converter_executable=self.wp_converter_executable,
             word_wrap_enabled=self.word_wrap_action.isChecked(),
             line_numbers_enabled=self.line_numbers_action.isChecked(),
             ruler_enabled=self.ruler_action.isChecked(),
@@ -2193,6 +2204,7 @@ class MainWindow(QMainWindow):
         self.ruler_action.setChecked(values.ruler_enabled)
         if values.language_code != self.translator.language_code:
             self.set_language(values.language_code)
+        self.wp_converter_executable = values.wp_converter_executable
         self.default_encoding = values.default_encoding
         self.newline_code = values.newline_code
         self.wordpress_mode_label_key = values.wordpress_mode_label_key
@@ -2250,6 +2262,15 @@ class MainWindow(QMainWindow):
         self._apply_regex_lint_option_to_find_dialog()
         self._rebuild_insert_tag_menu()
         self._save_settings()
+
+    def launch_wp_converter(self) -> None:
+        try:
+            if launch_converter(self.wp_converter_executable, app_base_dir()):
+                return
+        except (OSError, ValueError):
+            pass
+        QMessageBox.warning(self, self.translator.text("wp_converter.launch"),
+                            self.translator.text("wp_converter.launch_failed"))
 
     def _validate_user_dictionaries(
         self,
@@ -2696,6 +2717,11 @@ class MainWindow(QMainWindow):
             messages: list[GrammarLintMessage] = list(
                 lint_html_typos(source_text, css_reference=self.css_reference)
             )
+            if (mode in {EditMode.HTML, EditMode.WORDPRESS}
+                    and not any(message.message_key in LINK_BOUNDARY_ERRORS for message in messages)):
+                policy = (SiteDomainPolicy(self.link_site_domains, self.link_include_subdomains)
+                          if not self.link_settings_error else None)
+                messages.extend(lint_links(source_text, policy, warn_missing_target=self.link_warn_external_target))
             messages.extend(lint_editorial_policy(source_text, markdown=mode is EditMode.MARKDOWN))
             return messages
         return []

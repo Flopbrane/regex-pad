@@ -1,0 +1,24 @@
+{
+  "contract_version": 1,
+  "scope": "Classification only. Special is not a safety approval. No sanitization or network access.",
+  "cases": [
+    {"href": "", "domains": [], "kind": "empty"},
+    {"href": " ", "domains": [], "kind": "invalid"},
+    {"href": "#point", "domains": [], "kind": "page"},
+    {"href": "#", "domains": [], "kind": "page"},
+    {"href": "/article", "domains": [], "kind": "relative"},
+    {"href": "../article", "domains": [], "kind": "relative"},
+    {"href": "?q=word", "domains": [], "kind": "relative"},
+    {"href": "mailto:user@example.com", "domains": [], "kind": "special"},
+    {"href": "javascript:alert(1)", "domains": [], "kind": "special"},
+    {"href": "http://example.com", "domains": ["example.com"], "kind": "internal"},
+    {"href": "https://example.com", "domains": [], "kind": "external"},
+    {"href": "//EXAMPLE.COM:443/p", "domains": ["example.com"], "kind": "internal"},
+    {"href": "https://www.example.com", "domains": ["example.com"], "kind": "external"},
+    {"href": "https://www.example.com", "domains": ["example.com"], "include_subdomains": true, "kind": "internal"},
+    {"href": "https://example.com.evil.test", "domains": ["example.com"], "include_subdomains": true, "kind": "external"},
+    {"href": "https://例え.テスト", "domains": ["xn--r8jz45g.xn--zckzah"], "kind": "internal"},
+    {"href": "https://user@example.com", "domains": ["example.com"], "kind": "invalid"},
+    {"href": "https://example.com:bad", "domains": [], "kind": "invalid"}
+  ]
+}

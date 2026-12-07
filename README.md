@@ -1,6 +1,13 @@
 # RegexPad
 
-**Version: 1.8.0 (source; distribution build and acceptance pending)**
+**Development target: 1.9.0 (source only; distribution build and acceptance pending)**
+
+The Links menu now provides own-site domains, link creation and editing,
+reviewed external attributes, explicit asynchronous HTTP checks and offline link
+diagnostics. Register a separate wp-conv EXE in Options > Settings > General and
+launch it from Options. See the [link guide](docs/LINKS.md) and
+[compatibility assessment](docs/LINK_COMPATIBILITY.md). The application/packaged
+EXE version has not been changed or released by this documentation update.
 
 [日本語](README_jp.md) · [User guide](docs/HOW_TO_USE.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md)
 

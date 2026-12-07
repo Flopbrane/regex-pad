@@ -89,10 +89,14 @@ class _AnchorParser(HTMLParser):
         self.links: list[HtmlLink] = []
         self.open_links: list[int] = []
         self.raw_element = ""
+        self.anchor_ids: set[str] = set()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if self.raw_element:
             return
+        for name, value in attrs:
+            if value and (name == "id" or (tag == "a" and name == "name")):
+                self.anchor_ids.add(value)
         if tag in _RAW_ELEMENTS:
             self.raw_element = tag
             return
@@ -136,11 +140,16 @@ class _AnchorParser(HTMLParser):
 
 
 def find_links(source: str) -> tuple[HtmlLink, ...]:
+    return inspect_document_links(source)[0]
+
+
+def inspect_document_links(source: str) -> tuple[tuple[HtmlLink, ...], frozenset[str]]:
+    """Collect anchors and live id/name destinations in the same parse."""
     parser = _AnchorParser(source)
     parser.feed(source)
     parser.close()
-    return tuple(replace(link, editable=link.editable and link.close_end >= link.end)
-                 for link in parser.links)
+    return (tuple(replace(link, editable=link.editable and link.close_end >= link.end)
+                  for link in parser.links), frozenset(parser.anchor_ids))
 
 
 def _opening_tag(source: str, link: HtmlLink, changes: dict[str, str]) -> LinkEdit:

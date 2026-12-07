@@ -147,6 +147,7 @@ class OptionsDialogValues:
     frame_outer_spacing: str
     frame_background_color: str
     frame_text_color: str
+    wp_converter_executable: str
 
 
 class OptionsDialog(QDialog):
@@ -184,6 +185,8 @@ class OptionsDialog(QDialog):
         self.show_full_path_checkbox = QCheckBox(self)
         self.inline_color_preview_checkbox = QCheckBox(self)
         self.language_combo = QComboBox(self)
+        self.wp_converter_path_edit = QLineEdit(self)
+        self.wp_converter_path_button = QPushButton(self)
         self.default_encoding_combo = QComboBox(self)
         self.newline_combo = QComboBox(self)
         self.wordpress_mode_combo = QComboBox(self)
@@ -245,6 +248,8 @@ class OptionsDialog(QDialog):
     def apply_language(self) -> None:
         """現在の言語を設定項目とボタンに反映する。"""
         self.setWindowTitle(self.translator.text("options.title"))
+        self.wp_converter_path_button.setText(self.translator.text("options.browse"))
+        self.wp_converter_path_edit.setToolTip(self.translator.text("wp_converter.path_hint"))
         for index, key in enumerate(
             (
                 "options.tab.general",
@@ -312,6 +317,7 @@ class OptionsDialog(QDialog):
 
     def set_values(self, settings: EditorSettings) -> None:
         """保存済みの設定を画面に反映する。"""
+        self.wp_converter_path_edit.setText(settings.wp_converter_executable)
         self.line_numbers_checkbox.setChecked(settings.line_numbers_enabled)
         self.word_wrap_checkbox.setChecked(settings.word_wrap_enabled)
         self.ruler_checkbox.setChecked(settings.ruler_enabled)
@@ -441,6 +447,7 @@ class OptionsDialog(QDialog):
     def values(self) -> OptionsDialogValues:
         """編集後の値を入力欄から集める。"""
         return OptionsDialogValues(
+            wp_converter_executable=self.wp_converter_path_edit.text().strip(),
             word_wrap_enabled=self.word_wrap_checkbox.isChecked(),
             line_numbers_enabled=self.line_numbers_checkbox.isChecked(),
             ruler_enabled=self.ruler_checkbox.isChecked(),
@@ -537,6 +544,10 @@ class OptionsDialog(QDialog):
             self.newline_combo,
         )
         layout.addRow(self.startup_restore_checkbox)
+        converter_row = QHBoxLayout()
+        converter_row.addWidget(self.wp_converter_path_edit)
+        converter_row.addWidget(self.wp_converter_path_button)
+        layout.addRow(self.translator.text("wp_converter.executable"), converter_row)
         tab.setLayout(layout)
         return tab
 
@@ -755,6 +766,7 @@ class OptionsDialog(QDialog):
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
         self.backup_folder_button.clicked.connect(self._choose_backup_folder)
+        self.wp_converter_path_button.clicked.connect(self._choose_wp_converter)
         self.user_dictionary_folder_button.clicked.connect(
             self._choose_user_dictionary_folder
         )
@@ -799,6 +811,14 @@ class OptionsDialog(QDialog):
         self.visible_newline_marker_color_button.clicked.connect(
             lambda: self._choose_color_for_combo(self.visible_newline_marker_color_combo)
         )
+
+    def _choose_wp_converter(self) -> None:
+        selected, _filter = QFileDialog.getOpenFileName(
+            self, self.translator.text("wp_converter.executable"),
+            self.wp_converter_path_edit.text(), self.translator.text("wp_converter.exe_filter"),
+        )
+        if selected:
+            self.wp_converter_path_edit.setText(selected)
 
     def _choose_backup_folder(self) -> None:
         """バックアップを保存するフォルダーを選ぶ。"""

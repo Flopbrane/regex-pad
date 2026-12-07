@@ -2,7 +2,9 @@
 
 CSV・TSV・SSVからの表整形は、右クリック →「段落分割」→「CSV・TSV・SSV → Markdown表…」から開きます。[操作手順](docs_jp/DELIMITED_TABLE.md)。「表変換」の出力は装飾付きカスタムHTMLです。
 
-**バージョン：1.8.0（ソース版。配布Build・実働確認は未実施）**
+**開発対象：1.9.0（ソース版。配布Build・実働確認は未実施）**
+
+「リンク」メニューに自サイト設定、リンク作成・編集、確認付き属性付与、手動・非同期HTTP検査、オフラインのリンク診断を追加しました。「オプション → 設定 → 一般」から独立したwp-convのEXEを登録し、「オプション → wp-convを起動」で開けます。[リンク機能の使い方](docs_jp/LINKS.md)と[共通化・互換性の検討記録](docs/LINK_COMPATIBILITY.md)を参照してください。この文書更新に伴うアプリ・配布EXEの版番号変更や公開は行っていません。
 
 [English](README.md) · [日本語の使い方](docs_jp/HOW_TO_USE_jp.md) · [English user guide](docs/HOW_TO_USE.md)
 

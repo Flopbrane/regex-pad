@@ -65,6 +65,8 @@ class EditorSettings:
     link_site_domains: tuple[str, ...] = ()
     link_include_subdomains: bool = False
     link_settings_error: str = ""
+    link_warn_external_target: bool = False
+    wp_converter_executable: str = ""
 
 
 class SettingsManager:
@@ -92,6 +94,8 @@ class SettingsManager:
             link_site_domains=link_domains,
             link_include_subdomains=_setting_bool(load_data, "link_include_subdomains", False),
             link_settings_error=link_error,
+            link_warn_external_target=_setting_bool(load_data, "link_warn_external_target", False),
+            wp_converter_executable=_setting_str(load_data, "wp_converter_executable", ""),
             word_wrap_enabled=_setting_bool(load_data, "word_wrap_enabled", False),
             line_numbers_enabled=_setting_bool(
                 load_data, "line_numbers_enabled", True
@@ -246,6 +250,8 @@ class SettingsManager:
         link_site_domains: tuple[str, ...] = (),
         link_include_subdomains: bool = False,
         link_settings_error: str = "",
+        link_warn_external_target: bool = False,
+        wp_converter_executable: str = "",
     ) -> None:
         """現在のエディター設定をJSONへ保存する。"""
         policy = SiteDomainPolicy(link_site_domains, link_include_subdomains)
@@ -253,6 +259,8 @@ class SettingsManager:
             "link_site_domains": list(policy.domains),
             "link_include_subdomains": policy.include_subdomains,
             "link_settings_error": link_settings_error,
+            "link_warn_external_target": link_warn_external_target,
+            "wp_converter_executable": wp_converter_executable,
             "word_wrap_enabled": word_wrap_enabled,
             "line_numbers_enabled": line_numbers_enabled,
             "ruler_enabled": ruler_enabled,

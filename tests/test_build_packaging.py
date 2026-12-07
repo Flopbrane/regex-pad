@@ -1,0 +1,197 @@
+"""Exercise packaging helpers in temporary folders, without running a build."""
+
+from __future__ import annotations
+
+import ast
+import ctypes
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def json_selector(root: Path) -> Callable[[], list[tuple[str, str]]]:
+    tree = ast.parse((PROJECT_ROOT / "regex-pad.spec").read_text(encoding="utf-8"))
+    definition = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                      and node.name == "_project_json_datas")
+    namespace: dict[str, object] = {"PROJECT_ROOT": root, "Path": Path}
+    exec(compile(ast.Module(body=[definition], type_ignores=[]), "<spec helper>", "exec"), namespace)  # noqa: S102
+    return cast(Callable[[], list[tuple[str, str]]], namespace["_project_json_datas"])
+
+
+def run_build_helper(name: str, call: str, **paths: Path) -> subprocess.CompletedProcess[str]:
+    shell = shutil.which("pwsh")
+    assert shell is not None, "PowerShell 7 is required to test Windows build helpers"
+    environment = os.environ.copy()
+    environment["REGEXPAD_TEST_BUILD_SCRIPT"] = str(PROJECT_ROOT / "build.ps1")
+    environment["REGEXPAD_TEST_FUNCTION"] = name
+    environment.update({"REGEXPAD_TEST_" + key: str(path) for key, path in paths.items()})
+    # Parse the script and define only the requested helper. Never dot-source or
+    # run build.ps1: its top-level body invokes PyInstaller and modifies dist.
+    script = r'''
+$ErrorActionPreference = 'Stop'
+$tokens = $null
+$parseErrors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseFile(
+    $env:REGEXPAD_TEST_BUILD_SCRIPT, [ref]$tokens, [ref]$parseErrors)
+if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+$definitions = @($ast.FindAll({param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq $env:REGEXPAD_TEST_FUNCTION
+}, $false))
+if ($definitions.Count -ne 1) { throw 'Expected one build helper' }
+. ([scriptblock]::Create($definitions[0].Extent.Text))
+'''
+    return subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", script + call],
+                          env=environment, capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+
+
+@pytest.fixture
+def json_tree(tmp_path: Path) -> tuple[Path, set[str]]:
+    allowed = {"resources/app_text_ja.json", "dictionaries/html_dict.json",
+               "macro/macro_format_v1.json", "analysis_cases/evidence.json",
+               "analysis_cases/config.json", "linter_modification_manifest.json"}
+    excluded = {"config.json", "settings.json", "color_presets.json", "shortcutkey_ref.json",
+                "tests/settings.json", "tests/fixtures/case.json", "tests/data/contract.json",
+                "sample/article.json", "test_sample/article.json", "autosave/session.json",
+                ".depricated/old.json", "table-update-backup-20261207/resources/app_text_ja.json",
+                "table-update-backup-20261207/config.json", "dist/app/config.json",
+                "build/work.json", "user_dictionaries/personal.json", "macro/preset_json_files/personal.json"}
+    root = tmp_path / "source"
+    for name in allowed | excluded:
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({"name": name}), encoding="utf-8")
+    return root, allowed
+
+
+def test_spec_excludes_user_test_and_backup_json_but_keeps_linter_evidence(
+    json_tree: tuple[Path, set[str]],
+) -> None:
+    root, allowed = json_tree
+    collected = {source for source, _destination in json_selector(root)()}
+    assert collected == allowed
+
+
+@pytest.mark.parametrize("fault", ["none", "missing", "corrupted"])
+def test_powershell_json_verification_agrees_with_spec_selection(
+    tmp_path: Path, json_tree: tuple[Path, set[str]], fault: str,
+) -> None:
+    root, _allowed = json_tree
+    output = tmp_path / "bundle"
+    for source, destination in json_selector(root)():
+        target = output / destination / Path(source).name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / source, target)
+    selected = output / "resources/app_text_ja.json"
+    if fault == "missing":
+        selected.unlink()
+    elif fault == "corrupted":
+        selected.write_text("{}", encoding="utf-8")
+    result = run_build_helper("Assert-ProjectJsonFilesBundled",
+                              "Assert-ProjectJsonFilesBundled -SourceRoot $env:REGEXPAD_TEST_SOURCE -DestinationRoot $env:REGEXPAD_TEST_OUTPUT",
+                              SOURCE=root, OUTPUT=output)
+    assert (result.returncode == 0) == (fault == "none"), result.stdout + result.stderr
+    if fault != "none":
+        assert "project JSON" in result.stderr
+
+
+def test_portable_path_rewrite_retains_link_settings_and_external_executable(tmp_path: Path) -> None:
+    root = tmp_path / "source"
+    root.mkdir()
+    config = tmp_path / "config.json"
+    settings = {"macro_folder": str(root / "macro/preset_json_files"),
+                "user_dictionary_folder": str(root / "user_dictionaries"),
+                "link_site_domains": ["example.com", "www.example.com"],
+                "link_include_subdomains": True, "link_warn_external_target": True,
+                "wp_converter_executable": "../wp-conv/wp-converter.exe"}
+    config.write_text(json.dumps(settings), encoding="utf-8")
+    result = run_build_helper("Set-PortableProjectPaths",
+                              "Set-PortableProjectPaths -ConfigPath $env:REGEXPAD_TEST_CONFIG -SourceRoot $env:REGEXPAD_TEST_SOURCE",
+                              SOURCE=root, CONFIG=config)
+    assert result.returncode == 0, result.stdout + result.stderr
+    copied = json.loads(config.read_text(encoding="utf-8-sig"))
+    assert copied == settings | {"macro_folder": "", "user_dictionary_folder": "user_dictionaries"}
+
+
+def release_documents(root: Path) -> None:
+    files = ["readme.txt", "readme_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
+             "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
+             "release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"]
+    licenses = ["qt-for-python/LGPL-3.0-only.txt", "qt-for-python/GPL-3.0-only.txt",
+                "qt-for-python/GPL-2.0-only.txt", "qt-for-python/LicenseRef-Qt-Commercial.txt",
+                "qt-for-python/SOURCES.md", "qt-virtual-keyboard/OpenWnn-NOTICE.txt",
+                "qt-virtual-keyboard/PinyinIME-NOTICE.txt", "qt-virtual-keyboard/TCIME-COPYING.txt",
+                "qt-virtual-keyboard/SOURCES.md"]
+    for name in [*files, *("LICENSES/" + name for name in licenses)]:
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("release fixture: " + name, encoding="utf-8")
+
+
+@pytest.mark.parametrize("missing_guide", [False, True])
+def test_release_document_copy_includes_new_guides_and_release_notes(tmp_path: Path, missing_guide: bool) -> None:
+    root, output = tmp_path / "source", tmp_path / "output"
+    release_documents(root)
+    output.mkdir()
+    if missing_guide:
+        (root / "docs_jp/LINKS.md").unlink()
+    result = run_build_helper("Copy-ReleaseDocumentation",
+                              "Copy-ReleaseDocumentation -SourceRoot $env:REGEXPAD_TEST_SOURCE -DestinationRoot $env:REGEXPAD_TEST_OUTPUT",
+                              SOURCE=root, OUTPUT=output)
+    assert (result.returncode == 0) != missing_guide, result.stdout + result.stderr
+    if missing_guide:
+        assert not list(output.iterdir())  # Validate the complete set before copying.
+    else:
+        for name in ("release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"):
+            assert (output / name).read_bytes() == (root / name).read_bytes()
+
+
+def qt_probe() -> str:
+    script = (PROJECT_ROOT / "build.ps1").read_text(encoding="utf-8")
+    match = re.search(r"\$ProbeCode = @'\n(.*?)\n'@", script, re.DOTALL)
+    assert match is not None
+    return match[1]
+
+
+@pytest.mark.parametrize("backend", ["qschannelbackend.dll", "qopensslbackend.dll", "qcertonlybackend.dll"])
+def test_frozen_dll_probe_requires_network_and_a_tls_transport(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str,
+) -> None:
+    internal = tmp_path / "_internal"
+    tls = internal / "PySide6/plugins/tls"
+    tls.mkdir(parents=True)
+    (tls / backend).touch()
+    loaded: list[Path] = []
+    monkeypatch.setattr(ctypes, "WinDLL", lambda name: loaded.append(Path(name)))
+    monkeypatch.setattr(os, "add_dll_directory", lambda directory: object())
+    monkeypatch.setattr(sys, "argv", ["probe", str(internal)])
+    if backend == "qcertonlybackend.dll":
+        with pytest.raises(RuntimeError, match="No bundled TLS transport"):
+            exec(qt_probe(), {})  # noqa: S102 - Only the DLL probe, with DLL loading mocked.
+    else:
+        exec(qt_probe(), {})  # noqa: S102
+        assert internal / "PySide6/QtNetwork.pyd" in loaded
+        assert internal / "PySide6/Qt6Network.dll" in loaded
+        assert tls / backend in loaded
+
+
+def test_frozen_dll_probe_fails_on_network_dependency_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def load(name: str) -> None:
+        if Path(name).name == "QtNetwork.pyd":
+            raise OSError("simulated missing network dependency")
+
+    monkeypatch.setattr(ctypes, "WinDLL", load)
+    monkeypatch.setattr(os, "add_dll_directory", lambda directory: object())
+    monkeypatch.setattr(sys, "argv", ["probe", str(tmp_path)])
+    with pytest.raises(OSError, match="missing network dependency"):
+        exec(qt_probe(), {})  # noqa: S102

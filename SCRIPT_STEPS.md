@@ -263,7 +263,7 @@ Ver.1.1.0はUnicode正規化を追加したコミットと当時のREADMEを参�
 
 - 計画策定日：2026年12月7日
 - 現行バージョン：Ver.1.8.1
-- 開発状態：第1〜第5段階はソース実装・自動テスト済み。第6段階以降と実機での受け入れ確認は未完了。
+- 開発状態：第1〜第10段階のソース実装・共通化検討・自動回帰テスト・文書更新を完了。実機・EXE・実サイトの受け入れ確認と第11段階の正式リリースは未完了。
 - 開発テーマ：リンク作成・管理・検査機能の拡充
 
 ### 1. 開発目的
@@ -277,10 +277,12 @@ WordPressのビジュアルエディターへの依存を減らし、Regex-Pad�
 - [x] 外部リンク属性の一括付与機能（ソース・自動テスト）
 - [x] 自サイトのドメイン設定機能（ソース・自動テスト）
 - [x] リンク管理ウインドウ（ソース・自動テスト。リンク切れ結果は第6段階）
-- [ ] リンク切れ検査機能
-- [ ] Linterのリンク属性検査拡張
+- [x] リンク切れ検査機能（手動・非同期。ローカルHTTP・模擬応答で検証）
+- [x] Linterのリンク属性検査拡張（オフライン・自動修正なし）
 - [x] 既存の目次・アンカー生成機能の回帰テスト（自動テスト。実サイトは未検証）
-- [ ] wp-convとのリンク判定処理の共通化検討
+- [x] wp-convとのリンク判定処理の共通化検討（契約例・役割分担を記録。wp-conv側への採用は別作業）
+- [x] 独立したwp-conv EXEの参照先登録・明示起動（ユーザーの追加提案。実EXEの起動は未検証）
+- [x] 日英README・リンク操作ガイド・リリースノートの開発ソース向け更新
 
 ### 3. リンク作成仕様
 
@@ -488,3 +490,117 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 #### 次段階
 
 第6段階は手動実行の非同期リンク切れ検査。タイムアウト、キャンセル、重複アクセス抑制、リダイレクト、通信先の扱いを先に設計し、入力イベントや通常のLinterから分離する。その後に第7段階のLinter拡張、第8段階のwp-conv共通化検討へ進む。第5段階までの実機・EXE・実サイトでの受け入れ確認も別途残る。
+
+### 13. 第6〜第10段階の実装・検証記録（2026-12-08）
+
+ユーザーの第10段階まで進める指示と、独立したwp-conv EXEの参照先を設定に登録する追加提案に対応した。正本 `D:\PC\Python\regex_pad_project` に直接反映。作業開始時は `4af0063`（第1〜第5段階のコミット）でgit状態はクリーンだった。コミット・ブランチ操作・ビルド・配布・公開は実施していない。
+
+#### 変更前の確認・保全
+
+- AGENTS.md、SCRIPT_STEPS.md、既存リンク実装・設定・Linter・READMEを確認。Linter改修方針の本文非変更・既存実装維持・構文と推奨の区別・根本原因優先に従い、既存の `search/html_typo_lint.py` を書き換えずに独立した診断モジュールを接続した。
+- 指定Pythonによる変更前の現行 `tests` 全体は **PASS：1,381件（34.91秒）**。Ruff・Pyright（0 errors / 0 warnings）・基準JSONの読み込みもPASSだった。旧バックアップ内のテストは対象に含めない。
+- 作業前ファイルとSHA-256一覧を `C:\Users\cam_f\AppData\Local\Temp\regexpad_links_stage6_10_cgd0k390` に保全した。Dへ直接書き込めたため、差し替え用Apply-Update.ps1や別作業ツリーからの転送は不要。
+
+#### 第6段階：手動・非同期リンク切れ検査
+
+- リンク管理画面に「リンク切れを検査」「検査を中止」、要求上限秒数、進捗、HTTP結果と最終URLの列を追加。転送経路・詳細は結果列のツールチップから確認できる。
+- Qt Networkのイベント駆動APIで1要求ずつ実行する。ネットワーク用の単発タイマーは要求ごとの絶対期限専用で、文書の定期走査や編集イベントからの起動には使用しない。PySide6内の既存モジュールと標準ライブラリを使い、新規依存は追加していない。
+- HTTP(S)とスキーム省略URLを対象とし、スキーム省略はHTTPS。ホスト・既定ポート・フラグメントを正規化して初期要求の重複をまとめ、同じ対象の全行へ結果を反映する。クエリー違いは分け、相対URLの基準URLは推測しない。曖昧なaタグ・特殊・空・不正URLは除外する。
+- HEADで開始し、405/501の場合だけRange付きGETへ切り替えてヘッダー取得後に中止する。既定10秒、UIで1〜60秒の要求期限、最大5回の転送、ループ検出、中止・閉じる・再読み込みによる送信停止に対応。HTTPSからHTTP、資格情報付きURL、非HTTP(S)への転送は追跡しない。
+- Cookie・HTTP認証の自動再利用は行わず、TLS検証を無効化しない。内部・ローカルのHTTP(S)も利用者の手動検査対象となる。検査はURLへの要求のみで、記事本文は送信しない。
+- 2xx、HTTPエラー、401/403/429の制限状態、通信/TLS/DNSエラー、タイムアウト、中止、転送停止理由を区別する。到達性の瞬間的な結果であり、内容やリンク先アンカーの正しさを保証せず、制限状態をリンク切れと断定しない。
+- 本文・変更状態・Undo履歴を変えない。結果を受け取る前に元文書の同一性・revision・原文を確認し、古い結果は破棄する。通常の文法チェックや入力操作から通信しない。
+
+#### 第7段階：リンク属性Linter
+
+- `search/link_lint.py` にtarget/relの重複（構文エラー）、ページ内リンクの_blank（推奨の警告）、参照先id/旧式a要素nameの不存在（参照の警告）を追加。重複属性は複数行の場合も属性名の行を示す。
+- 自サイト設定が有効な場合のみ、外部リンクのtarget未設定を任意設定で警告し、noopener不足を推奨の情報として示す。既存の同一タブ・名前付きtargetを未指定扱いしない。
+- 設定画面のチェックボックスとローカル保存を接続。構文・推奨・参照の種類を日英で明示する。空の `#`、UTF-8パーセント表記、text fragment、コメント・エスケープ表示・raw textを区別する。
+- 新規診断はHTML/WordPress HTMLの既存の手動・保存前チェックへ接続。MarkdownへのHTMLリンク診断は追加していない。WordPressの重大なブロック境界診断がある場合は新規リンク診断を抑制し、先に境界を修正できるようにする。
+- 既存のWordPress・CSS・JSON・Linter・目次・アンカー生成・検索置換・変換の内部処理は変更していない。Linterは本文を書き換えない。
+
+#### 第8段階：wp-conv共通化検討と独立EXEの接続
+
+- `D:\PC\Python\wp_converter` のmain.py、high-securityフィルター、辞書、Linterを読み取り専用で確認。wp-convは `--gui` に対応している。git状態は作業前後ともクリーンで、ソース・設定・ビルドは変更していない。
+- Regex-Padの分類器とwp-convのセキュリティフィルターは役割が異なる。wp-conv高セキュリティ側はHTTPを遮断する一方、Regex-PadはHTTPを内部/外部に分類する。この差を単純な置換で消さない。実際の共通分類器採用はwp-conv側の別作業とし、既存の変換・防御方針を維持した。
+- `tests/data/link_classification_contract.json` に契約バージョン1・18例を追加し、Regex-Pad側の契約テストを実行。将来は同じ分類器バージョンをそれぞれのEXEへビルド時に同梱し、実行時の相互Pythonインポートや依存は作らない方針を `docs/LINK_COMPATIBILITY.md` に記録した。
+- ユーザーの提案により「オプション → 設定 → 一般」にwp-conv実行ファイルの参照欄を追加。`wp_converter_executable` をローカルJSONに保存し、「オプション → wp-convを起動」で登録EXEを `--gui`・EXE側の作業フォルダー・引数リストで独立起動する。コマンドシェルは使用しない。
+- EXE名は固定せず、絶対パスとRegex-Pad実行フォルダー基準の相対パスに対応。空欄で未連携、設定保存・Regex-Pad起動だけでは実行しない。参照先の存在・EXE拡張子・起動失敗を確認して通知する。
+- 同じ場所・名前で更新すれば登録は維持できるが、将来も `--gui` が互換であることが前提。未保存本文の自動送信・出力先決定・自動変換や、将来の互換性の自動保証は含まない。実際の配布wp-conv EXEは起動せず、テストでは起動処理を模擬した。
+
+#### 第9段階：回帰テスト
+
+指定インタープリター `D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe` を使用し、Qtテストは `QT_QPA_PLATFORM=offscreen` で実行した。
+
+- **PASS**：`-m pytest tests -q` — **1,453件成功（31.37秒）**。今回追加は72件。目次・アンカー・検索置換・Linter・GUI・変換の既存回帰を含む。
+- **PASS**：リンク検査・リンク診断・wp-conv接続・従来リンク機能・分類・設定の6テストファイル — **230件成功（1.81秒）**。
+- **PASS**：模擬応答で、初期URL重複抑制、HEAD→GET、GETヘッダー後の中止、転送制限・ループ・不正転送・符号化URL、中止・再開、TLS/DNS相当エラー、Cookie/認証を再利用しない設定を確認。
+- **PASS**：このPC内のHTTPサーバーと実際のQt Network APIで、HEAD、転送、GETフォールバック、404、実タイマーの期限切れとイベントループ継続を確認。外部の記事URLへはアクセスしていない。
+- **PASS**：新Linterのbroken/fixed/valid control、複数行の属性位置、境界診断優先、本文不変、文法チェックから通信しないこと、設定UI・保存、JA/ENメッセージ整形、分類契約18例を確認。
+- **PASS**：wp-convの参照先保存・再読み込み、参照ダイアログのキャンセル、絶対/相対パス、空欄・不存在・非EXE・ディレクトリーの拒否、空白を含むパスを独立した引数で渡すこと、起動失敗の通知を確認。実EXEの起動とは区別する。
+- **PASS**：全体Ruff、全体Pyright（0 errors / 0 warnings）、変更JSON3ファイルの構文、`git diff --check`。main.pyの改行正規化についてGitの注意表示はあるが、空白エラーはない。
+- 初回の新規テストではPySide6のrawHeader引数型により補助テスト2件が失敗したため、現環境のAPIに合わせて修正した。符号化URL取得の型指摘も解消し、上記の最終結果で全件成功を確認した。
+- **PASS（限定）**：確認プロセスのみMeiryoを読み込み、リンク検査列・操作ボタンとwp-conv参照先欄をオフスクリーン表示して確認。確認画像はバックアップ用一時フォルダーに保存した。アプリのフォント設定は変更していない。
+- **PASS**：実利用の `config.json` は作業前のSHA-256と一致。開発記録は最終追記前まで作業前と一致し、今回の計画項目の更新・記録のみを加えた。既存のLinter変更報告と過去リリース記録も保持する。
+
+#### 第10段階：文書更新
+
+- 日英READMEに1.9.0の開発対象とリンク機能・独立EXE接続への案内を追加。アプリ本体や配布物の版番号は変更していない。
+- `docs_jp/LINKS.md` / `docs/LINKS.md` に設定、作成、編集、一括付与、手動通信、検査結果の意味、Linterの診断種別、wp-convの登録・起動、制約と検証範囲を記載。
+- `docs/LINK_COMPATIBILITY.md` に現状比較・独立EXEの接続契約・将来の分類器共有方針を記録。
+- `release_notes_draft.md` に公開前の1.9.0原稿を追記。`LINTER_MODIFICATION_REPORT.md` に今回の別モジュール追加と検証結果を追記。旧版の記録を削除・置換していない。
+
+#### 変更ファイル一覧
+
+- 新規：`links/check_targets.py`、`dialogs/link_checker.py`、`search/link_lint.py`、`integrations/__init__.py`、`integrations/wp_converter.py`。
+- 新規テスト：`tests/test_link_checker.py`、`tests/test_link_lint.py`、`tests/test_wp_converter_integration.py`、`tests/data/link_classification_contract.json`。
+- 更新ソース：`links/html_links.py`、`dialogs/link_dialogs.py`、`dialogs/link_controller.py`、`dialogs/options_dialog.py`、`settings/settings_manager.py`、`main.py`。
+- 更新リソース：`resources/app_text_ja.json`、`resources/app_text_en.json`。
+- 新規文書：`docs_jp/LINKS.md`、`docs/LINKS.md`、`docs/LINK_COMPATIBILITY.md`。
+- 更新文書：`README_jp.md`、`README.md`、`release_notes_draft.md`、`LINTER_MODIFICATION_REPORT.md`、本ファイル。
+
+#### 残る受け入れ・第11段階
+
+- **UNVERIFIED**：Windows実画面での操作、IME、非標準DPI、実際の長文記事での性能・メモリー推移、外部HTTP(S)サイトの応答、WordPress実サイトでの保存・表示、配布Regex-Pad EXE、実wp-conv EXEの起動と更新後の互換性。
+- wp-conv内への分類器導入は検討結果を基にした別作業。現状は独立EXEの参照先登録・起動までを実装した。
+- 第11段階の正式リリースは未実施。ユーザーが実機・EXE・実サイトの受け入れ、ビルド、版番号・配布物の整合、コミット・公開を判断する。ソース段階の完了を公開完了とはしない。
+
+
+### 14. regex-pad.spec / build.ps1の再点検（2026-12-08）
+
+ユーザーから動作確認の報告と添付画像を受領し、ビルド設定の再確認・不足修正を依頼された。正本で変更したが、build.ps1やPyInstallerのビルド本体、既存EXEの更新・起動・公開は実行していない。第6〜第10段階の未コミット変更を保持した。
+
+#### regex-pad.specの確認・修正
+
+- 新規Pythonモジュールは静的importから収集可能であり、Pythonソースをデータファイルとして重複コピーする必要はない。リンク検査の必須モジュールであるPySide6.QtNetworkをhiddenimportsにも明示した。
+- 現環境のPyInstallerのQtNetworkフックがQtネットワーク依存・追加ファイルを収集することを確認した。DLLを独自のパスから手動追加する変更はしていない。
+- JSONの全体収集には旧table-update-backup-*フォルダーのJSONが入り得たため、旧バックアップ、tests、test_sample、sample、autosave、.depricatedを除外した。ルートの旧settings.jsonも内部データ同梱から除外する。analysis_casesと根拠・検証JSON、辞書、リソース、マクロ形式JSONの収集は維持した。
+- config.json等の可搬設定は従来どおり内部バンドルのJSON収集から分け、build.ps1側の設定保持・コピーで扱う。配布物からすべての個人設定を除く公開用サニタイズの完了を意味しない。
+
+#### build.ps1の確認・修正
+
+- ビルド後のDLL読み込み検証にQt6Network.dll / QtNetwork.pydを追加。TLS通信バックエンドとしてSchannel/OpenSSLの少なくとも一方のDLLが存在して読み込めることを確認する。cert-onlyプラグインだけの場合は成功にしない。実際のHTTPS通信まで保証する検査ではない。
+- JSONの検証条件をspecの除外条件に合わせた。specが意図的に除外したJSONを、後処理が同梱必須として扱う不整合を防ぐ。
+- release_notes_draft.mdを文書コピー対象に追加し、docs/LINKS.md、docs_jp/LINKS.md、docs/LINK_COMPATIBILITY.mdの欠落をコピー前に検出する。
+- docs / docs_jpフォルダーは既存処理ですでに全体コピーされる。リンク・連携の新モジュールを別EXEとして同梱する必要はなく、独立したwp-conv EXEもRegex-Padへコピーしない。
+- 既存distの設定を優先する方針、config.jsonの保存、リカバリーデータの保全、実行中配布フォルダーへのビルド停止、CodexホストDLLの混入防止は維持した。既存distとソース側の設定を自動マージする変更はしていない。
+- Set-PortableProjectPathsによる既存のフォルダー調整後も、新しいリンクドメイン・サブドメイン・推奨警告・wp-conv参照先が保持されることを実行テストした。
+
+#### 文書・テスト
+
+- readme.txt / readme_jp.txtの旧1.8.0表記を開発対象1.9.0に合わせ、リンク機能・独立EXE連携・新ガイドへの案内を追記した。アプリ本体の版番号、.specのEXE名、配布EXEそのものは変更していない。
+- tests/test_build_packaging.pyを新規追加（11件）。PowerShellのASTから対象の補助関数だけを取り出し、一時フォルダー内で実行する。ビルドスクリプト全体をdot-sourceせず、PyInstallerやdist操作の本体は実行しない。
+- JSONの収集と検証の一致、欠落・改変時の失敗、文書セットの事前検証とコピー、設定項目の保持、QtNetworkとTLS DLL検証を確認した。DLLの読み込みは模擬で、生成済みバンドルを実検査したものではない。
+
+#### 正本での検証結果
+
+指定Python D:\Dev\venvs\venv_txt_edit312\Scripts\python.exeを使用。全体のQtテストはQT_QPA_PLATFORM=offscreenで実行した。
+
+- **PASS**：ビルド関連テスト2ファイル（test_build_packaging.py / test_pyinstaller_spec.py）22件成功（6.06秒）。
+- **PASS**：現行tests全体1,464件成功（32.90秒）。旧バックアップ内のテストは対象外。
+- **PASS**：全体Ruff、regex-pad.specを明示したRuff、全体Pyright（0 errors / 0 warnings）、specのコンパイル、PowerShell ASTの構文解析、git diff --check。改行正規化のGit注意表示と空白エラーは区別する。
+- **PASS**：実プロジェクトを入力として文書コピー関数だけを一時フォルダーへ実行。必要なライセンス・文書が存在することを確認し、リリースノート・日英リンクガイド・共通化記録・日英テキストREADMEの6ファイルで元とコピーのSHA-256一致を確認した。
+- **PASS**：作業前のバックアップとSHA-256一覧は C:\Users\cam_f\AppData\Local\Temp\regexpad_build_review_c1cbqrb8 に保全。実利用のconfig.jsonは今回の処理では変更しない。ビルド対象distへは書き込んでいない。
+- **UNVERIFIED**：実ビルド、生成した配布物のDLL検証、EXE起動・HTTPS通信・wp-conv実EXE連携。今回の補助関数テストやユーザーからの動作報告とは区別する。
+
+今回の変更ファイル：regex-pad.spec、build.ps1、tests/test_build_packaging.py、readme.txt、readme_jp.txt、SCRIPT_STEPS.md。既存の未コミット実装、ユーザー設定、既存dist、wp-conv側は変更・上書きしていない。
