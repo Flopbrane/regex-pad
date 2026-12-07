@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTreeWidget,
     QTreeWidgetItem,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from dialogs.link_attribute_widgets import RelEditor, TargetEditor
 from dialogs.link_checker import LinkChecker
 from dialogs.link_document_session import LinkDocumentSession
 from links.check_targets import HttpCheckResult, check_targets
@@ -54,12 +56,15 @@ class LinkSettingsDialog(QDialog):
         layout.addWidget(hint)
         self.domains = QPlainTextEdit(self)
         self.domains.setPlainText("\n".join(domains))
+        self.domains.setToolTip(text("links.domain_hint"))
         layout.addWidget(self.domains)
         self.subdomains = QCheckBox(text("links.include_subdomains"), self)
         self.subdomains.setChecked(include_subdomains)
+        self.subdomains.setToolTip(text("links.help.subdomains"))
         layout.addWidget(self.subdomains)
         self.warn_target = QCheckBox(text("links.warn_external_target"), self)
         self.warn_target.setChecked(warn_external_target)
+        self.warn_target.setToolTip(text("links.help.warn_target"))
         layout.addWidget(self.warn_target)
         self.error = QLabel(text("links.invalid_settings") if error else "", self)
         self.error.setWordWrap(True)
@@ -97,17 +102,22 @@ class LinkPlanDialog(QDialog):
         self.plan = plan
         self.setWindowTitle(text("links.bulk"))
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(text("links.bulk_hint"), self))
+        hint = QLabel(text("links.bulk_hint"), self)
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
         layout.addWidget(QLabel(f'{text("links.changed")}: {plan.changed_links} / '
                                 f'{text("links.skipped")}: {plan.skipped_links}', self))
         preview = QPlainTextEdit(self)
         preview.setReadOnly(True)
         preview.setPlainText(plan_preview(plan))
+        preview.setToolTip(text("links.help.preview"))
         layout.addWidget(preview)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Apply | QDialogButtonBox.StandardButton.Cancel, parent=self,
         )
         buttons.button(QDialogButtonBox.StandardButton.Apply).setEnabled(bool(plan.edits))
+        buttons.button(QDialogButtonBox.StandardButton.Apply).setToolTip(text("links.help.apply"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setToolTip(text("links.help.close"))
         buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -145,6 +155,10 @@ class LinkCreateDialog(QDialog):
         )
         self.apply_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.apply_button.setText(text("links.apply"))
+        self.apply_button.setToolTip(text("links.help.apply"))
+        self.href.setToolTip(text("links.help.href"))
+        self.label.setToolTip(text("links.help.label"))
+        self.preview.setToolTip(text("links.help.preview"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -186,6 +200,9 @@ class LinkManagerDialog(QDialog):
         self.check_rows: dict[str, tuple[int, ...]] = {}
         self.setWindowTitle(text("links.manage"))
         layout = QVBoxLayout(self)
+        help_label = QLabel(text("links.help.manager_flow"), self)
+        help_label.setWordWrap(True)
+        layout.addWidget(help_label)
         self.tree = QTreeWidget(self)
         self.tree.setHeaderLabels([text("links." + key) for key in
                                    ("line", "label", "kind", "href", "target", "rel", "status", "http_result", "final_url")])
@@ -198,14 +215,26 @@ class LinkManagerDialog(QDialog):
         self.tree.header().moveSection(8, 4)
         layout.addWidget(self.tree)
         form = QFormLayout()
-        self.href, self.target, self.rel = QLineEdit(self), QLineEdit(self), QLineEdit(self)
+        self.href = QLineEdit(self)
+        self.target = TargetEditor(text, self)
+        self.rel = RelEditor(text, self)
+        self.href.setToolTip(text("links.help.href"))
         for key, field in (("href", self.href), ("target", self.target), ("rel", self.rel)):
-            form.addRow(text("links." + key), field)
+            if key == "rel":
+                rel_scroll = QScrollArea(self)
+                rel_scroll.setWidgetResizable(True)
+                rel_scroll.setWidget(field)
+                rel_scroll.setMinimumHeight(140)
+                rel_scroll.setMaximumHeight(190)
+                form.addRow(text("links." + key), rel_scroll)
+            else:
+                form.addRow(text("links." + key), field)
             field.textChanged.connect(self.invalidate_preview)
         layout.addLayout(form)
         self.preview = QPlainTextEdit(self)
         self.preview.setReadOnly(True)
         self.preview.setMaximumHeight(130)
+        self.preview.setToolTip(text("links.help.preview"))
         layout.addWidget(self.preview)
         self.error = QLabel(self)
         self.error.setWordWrap(True)
@@ -233,6 +262,7 @@ class LinkManagerDialog(QDialog):
             button = QPushButton(text("links." + key), self)
             button.clicked.connect(callback)
             self.buttons[key] = button
+            button.setToolTip(text("links.help." + key))
             row.addWidget(button)
         layout.addLayout(row)
         self.tree.currentItemChanged.connect(self.selection_changed)
@@ -241,8 +271,12 @@ class LinkManagerDialog(QDialog):
         self.checker.result_ready.connect(self.check_result)
         self.checker.progress.connect(self.update_check_progress)
         self.checker.finished.connect(self.check_finished)
+        self.tree.setToolTip(text("links.help.list"))
+        self.check_button.setToolTip(text("links.help.check"))
+        self.stop_button.setToolTip(text("links.help.cancel_check"))
+        self.timeout.setToolTip(text("links.help.timeout"))
         self.populate()
-        self.resize(1150, 650)
+        self.resize(1150, min(820, max(650, self.screen().availableGeometry().height() - 80)))
 
     def populate(self) -> None:
         self.tree.clear()
@@ -257,8 +291,8 @@ class LinkManagerDialog(QDialog):
         self.invalidate_preview()
         if not self.links:
             self.href.clear()
-            self.target.clear()
-            self.rel.clear()
+            self.target.setText("")
+            self.rel.setText("")
 
     def selected_index(self) -> int:
         item = self.tree.currentItem()

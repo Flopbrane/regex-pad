@@ -37,6 +37,18 @@ separate occurrences. Children such as strong/em and WordPress comments are
 preserved. One Undo/Redo reverses/restores one application. A changed source or
 document requires refresh before an old preview can be applied.
 
+Target is an editable dropdown with explanations for unspecified, `_self`,
+`_blank`, `_parent` and `_top`. You can also type a custom window/frame name.
+The explanation is never inserted into the HTML attribute; the selected meaning
+is also displayed below the dropdown.
+
+Rel uses independent checkboxes for noopener, noreferrer, nofollow, ugc, sponsored
+and external. Short descriptions are visible and detailed explanations appear on
+hover. Existing custom tokens also appear as checked options and remain unless
+unchecked. Viewing or selecting options does not edit the document. The manager
+shows the operation sequence and button help; domain settings, creation and bulk
+review also provide explanations or tooltips.
+
 **Jump to source** scrolls the source editor to the anchor. **Open in browser**
 opens only HTTP(S) on an explicit click; protocol-relative URLs use HTTPS.
 Relative, fragment, special and invalid URLs are not opened. **Refresh** cancels

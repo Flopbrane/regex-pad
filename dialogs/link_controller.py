@@ -25,6 +25,7 @@ class LinkController:
     def __init__(self, window: MainWindow) -> None:
         self.window = window
         self.menu = QMenu(window)
+        self.menu.setToolTipsVisible(True)
         self.actions = {}
         for key, callback in (("settings", self.settings), ("create", self.create),
                               ("bulk", self.bulk), ("manage", self.manage)):
@@ -38,6 +39,9 @@ class LinkController:
         self.menu.setTitle(self.window.translator.text("links.menu"))
         for key, action in self.actions.items():
             action.setText(self.window.translator.text("links." + key))
+            help_text = self.window.translator.text("links.help.menu_" + key)
+            action.setToolTip(help_text)
+            action.setStatusTip(help_text)
 
     def update_enabled(self) -> None:
         enabled = self.window._active_edit_mode() in {EditMode.HTML, EditMode.WORDPRESS}

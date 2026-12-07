@@ -183,7 +183,8 @@ def update_link_plan(
         raise LinkEditError("stale_target")
     if classify_link(href).kind in {LinkKind.EMPTY, LinkKind.INVALID, LinkKind.SPECIAL}:
         raise LinkEditError("unsupported_href")
-    if any(ord(char) < 32 for char in target + rel):
+    if (any(ord(char) < 32 for char in target)
+            or any(ord(char) < 32 and char not in "\t\n\r\f" for char in rel)):
         raise LinkEditError("invalid_attribute")
     edit = _opening_tag(source, link, {"href": href, "target": target, "rel": rel})
     edits = () if edit.replacement == source[edit.start:edit.end] else (edit,)
