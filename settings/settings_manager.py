@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from links.classifier import SiteDomainPolicy
+
 
 @dataclass(frozen=True)
 class EditorSettings:
@@ -60,6 +62,9 @@ class EditorSettings:
     macro_folder: str = ""
     macro_editor_geometry: str = ""
     macro_editor_splitter_state: str = ""
+    link_site_domains: tuple[str, ...] = ()
+    link_include_subdomains: bool = False
+    link_settings_error: str = ""
 
 
 class SettingsManager:
@@ -82,7 +87,11 @@ class SettingsManager:
         if not isinstance(load_data, dict):
             return EditorSettings()
 
+        link_domains, link_error = _link_domains(load_data)
         return EditorSettings(
+            link_site_domains=link_domains,
+            link_include_subdomains=_setting_bool(load_data, "link_include_subdomains", False),
+            link_settings_error=link_error,
             word_wrap_enabled=_setting_bool(load_data, "word_wrap_enabled", False),
             line_numbers_enabled=_setting_bool(
                 load_data, "line_numbers_enabled", True
@@ -234,9 +243,16 @@ class SettingsManager:
         macro_folder: str = "",
         macro_editor_geometry: str = "",
         macro_editor_splitter_state: str = "",
+        link_site_domains: tuple[str, ...] = (),
+        link_include_subdomains: bool = False,
+        link_settings_error: str = "",
     ) -> None:
         """現在のエディター設定をJSONへ保存する。"""
+        policy = SiteDomainPolicy(link_site_domains, link_include_subdomains)
         save_data = {
+            "link_site_domains": list(policy.domains),
+            "link_include_subdomains": policy.include_subdomains,
+            "link_settings_error": link_settings_error,
             "word_wrap_enabled": word_wrap_enabled,
             "line_numbers_enabled": line_numbers_enabled,
             "ruler_enabled": ruler_enabled,
@@ -298,6 +314,18 @@ class SettingsManager:
             temporary_file_path = Path(temporary_file.name)
 
         temporary_file_path.replace(self.settings_path)
+
+
+def _link_domains(load_data: dict[str, Any]) -> tuple[tuple[str, ...], str]:
+    value = load_data.get("link_site_domains", [])
+    if not isinstance(value, list) or any(not isinstance(host, str) for host in value):
+        return (), "invalid_domain_settings"
+    try:
+        domains = SiteDomainPolicy(tuple(value)).domains
+    except ValueError:
+        return (), "invalid_domain_settings"
+    previous_error = load_data.get("link_settings_error", "")
+    return domains, previous_error if isinstance(previous_error, str) else "invalid_domain_settings"
 
 
 def _setting_bool(load_data: dict[str, Any], key: str, default: bool) -> bool:

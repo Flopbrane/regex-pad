@@ -80,6 +80,7 @@ from dialogs.grammar_check_dialog import GrammarCheckDialog
 from dialogs.heading_outline_dock import HeadingOutlineDock
 from dialogs.heading_trace_dialog import HeadingTraceDialog
 from dialogs.inline_color_dialog import InlineColorDialog
+from dialogs.link_controller import LinkController
 from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
 from dialogs.macro_execution_controller import MacroExecutionController
@@ -287,6 +288,9 @@ class MainWindow(QMainWindow):
             Path(tempfile.gettempdir()) / "regex_pad" / "lint_results"
         )
         settings: EditorSettings = self.settings_manager.load()
+        self.link_site_domains = settings.link_site_domains
+        self.link_include_subdomains = settings.link_include_subdomains
+        self.link_settings_error = settings.link_settings_error
         self.translator = Translator(self.resources_path, settings.language_code)
         self.color_presets: ColorPresetCatalog = load_color_preset_catalog()
         self.file_manager = FileManager()
@@ -853,6 +857,9 @@ class MainWindow(QMainWindow):
         self.edit_menu.addAction(self.insert_tag_picker_action)
         self.edit_menu.addMenu(self.insert_tag_menu)
         menu_bar.addMenu(self.edit_menu)
+
+        self.links_controller = LinkController(self)
+        menu_bar.addMenu(self.links_controller.menu)
 
         self.search_menu = QMenu(self)
         self.search_menu.addAction(self.find_action)
@@ -1511,6 +1518,9 @@ class MainWindow(QMainWindow):
             self.macro_editor_geometry = bytes(self.macro_editor_window.saveGeometry().toBase64().data()).decode("ascii")
             self.macro_editor_splitter_state = bytes(self.macro_editor_window.splitter.saveState().toBase64().data()).decode("ascii")
         self.settings_manager.save(
+            link_site_domains=self.link_site_domains,
+            link_include_subdomains=self.link_include_subdomains,
+            link_settings_error=self.link_settings_error,
             macro_folder=self.macro_folder,
             macro_editor_geometry=self.macro_editor_geometry,
             macro_editor_splitter_state=self.macro_editor_splitter_state,
@@ -1581,6 +1591,7 @@ class MainWindow(QMainWindow):
             if self.macro_editor_controller is not None:
                 self.macro_editor_controller.validate()
         self.file_menu.setTitle(self.translator.text("menu.file"))
+        self.links_controller.retranslate()
         self.edit_menu.setTitle(self.translator.text("menu.edit"))
         self.search_menu.setTitle(self.translator.text("menu.search"))
         self.view_menu.setTitle(self.translator.text("menu.view"))
