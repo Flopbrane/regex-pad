@@ -1,5 +1,14 @@
 # Regex Pad GitHub Releases 原稿
 
+## 2026-12-08 Ver.1.9.0公開結果
+
+- 公開済み：https://github.com/Flopbrane/regex-pad/releases/tag/v1.9.0 （Latest）。
+- 対応コミット：96fb5875d5937cf61a746bbc9ff312a1f8322eef。
+- 個人設定等を除いた公開用ポータブルZIP、対応するソースZIP、SHA256SUMS.txtを添付した。GitHub側の添付ハッシュと照合済み。
+- 元のビルド・ZIP・EXEは保持し、再ビルドしていない。詳細と全ハッシュはSCRIPT_STEPS.mdの公開記録、公開ファイルはdist/github_releases/v1.9.0を参照。
+- 以下の「開発ソース／公開前」は公開前の原稿として保持する。現在の公開状態はこの欄とGitHub Releaseを正とする。
+
+
 ## Ver.1.9.0 — リンク作成・管理・検査（開発ソース／公開前）
 
 2026-12-08。第1〜第10段階のソース整備のための追記です。公開済み・EXE再ビルド済みを意味しません。既存バージョンの下書きと公開監査記録は以下に保持しています。

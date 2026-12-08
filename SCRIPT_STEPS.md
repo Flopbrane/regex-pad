@@ -640,3 +640,33 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 変更ファイル：新規 dialogs/link_attribute_widgets.py、tests/test_link_attribute_widgets.py。更新 dialogs/link_dialogs.py、dialogs/link_controller.py、links/html_links.py、resources/app_text_ja.json、resources/app_text_en.json、docs_jp/LINKS.md、docs/LINKS.md、SCRIPT_STEPS.md。
 
 変更前ファイル・SHA-256、確認画像は C:\Users\cam_f\AppData\Local\Temp\regexpad_link_help_359pfxta に保全した。
+
+
+### 16. Ver.1.9.0のGitHub Release公開（2026-12-08）
+
+ユーザーからビルド後の操作確認報告とGitHub Releaseへのアップロード依頼を受領し、Ver.1.9.0を公開した。
+
+- 公開URL：https://github.com/Flopbrane/regex-pad/releases/tag/v1.9.0
+- 正規の公開先はFlopbrane/regex-pad。ローカルoriginの旧regex-mini-pad URLからの移転先をAPIで確認した。既存の他バージョンの公開物・下書きは変更していない。
+- 公開タグv1.9.0は、ビルドに対応するコミット96fb5875d5937cf61a746bbc9ff312a1f8322eefを指す。mainへ新規コミットやpushはせず、Release公開に必要なタグをGitHub側で作成した。
+- アプリEXEのPythonコード128モジュールとmodule_cleanerのエントリー1件を、該当コミットからコンパイルしたコードと比較して一致を確認した（ビルド場所に依存するco_filenameのみ正規化）。公開用に残したアプリのリソース・JSON等33件も、改行形式を正規化してコミットと一致した。
+- 元のZIPと動作確認済みフォルダーのEXEが一致した。公開用ZIPのEXE/DLL/PYD等70ファイルも、そのフォルダーとSHA-256一致。EXEは再ビルド・パッチしていない。
+- 正本のdist/regex-pad_Ver.1.9.0と元のdist/regex-pad_Ver.1.9.0.zipを残し、公開専用のZIPをdist/github_releases/v1.9.0に作成した。個人設定、色の個人設定、ショートカット設定、個人プリセット、復元・ログ・開発用監査データ等137項目を除外。必要な辞書・翻訳・既定の配色・ライセンス・プレビュー実行環境は保持した。
+- 公開コピーのSOURCE_CODE.md / BUILD_SOURCE_INFO.mdに対応コミット・バージョン・依存部品の確認情報を記載し、RELEASE_NOTES.mdを追加した。公開用READMEの先頭にリリース案内を加えた。元のソースファイルや元ZIP内の文書は変更していない。
+- 対応ソースZIPはgit archiveで同コミットから作成し、ビルドに必要な未追跡のDELET_ITEMS_LIST.mdひな形、EditorSettings既定値のconfig.json、RELEASE_BUILD_INFO.mdを追加。ルートcolor_presets.jsonはコミット済みで、同梱既定配色と同じことを確認した。利用者のドメイン・wp-conv参照先等はソースZIPの初期設定に含めていない。
+- アプリ本体のGPLと既存の第三者通知・LICENSESを保持した。アプリソースとの対応確認は、第三者部品全体の対応ソース義務を独立に完了したとの主張ではない。
+
+公開添付：
+
+| ファイル | バイト数 | SHA-256 |
+| --- | ---: | --- |
+| regex-pad_Ver.1.9.0.zip | 145178372 | 74627a844c00a0cfb5117743483fcbb27f0ae748ab41f7ad5a7cd646d8e59c16 |
+| regex-pad-source-v1.9.0.zip | 2992293 | d617297a6a2c7cb6599a47fe4532a393e70d2913556f7a703a643e185c68abc2 |
+| SHA256SUMS.txt | 186 | 2d504522641fd76ed74ec8131f869b2f6b6df94fc9e054a54c70bcd560f01357 |
+
+- **PASS**：公開用ZIPとソースZIPの整合性検査。ソースの初期設定・必須ビルド入力を確認。
+- **PASS**：動作確認済み配布フォルダーに対し、ビルドスクリプトのDLL検証関数だけを実行し、QtCore/Gui/Widgets/Network、qwindows、TLSバックエンドの読み込みを確認した。ビルド本体は実行していない。
+- **PASS**：GitHub側の3添付のサイズ・SHA-256がローカルと一致。公開後にタグのコミット、draft=false、prerelease=false、Latest=v1.9.0を再確認した。
+- **PASS**：既存の元ZIPのSHA-256が公開準備前と一致。元のユーザー配布物を変更していない。
+- 今回はアプリコードを変更していないため、前回の1,486件成功というソース検証記録を参照し、同じテストの再実行はしていない。操作確認はユーザー報告に基づく。全サイト・IME/DPI・長文性能・WordPress実サイトの網羅的な受け入れを新たに確認したという意味ではない。
+- 公開用ファイル、タイトル・説明、ローカル照合記録、GitHub応答はdist/github_releases/v1.9.0に保管した。この公開記録の追記は未コミットのまま残し、公開タグのソースコミットを後から移動させない。
