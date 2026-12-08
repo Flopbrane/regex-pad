@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "title": "HTML・CSSリファレンス",
+      "pages": [
+        {
+          "title": "HTMLタグと階層構造",
+          "path": "html_css/html_structure.html"
+        },
+        {
+          "title": "CSSプロパティと継承",
+          "path": "html_css/css_inheritance.html"
+        },
+        {
+          "title": "margin・paddingの使い方",
+          "path": "html_css/margin_padding.html"
+        },
+        {
+          "title": "テーブルの構造と装飾方法",
+          "path": "html_css/table_structure.html"
+        },
+        {
+          "title": "横幅・折り返し・スクロール制御",
+          "path": "html_css/table_layout.html"
+        }
+      ]
+    },
+    {
+      "title": "WordPressブロックリファレンス",
+      "pages": [
+        {
+          "title": "段落ブロック（wp:paragraph）",
+          "path": "wordpress/paragraph_block.html"
+        },
+        {
+          "title": "見出しブロック（wp:heading）",
+          "path": "wordpress/heading_block.html"
+        },
+        {
+          "title": "リストブロック（wp:list）",
+          "path": "wordpress/list_block.html"
+        },
+        {
+          "title": "テーブルブロック（wp:table）",
+          "path": "wordpress/table_block.html"
+        },
+        {
+          "title": "グループブロック（wp:group）",
+          "path": "wordpress/group_block.html"
+        },
+        {
+          "title": "アコーディアン・詳細ブロック",
+          "path": "wordpress/accordion_block.html"
+        },
+        {
+          "title": "カスタムHTMLブロック（wp:html）",
+          "path": "wordpress/custom_html_block.html"
+        },
+        {
+          "title": "オリジナル枠組み装飾",
+          "path": "wordpress/custom_frame.html"
+        },
+        {
+          "title": "リンク・アンカー・目次の作成方法",
+          "path": "wordpress/links_anchors.html"
+        },
+        {
+          "title": "ブロックコメントとJSONの整合性",
+          "path": "wordpress/block_json.html"
+        }
+      ]
+    },
+    {
+      "title": "デザイン・編集支援ツール",
+      "pages": [
+        {
+          "title": "文字サイズ見本（px・pt・em・rem）",
+          "path": "design_tools/font-size_sample.html"
+        },
+        {
+          "title": "文字色と背景色の組み合わせ見本",
+          "path": "design_tools/color_sample.html"
+        },
+        {
+          "title": "枠線・背景色・文字色の組み合わせ見本",
+          "path": "design_tools/frame_color_sample.html"
+        },
+        {
+          "title": "CSS余白シミュレーター",
+          "path": "design_tools/margin_simulator.html"
+        },
+        {
+          "title": "テーブルレイアウトシミュレーター",
+          "path": "design_tools/table_simulator.html"
+        }
+      ]
+    },
+    {
+      "title": "トラブルシューティング",
+      "pages": [
+        {
+          "title": "WordPressのブロックエラー",
+          "path": "troubleshooting/block_error.html"
+        },
+        {
+          "title": "テーブルの横幅超過",
+          "path": "troubleshooting/table_overflow.html"
+        },
+        {
+          "title": "HTMLタグのエスケープ問題",
+          "path": "troubleshooting/html_escape.html"
+        },
+        {
+          "title": "親要素と子要素の装飾競合",
+          "path": "troubleshooting/style_conflict.html"
+        },
+        {
+          "title": "Linterの警告・エラー一覧",
+          "path": "troubleshooting/linter.html"
+        }
+      ]
+    }
+  ]
+}

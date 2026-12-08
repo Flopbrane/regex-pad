@@ -1,0 +1,25 @@
+:root { font-family: "Yu Gothic UI", Meiryo, sans-serif; font-size: 16px; line-height: 1.8; color: #24445C; background: #F0FFF0; }
+* { box-sizing: border-box; }
+body { max-width: 1080px; margin: auto; padding: 24px; }
+h1, h2 { line-height: 1.4; }
+h2 { margin-top: 2em; border-bottom: 2px solid #79b7d8; padding-bottom: .4em; }
+a { color: #125b85; }
+pre { overflow: auto; background: #edf4fa; color: #152c40; padding: 16px; border: 1px solid #79b7d8; white-space: pre; }
+code, textarea { font-family: Consolas, monospace; }
+button, input, select, textarea { font: inherit; }
+button { padding: 6px 16px; cursor: pointer; }
+label { display: inline-block; margin: 6px 16px 6px 0; }
+textarea { display: block; width: 100%; min-height: 100px; }
+.demo, .notice, .tool { padding: 20px; background: white; border: 1px solid #79b7d8; border-radius: 8px; margin: 1em 0; }
+.notice { background: #fff6da; }
+.demo { overflow: auto; color: #222; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #999; padding: 10px; }
+th { background: #E8F4FC; color: #24445C; }
+.box-outer { background: #f0b84a; padding: 1px; display: flow-root; }
+.box-inner { background: #d7fef8; border: 3px solid #24445C; }
+.box-content { background: white; }
+nav ul { padding-left: 1.5em; }
+:focus-visible { outline: 3px solid #125b85; outline-offset: 3px; }
+@media (max-width: 600px) { body { padding: 12px; } }

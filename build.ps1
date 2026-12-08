@@ -32,10 +32,11 @@ $DictionarySourcePath = Join-Path $ProjectRoot "dictionaries"
 $AssetSourcePath = Join-Path $ProjectRoot "assets"
 $WordPressRuntimePath = Join-Path $ProjectRoot "runtime\wordpress-preview"
 $DeletionListSourcePath = Join-Path $ProjectRoot "DELET_ITEMS_LIST.md"
-$ConfigSourcePath = Join-Path $ProjectRoot "config.json"
 $ColorPresetsSourcePath = Join-Path $ProjectRoot "color_presets.json"
 $ExistingDistAppPath = Join-Path $DistRoot $AppDistName
-$PortableFiles = @("config.json", "color_presets.json", "shortcutkey_ref.json")
+# config.json is generated from EditorSettings defaults, never copied from
+# development settings or the previous distribution.
+$PortableFiles = @("color_presets.json", "shortcutkey_ref.json")
 $PortableFolders = @("user_dictionaries", "macro\preset_json_files")
 $ExistingRecoveryFolders = @("_internal\autosave", "_internal\backup")
 $PreservedPortableDataPath = $null
@@ -335,10 +336,6 @@ if (-not (Test-Path -LiteralPath $DictionarySourcePath)) {
     throw "dictionaries directory was not found: $DictionarySourcePath"
 }
 
-if (-not (Test-Path -LiteralPath $ConfigSourcePath -PathType Leaf)) {
-    throw "config.json was not found: $ConfigSourcePath"
-}
-
 if (-not (Test-Path -LiteralPath $ColorPresetsSourcePath -PathType Leaf)) {
     throw "color_presets.json was not found: $ColorPresetsSourcePath"
 }
@@ -427,10 +424,11 @@ try {
         }
         Copy-PortableEntry -SourcePath $SourcePath `
             -DestinationPath (Join-Path $DistAppPath $PortableName)
-        if ($PortableName -eq "config.json") {
-            Set-PortableProjectPaths -ConfigPath (Join-Path $DistAppPath "config.json") `
-                -SourceRoot $ProjectRoot
-        }
+    }
+    # Generate clean settings without reading development or previous dist settings.
+    & $PythonExe -m settings.release_defaults --write (Join-Path $DistAppPath "config.json")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Default release settings generation failed with exit code $LASTEXITCODE"
     }
     foreach ($PortableFileName in @("config.json", "color_presets.json")) {
         $PortableFilePath = Join-Path $DistAppPath $PortableFileName
@@ -482,6 +480,11 @@ try {
     Copy-ReleaseDocumentation -SourceRoot $ProjectRoot -DestinationRoot $DistAppPath
 
     Test-FrozenQtImports -AppDirectory $DistAppPath
+
+    & $PythonExe -m settings.release_defaults --verify (Join-Path $DistAppPath "config.json")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Default release settings verification failed with exit code $LASTEXITCODE"
+    }
 
     Write-Host "Build completed."
     Write-Host "Copied resources to: $(Join-Path $InternalPath 'resources')"

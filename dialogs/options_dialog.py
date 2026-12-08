@@ -240,6 +240,8 @@ class OptionsDialog(QDialog):
             self,
         )
 
+        self.restore_defaults_button = QPushButton(self)
+        self.restore_defaults_button.setAutoDefault(False)
         self._create_tabs()
         self._connect_signals()
         self.apply_language()
@@ -248,6 +250,8 @@ class OptionsDialog(QDialog):
     def apply_language(self) -> None:
         """現在の言語を設定項目とボタンに反映する。"""
         self.setWindowTitle(self.translator.text("options.title"))
+        self.restore_defaults_button.setText(self.translator.text("options.restore_defaults"))
+        self.restore_defaults_button.setToolTip(self.translator.text("options.restore_defaults_hint"))
         self.wp_converter_path_button.setText(self.translator.text("options.browse"))
         self.wp_converter_path_edit.setToolTip(self.translator.text("wp_converter.path_hint"))
         for index, key in enumerate(
@@ -318,6 +322,8 @@ class OptionsDialog(QDialog):
     def set_values(self, settings: EditorSettings) -> None:
         """保存済みの設定を画面に反映する。"""
         self.wp_converter_path_edit.setText(settings.wp_converter_executable)
+        self._backup_retention_count = settings.backup_retention_count
+        self._backup_retention_days = settings.backup_retention_days
         self.line_numbers_checkbox.setChecked(settings.line_numbers_enabled)
         self.word_wrap_checkbox.setChecked(settings.word_wrap_enabled)
         self.ruler_checkbox.setChecked(settings.ruler_enabled)
@@ -444,6 +450,10 @@ class OptionsDialog(QDialog):
             settings.reduced_error_check_enabled
         )
 
+    def _restore_defaults(self) -> None:
+        """画面の項目だけを初期化する。反映と保存はOKを押すまで行わない。"""
+        self.set_values(EditorSettings())
+
     def values(self) -> OptionsDialogValues:
         """編集後の値を入力欄から集める。"""
         return OptionsDialogValues(
@@ -515,7 +525,11 @@ class OptionsDialog(QDialog):
         """設定項目を分類したタブを作る。"""
         root_layout = QVBoxLayout()
         root_layout.addWidget(self.tabs)
-        root_layout.addWidget(self.button_box)
+        buttons_layout = QHBoxLayout()
+        buttons_layout.addWidget(self.restore_defaults_button)
+        buttons_layout.addStretch(1)
+        buttons_layout.addWidget(self.button_box)
+        root_layout.addLayout(buttons_layout)
         self.setLayout(root_layout)
 
         self.tabs.addTab(self._general_tab(), "")
@@ -765,6 +779,7 @@ class OptionsDialog(QDialog):
         """ボタンと選択欄の通知を操作に接続する。"""
         self.button_box.accepted.connect(self.accept)
         self.button_box.rejected.connect(self.reject)
+        self.restore_defaults_button.clicked.connect(self._restore_defaults)
         self.backup_folder_button.clicked.connect(self._choose_backup_folder)
         self.wp_converter_path_button.clicked.connect(self._choose_wp_converter)
         self.user_dictionary_folder_button.clicked.connect(

@@ -1,4 +1,6 @@
 {
+  "options.restore_defaults": "デフォルトに戻す",
+  "options.restore_defaults_hint": "この画面の設定項目を初期値に戻します。OKで保存し、キャンセルで取り消します。",
   "action.delimited_table": "CSV・TSV・SSV → Markdown表…",
   "delimited_table.csv": "CSV（カンマ区切り）",
   "delimited_table.tsv": "TSV（タブ区切り）",

@@ -670,3 +670,63 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 - **PASS**：既存の元ZIPのSHA-256が公開準備前と一致。元のユーザー配布物を変更していない。
 - 今回はアプリコードを変更していないため、前回の1,486件成功というソース検証記録を参照し、同じテストの再実行はしていない。操作確認はユーザー報告に基づく。全サイト・IME/DPI・長文性能・WordPress実サイトの網羅的な受け入れを新たに確認したという意味ではない。
 - 公開用ファイル、タイトル・説明、ローカル照合記録、GitHub応答はdist/github_releases/v1.9.0に保管した。この公開記録の追記は未コミットのまま残し、公開タグのソースコミットを後から移動させない。
+
+
+### 17. 実践リファレンス初版（2026-12-09 JST）
+
+ユーザーの実装依頼に基づき、ヘルプに「実践リファレンス（日本語）」を追加した。
+正規プロジェクト D:\PC\Python\regex_pad_project で直接編集・検証した。worktreeからの転送は行っていない。
+
+- HTML・CSS 5項目、WordPress 10項目、デザイン支援5項目、トラブルシューティング5項目の計25教材と一覧ページを追加。
+- 各教材は概要・基本構文・属性／設定・階層・コピー用サンプル・実際の描画・操作例・注意・事例・参考資料の10節構成。
+- 文字サイズ、文字／背景／枠の配色、余白、表の幅／レイアウトをJavaScriptで操作できる。コピー不可時は選択済みテキストを表示して手動コピーを案内する。
+- 教材は resources/help/ に独立配置。既存のresources同梱処理で配布対象になるため、spec/build.ps1の変更は不要。新しいメニュー機能を既存EXEへ反映する初回には本体の再ビルドが必要。
+- Python実行ではプロジェクト直下、EXE実行ではEXE横のhelp/を優先し、なければ同梱教材を参照する。外部教材は一式配置。JSONはサブメニューを開くたびに再読み込みし、教材追加に本体変更を要しない。
+- JSON不正、欠損HTML、フォルダー外参照、HTML以外の参照、ブラウザー起動失敗を扱う。既存の使い方・スキーマ参照を保持し、編集内容・カーソル・dirty stateへ干渉しない。
+- ユーザー提示の &lt;br\s*/?&gt; → <br> という疑似マクロ例をHTMLエスケープ教材へ収録。表の範囲を選択して任意実行する注意を付けた。原稿や疑似マクロ設定の自動変更は行っていない。
+- WordPressのコメント／JSON／保存HTMLの照合とブラウザー描画を区別。core/detailsとcore/accordionも区別した。各教材に公式参考リンクを付けた。
+- Linterページは現行app_text_ja.jsonの *_lint.* キーを静的採録。将来の診断追加時には更新が必要。教材一覧index.htmlも静的HTMLで、追加時はmenu.jsonと両方更新する。
+
+変更ファイル:
+
+- main.py（メニューへの接続のみ）
+- reference_help.py（新規、JSON検証・パス解決・ブラウザー起動）
+- resources/help/ 配下30ファイル（25教材、index.html、menu.json、共通CSS/JS、README.md）
+- tests/test_reference_help.py、tests/reference_help_tools.test.mjs（新規）
+- README.md、README_jp.md、SCRIPT_STEPS.md
+
+検証（指定Python: D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe）:
+
+- **PASS**: 新規Pythonテスト13件。教材とローカル依存ファイル、メニュー更新、個々の項目の起動先、不正JSON・不正パス・欠損ファイル・起動失敗、外部配置の優先、編集内容・カーソル・dirty stateの保持を検証。
+- **PASS**: node --test tests/reference_help_tools.test.mjs、5件。CSS生成、入力変更、リセット、単位・親サイズ、コピー成功／拒否時の案内を検証。これはブラウザー描画ではなくJavaScriptロジックの単体テスト。
+- **PASS**: python -m ruff check .、python -m pyright（0 errors / 0 warnings）、git diff --check。
+- **FAIL（全探索）**: python -m pytest -q は1574 passed / 7 failed / 4 skipped。5件はtable-update-backup-20261207-072105-796/tests内の古い期待値（メニュー項目・枠余白）で失敗。残り2件はtests/test_build_packaging.pyのmissing/corrupted異常系で、PowerShellの標準エラーをUTF-8として読む際のUnicodeDecodeErrorによりstderrがNoneになり失敗。これらのソースと期待値は本作業では変更していない。
+- **PASS（対象を明示）**: python -m pytest tests -q で上記配布検証2件を--deselectすると1493 passed / 4 skipped / 2 deselected。現行tests/を対象にした検証であり、全探索が全件成功したという意味ではない。
+- **UNVERIFIED**: ブラウザー実画面での教材描画・操作・クリップボード。file://教材へのブラウザー操作はURLポリシーにより拒否された。迂回は行っていない。
+- **UNVERIFIED**: 新機能を含む配布EXE、実機でのメニューからのブラウザー連携、実WordPressへの全教材の受け入れ。EXEビルド・パッケージ・公開・Gitの変更操作は行っていない。
+
+既存の未コミット変更 docs/LINK_COMPATIBILITY.md は編集せず保持した。
+
+
+### 18. 配布設定の初期化と設定画面のデフォルト復元（2026-12-09 JST）
+
+ユーザー依頼の2点を正規プロジェクト D:\PC\Python\regex_pad_project に直接実装した。
+
+- build.ps1のconfig.jsonコピー・旧配布版からの引き継ぎを外し、settings.release_defaultsでEditorSettings()の初期値から配布先config.jsonを生成する。開発用config.json/settings.jsonは変更しない。config.jsonが開発ルートに存在しなくても生成できる。
+- 生成は一時ファイルへの書き込み・flush/fsync・内容検証後に置き換える。ビルド最後にも全キー・全値を初期設定と比較し、個人パス・ドメイン・追加キー・値型の違いなどが残ればビルドを失敗させる。
+- 現行の設定ファイル名はconfig.json。旧settings.jsonは既存specの除外対象のまま。regex-pad.specの変更は不要。
+- 配色プリセット、ショートカット、ユーザー辞書、疑似マクロなど別管理のデータの扱いは変更していない。先に指摘したヘルプ全拡張子の検査や外部help/の退避は、今回の依頼範囲に含めず実装していない。
+- 設定画面の左下に「デフォルトに戻す」（英語表示Restore defaults）を配置。この設定画面の全項目を共通のEditorSettings()初期値に戻す。OKまでアプリへ適用・保存せず、キャンセルで破棄する。別画面で管理するリンク設定等はこのボタンの対象外。
+- ボタンがEnterの既定動作にならないようautoDefaultを無効にした。非表示で保持しているバックアップ保持件数・日数もset_valuesで正しく初期化する。
+
+変更ファイル（今回分）: build.ps1、settings/release_defaults.py（新規）、dialogs/options_dialog.py、resources/app_text_ja.json、resources/app_text_en.json、tests/test_release_defaults.py（新規）、tests/test_options_dialog.py、tests/test_pyinstaller_spec.py、README.md、README_jp.md、SCRIPT_STEPS.md。
+
+検証（指定Python D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe）:
+
+- **PASS**: 関連テスト29件。配布先の既存個人設定の初期化、開発設定保持、非初期値検出、置き換え失敗時の原本保持・一時ファイル除去、CLI生成と検証、設定画面の全表示値・保持値の復元、左下配置、OK/キャンセルによる反映可否、編集中本文・dirty state保持を確認。
+- **PASS**: 現行tests/の全体検証は1504 passed / 4 skipped / 2 deselected。除外した2件は前項で確認したtests/test_build_packaging.pyのPowerShell標準エラー文字コード問題（missing/corrupted）。今回そのテストや関連処理は修正していない。
+- **PASS**: Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。
+- **PASS**: PowerShell ASTによるbuild.ps1構文検査。ASTから今回追加した生成・検証コマンド2つだけを抽出し、一時フォルダーを配布先として実行した。開発ルートconfig.jsonの実行前後SHA-256一致も確認。build.ps1本体やPyInstallerは実行していない。
+- **UNVERIFIED**: 新機能入りEXEビルド・配布EXE動作・Windows実画面でのクリックや非標準DPI。GUIはoffscreenで検証した。Gitのcommit/pushや公開も行っていない。
+
+先行のヘルプ実装と、既存のdocs/LINK_COMPATIBILITY.mdのローカル変更は保持した。

@@ -149,11 +149,13 @@ def test_build_script_copies_and_verifies_runtime_json_and_portable_settings() -
     assert '-SourceRoot $ProjectRoot' in build_script
     assert '-DestinationRoot $InternalPath' in build_script
     assert '-DestinationPath (Join-Path $InternalPath "dictionaries")' in build_script
-    assert '"config.json", "color_presets.json", "shortcutkey_ref.json"' in build_script
+    assert '$PortableFiles = @("color_presets.json", "shortcutkey_ref.json")' in build_script
     assert '"user_dictionaries", "macro\\preset_json_files"' in build_script
     assert "$PreservedPortableDataPath" in build_script
     assert 'Copy-PortableEntry -SourcePath $SourcePath' in build_script
-    assert 'Set-PortableProjectPaths -ConfigPath' in build_script
+    assert '-m settings.release_defaults --write' in build_script
+    assert '-m settings.release_defaults --verify' in build_script
+    assert '$ConfigSourcePath' not in build_script
     assert '"user_dictionaries"' in build_script
     assert '$LogOutputPath = Join-Path $DistAppPath "logs"' in build_script
     assert 'Test-Path -LiteralPath $LogOutputPath -PathType Container' in build_script

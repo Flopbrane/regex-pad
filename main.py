@@ -101,6 +101,7 @@ from dialogs.tag_insert_dialog import TagInsertDialog
 from dialogs.toc_dialog import TocDialog
 from dialogs.unicode_character_info_dialog import UnicodeCharacterInfoDialog
 from dialogs.user_help_dialog import UserHelpDialog
+from reference_help import populate_help_menu
 from editor.css_insert import CSS_INSERT_CATEGORIES, load_css_insert_snippets
 from editor.dictionary_edit_service import DictionaryEditService
 from editor.document_character_count import DocumentCharacterCount
@@ -916,6 +917,10 @@ class MainWindow(QMainWindow):
         self.help_menu = QMenu(self)
         self.help_menu.addAction(self.user_help_action)
         self.help_menu.addAction(self.schema_reference_action)
+        self.reference_help_menu = self.help_menu.addMenu("実践リファレンス（日本語）")
+        self.reference_help_menu.aboutToShow.connect(
+            lambda: populate_help_menu(self.reference_help_menu)
+        )
         menu_bar.addMenu(self.help_menu)
 
     def _create_status_bar(self) -> None:

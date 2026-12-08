@@ -1,4 +1,6 @@
 {
+  "options.restore_defaults": "Restore defaults",
+  "options.restore_defaults_hint": "Reset the settings on this screen. Choose OK to save or Cancel to discard.",
   "action.delimited_table": "CSV / TSV / SSV → Markdown table…",
   "delimited_table.csv": "CSV (comma)",
   "delimited_table.tsv": "TSV (tab)",

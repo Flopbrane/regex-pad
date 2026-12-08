@@ -9,11 +9,67 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtWidgets import QApplication, QCheckBox
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialogButtonBox
 
 from dialogs.options_dialog import OptionsDialog
 from localization.translator import Translator
 from settings.settings_manager import EditorSettings
+
+
+def test_restore_defaults_resets_every_option_and_stays_open(app: QApplication) -> None:
+    """画面内の全項目（非表示の保持日数も含む）を共通の初期値へ戻す。"""
+    _ = app
+    translator = Translator(Path("resources"), "ja")
+    dialog = OptionsDialog(translator, EditorSettings(
+        font_size=20, editor_theme="dark", backup_folder="D:/private",
+        wp_converter_executable="D:/private.exe", backup_retention_count=3,
+        backup_retention_days=5, line_numbers_enabled=False,
+        language_code="en", user_dictionary_folder="D:/dicts",
+    ))
+    expected = OptionsDialog(translator, EditorSettings()).values()
+    dialog.show()
+    app.processEvents()
+    assert dialog.restore_defaults_button.text() == "デフォルトに戻す"
+    assert dialog.restore_defaults_button.x() < dialog.button_box.x()
+    assert dialog.restore_defaults_button.y() > dialog.tabs.geometry().bottom()
+    dialog.restore_defaults_button.click()
+    assert dialog.values() == expected
+    assert dialog.isVisible()
+    assert translator.language_code == "ja"
+    dialog.button_box.button(QDialogButtonBox.StandardButton.Cancel).click()
+    assert dialog.result() == OptionsDialog.DialogCode.Rejected
+
+
+@pytest.mark.parametrize("accept", [True, False])
+def test_restore_defaults_only_applies_on_ok(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch, accept: bool,
+) -> None:
+    """キャンセルは編集中の内容・設定を保ち、OKのみ初期設定を適用する。"""
+    from main import MainWindow
+
+    _ = app
+    window = MainWindow()
+    window.font_size = 20
+    window.wp_converter_executable = "D:/private.exe"
+    window.editor.setPlainText("編集中の本文")
+    modified = window.editor.document().isModified()
+    saved: list[bool] = []
+    monkeypatch.setattr(window, "_save_settings", lambda: saved.append(True))
+
+    def interact(dialog: OptionsDialog) -> int:
+        dialog.restore_defaults_button.click()
+        assert window.font_size == 20
+        assert not saved
+        return OptionsDialog.DialogCode.Accepted if accept else OptionsDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(OptionsDialog, "exec", interact)
+    window.show_options_dialog()
+    assert window.font_size == (EditorSettings().font_size if accept else 20)
+    assert window.wp_converter_executable == ("" if accept else "D:/private.exe")
+    assert bool(saved) is accept
+    assert window.editor.toPlainText() == "編集中の本文"
+    assert window.editor.document().isModified() == modified
+    window.close()
 
 
 @pytest.fixture(scope="session")

@@ -1,5 +1,16 @@
 # RegexPad
 
+The bottom-left Restore defaults button resets the options shown in Settings;
+OK applies them and Cancel discards them. `build.ps1` generates the distribution
+`config.json` from standard settings and verifies it before completing, leaving
+development settings untouched.
+
+Help > 実践リファレンス（日本語） opens 25 Japanese HTML, CSS and WordPress
+lessons in the default browser, including offline spacing, font, color and table
+tools. Content and menus live in external HTML/JSON; see the
+[content maintenance guide](resources/help/README.md). This addition has not yet
+been built into the distributed EXE.
+
 **Development target: 1.9.0 (source only; distribution build and acceptance pending)**
 
 The Links menu now provides own-site domains, link creation and editing,

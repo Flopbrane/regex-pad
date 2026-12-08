@@ -11,7 +11,7 @@ are outside it. `SiteDomainPolicy` is constructed from each application's local
 settings. `tests/data/link_classification_contract.json` specifies version 1
 classification examples and is executed by `tests/test_link_lint.py`.
 
-The following wp-conv sources in `D:\PC\Python\wp_converter` were inspected
+The following wp-conv sources in `[wp-conv — WordPress Block Converter](https://github.com/Flopbrane/wordpress-block-converter)` were inspected
 read-only; no converter file, setting, build or dependency was changed:
 
 - `main.py`: supports `--gui` for its independent conversion interface.
