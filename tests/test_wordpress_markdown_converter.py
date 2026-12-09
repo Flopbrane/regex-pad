@@ -37,7 +37,8 @@ def test_convert_table_to_styled_custom_html_keeps_escaped_content() -> None:
     assert result.startswith("<!-- wp:html -->")
     assert result.endswith("<!-- /wp:html -->")
     assert "<!-- wp:table -->" not in result
-    assert '<table style="width:100%;border-collapse:collapse;">' in result
+    assert 'width:max-content;' in result
+    assert 'overflow-x:auto;' in result
     assert "<strong>水分</strong>が抜ける &lt;script&gt;" in result
 
 
@@ -51,7 +52,8 @@ def test_existing_table_block_can_be_switched_to_custom_html() -> None:
     )
     result = convert_markdown_tables_to_custom_html(source)
     assert "<!-- wp:table -->" not in result
-    assert '<table style="width:100%;border-collapse:collapse;" class="has-fixed-layout">' in result
+    assert 'width:max-content;' in result
+    assert 'has-fixed-layout' not in result
     assert '<thead style="font-weight:bold;">' in result
     assert "<td style=" in result
 

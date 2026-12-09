@@ -1,5 +1,10 @@
 # RegexPad
 
+Custom HTML tables now use content width, bold text, vertically centered cells
+and 5px vertical padding. Ruler labels stay at 9pt, and fixed-width wrapping
+accounts for document margins. See [details](docs_jp/TABLE_RULER.md).
+These changes have not been built into the distributed EXE.
+
 The bottom-left Restore defaults button resets the options shown in Settings;
 OK applies them and Cancel discards them. `build.ps1` generates the distribution
 `config.json` from standard settings and verifies it before completing, leaving

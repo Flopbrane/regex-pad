@@ -133,7 +133,8 @@ def test_table_transform_action_produces_styled_custom_html(app: QApplication) -
     assert result.endswith('<!-- /wp:html -->')
     assert '<!-- wp:table' not in result
     assert 'border-collapse:collapse' in result
-    assert '<td style="border:1px solid #b9cad4;padding:8px;">101</td>' in result
+    assert 'padding:5px 10px;vertical-align:middle;text-align:left;' in result
+    assert '>101</td>' in result
 
 
 def test_csv_to_markdown_to_custom_html_roundtrip(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:

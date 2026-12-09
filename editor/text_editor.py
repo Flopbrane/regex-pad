@@ -2,6 +2,7 @@
 """メインのテキストエディタウィジェットを提供するモジュール"""
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetricsF,
     QHelpEvent,
     QMouseEvent,
     QPainter,
@@ -230,6 +232,7 @@ class TextEditor(QPlainTextEdit):
     line_head_selection_width = 8
     inline_color_clicked = Signal(int, str)
     diagnostic_hover_requested = Signal(QPoint, QPoint)
+    layout_metrics_changed = Signal()
 
     def __init__(self) -> None:
         """編集欄、左右の補助欄、検索や表示のイベントを初期化する。"""
@@ -376,25 +379,37 @@ class TextEditor(QPlainTextEdit):
             right_margin,
             0,
         )
+        self.layout_metrics_changed.emit()
 
     def _fixed_wrap_extra_margin(self) -> int:
         """固定カラムラップのための追加マージンを計算するヘルパーメソッド"""
         if not self.fixed_column_wrap_enabled:
             return 0
 
-        content_width: int = self.contentsRect().width()
         available_text_width: int = max(
             0,
-            content_width - self.line_number_area_width() - self.search_marker_area_width(),
+            self.viewport().width() + self.viewportMargins().left()
+            + self.viewportMargins().right()
+            - self.line_number_area_width() - self.search_marker_area_width(),
         )
-        target_text_width: int = self.fixed_column_wrap_pixel_width()
+        target_text_width = math.ceil(
+            self.fixed_column_wrap_pixel_width() + 2 * self.document().documentMargin()
+        )
         return max(0, available_text_width - target_text_width)
 
-    def fixed_column_wrap_pixel_width(self) -> int:
+    def reference_character_width(self) -> float:
+        """文書と同じ描画デバイスで半角基準文字の幅を測る。"""
+        return max(1.0, QFontMetricsF(self.document().defaultFont(), self.viewport()).horizontalAdvance("0"))
+
+    def text_origin_x(self) -> float:
+        """viewport座標における本文左端（文書余白・スクロールを含む）。"""
+        return self.contentOffset().x() + self.document().documentMargin()
+
+    def fixed_column_wrap_pixel_width(self) -> float:
         """固定カラムラップのピクセル幅を計算するヘルパーメソッド"""
         return max(
             1,
-            self.fontMetrics().horizontalAdvance("0") * self.fixed_column_wrap_column,
+            self.reference_character_width() * self.fixed_column_wrap_column,
         )
 
     def fixed_column_wrap_line_x(self) -> int | None:
@@ -402,8 +417,11 @@ class TextEditor(QPlainTextEdit):
         if not self.fixed_column_wrap_enabled:
             return None
 
-        horizontal_offset: int = self.horizontalScrollBar().value()
-        x_position: int = self.fixed_column_wrap_pixel_width() - horizontal_offset
+        effective_width = min(
+            self.fixed_column_wrap_pixel_width(),
+            max(0.0, self.viewport().width() - 2 * self.document().documentMargin()),
+        )
+        x_position = round(self.text_origin_x() + effective_width)
         if x_position < 0 or x_position > self.viewport().width():
             return None
         return min(x_position, max(0, self.viewport().width() - 1))
@@ -427,6 +445,7 @@ class TextEditor(QPlainTextEdit):
     def resizeEvent(self, event: QResizeEvent) -> None:
         """リサイズイベントを処理するメソッド"""
         super().resizeEvent(event)
+        self.update_editor_margins()
         content_rect: QRect = self.contentsRect()
         self.line_number_area.setGeometry(
             QRect(
@@ -457,7 +476,13 @@ class TextEditor(QPlainTextEdit):
         ):
             QApplication.sendEvent(self.verticalScrollBar(), event)
             return event.isAccepted()
-        return super().event(event)
+        result = super().event(event)
+        if event.type() in (
+            QEvent.Type.FontChange, QEvent.Type.ApplicationFontChange,
+            QEvent.Type.DevicePixelRatioChange,
+        ) and hasattr(self, "fixed_column_wrap_enabled"):
+            self.update_editor_margins()
+        return result
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """ポインターが左右いずれかの欄にあるときもホイールでスクロールできるようにする。"""
@@ -569,16 +594,47 @@ class TextEditor(QPlainTextEdit):
                         yield rect, start, code
             block = block.next()
 
-    def select_line_at_view_y(self, y_position: int) -> None:
+    def select_line_at_view_y(self, y_position: int) -> QTextCursor | None:
         """指定されたY座標にある行を選択するメソッド"""
         block: QTextBlock = self._visible_block_at_y(y_position)
         if not block.isValid():
-            return
+            return None
 
         cursor = QTextCursor(block)
-        cursor.select(QTextCursor.SelectionType.LineUnderCursor)
+        cursor.setPosition(block.position() + block.length() - 1, QTextCursor.MoveMode.KeepAnchor)
         self.setTextCursor(cursor)
         self.setFocus()
+        return QTextCursor(block)
+
+    def extend_line_selection(self, anchor: QTextCursor, y_position: int) -> None:
+        """表示上の折り返しを含む論理行全体を、改行ごと選択する。"""
+        if anchor.isNull() or anchor.document() != self.document():
+            return
+        viewport_height = self.viewport().height()
+        if viewport_height <= 0:
+            return
+        scroll_bar = self.verticalScrollBar()
+        if y_position < 0:
+            scroll_bar.setValue(scroll_bar.value() - scroll_bar.singleStep())
+        elif y_position >= viewport_height:
+            scroll_bar.setValue(scroll_bar.value() + scroll_bar.singleStep())
+        point = QPoint(0, min(max(0, y_position), viewport_height - 1))
+        target = self.cursorForPosition(point).block()
+        start_block = anchor.block()
+        if not target.isValid() or not start_block.isValid():
+            return
+        if target == start_block:
+            cursor = QTextCursor(start_block)
+            cursor.setPosition(start_block.position() + start_block.length() - 1, QTextCursor.MoveMode.KeepAnchor)
+        else:
+            first = start_block if start_block.blockNumber() < target.blockNumber() else target
+            last = target if first == start_block else start_block
+            end = last.next().position() if last.next().isValid() else self.document().characterCount() - 1
+            cursor = QTextCursor(self.document())
+            # Keep the moving end at the pointer, including when dragging upward.
+            cursor.setPosition(first.position() if first == start_block else end)
+            cursor.setPosition(end if first == start_block else first.position(), QTextCursor.MoveMode.KeepAnchor)
+        self.setTextCursor(cursor)
 
     def _visible_block_at_y(self, y_position: int) -> QTextBlock:
         """指定されたY座標にある可視ブロックを取得するヘルパーメソッド"""

@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from html.parser import HTMLParser
 
+from editor.custom_table import style_custom_table
 from wp_conv_core.wp_converters.wp_markdown_converter import (
     WPComplexMarkdownConversionError,
     wp_convert_complex_markdown_blocks_to_wordpress,
@@ -55,24 +56,7 @@ def convert_markdown_tables_to_custom_html(markdown_text: str) -> str:
         )
 
     def wrap_table(match: re.Match[str]) -> str:
-        table_html = match.group("table")
-        table_html = re.sub(
-            r"<table(?P<attributes>[^>]*)>",
-            lambda table: (
-                table.group(0) if "style=" in table["attributes"].lower()
-                else '<table style="width:100%;border-collapse:collapse;"'
-                f'{table["attributes"]}>'
-            ),
-            table_html,
-            count=1,
-        )
-        table_html = table_html.replace(
-            "<th>",
-            '<th style="border:1px solid #b9cad4;padding:8px;'
-            'background-color:#edf9ed;color:#24445c;text-align:left;">',
-        ).replace(
-            "<td>", '<td style="border:1px solid #b9cad4;padding:8px;">'
-        )
+        table_html = style_custom_table(match.group("table"))
         return f"<!-- wp:html -->\n{table_html}\n<!-- /wp:html -->"
 
     return block_pattern.sub(wrap_table, table_blocks)

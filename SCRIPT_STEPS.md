@@ -730,3 +730,88 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 - **UNVERIFIED**: 新機能入りEXEビルド・配布EXE動作・Windows実画面でのクリックや非標準DPI。GUIはoffscreenで検証した。Gitのcommit/pushや公開も行っていない。
 
 先行のヘルプ実装と、既存のdocs/LINK_COMPATIBILITY.mdのローカル変更は保持した。
+
+
+### 19. Ver.1.9.1公開準備・GitHub下書き保存（2026-12-09 JST）
+
+ユーザーのリリース依頼に基づいて準備した。直前の会話には1.8.1という表記があったが、最新ZIP名regex-pad_Ver.1.9.1.zipと既存の公開済み1.9.0から、対象を1.9.1と判断した。
+
+- 対応コミットe216f8f11d75ecfdd78dd7d52ae01960d511bf50がGitHubに存在することを確認。
+- ユーザービルドのEXE内のアプリコード129モジュールとmodule_cleanerエントリー1件を対応ソースと照合した（co_filenameのみ正規化）。ヘルプ等62リソースも対応ソースと一致。
+- 公開用コピーをdist/github_releases/v1.9.1へ作成。元ZIP・元フォルダーは保持した。個人用プリセット・ショートカット・ログ・開発監査記録等109ファイルを除外し、初期config.json・標準配色・対応ソース情報・リリースノートを配置。
+- EXE/DLL/PYD70件が元ZIP・元フォルダー・公開ZIP間ですべてSHA-256一致。ヘルプ30ファイル（26HTMLを含む）の収録とZIPのCRCを確認。
+- 対応するgit archiveベースのソースZIPと初期ビルド入力、SHA256SUMS.txtを用意。新しいcommit/push・EXEビルドは行っていない。
+- 公開ZIP SHA-256: 8142f1efb3f8d3bb93448dd7f1e347b184359f32972cf9cb59dc39543fbec0b1
+- ソースZIP SHA-256: 61d930605f15c2eb5c341dfa77f361eef8277f49c4416de4e86ba6f154c4fbf1
+- GitHub下書き: https://github.com/Flopbrane/regex-pad/releases/edit/untagged-cc22366ade4bb9af38ee
+- タイトル「Regex-Pad Ver.1.9.1 — 実践リファレンスと設定の初期化」、タグv1.9.1、対象e216f8fを入力し、保存成功を確認。
+- **BLOCKED**: Chrome拡張の「ファイルのURLへのアクセス」が無効で、file chooserのsetFilesによる添付が失敗。許可の変更は行っていない。下書きは保存済みだが、添付3点は未完了、Publishは実行していない。ユーザーが許可を有効にした後、保存済み下書きから添付・公開を続ける。
+
+
+### 20. Ver.1.9.1公開完了（2026-12-09 07:32 JST）
+
+ユーザーがChrome拡張のファイルURLアクセスを有効にした後、保存済み下書きから再開した。
+
+- 公開URL: https://github.com/Flopbrane/regex-pad/releases/tag/v1.9.1
+- GitHub Release ID: 474414548。タグv1.9.1、対応コミットe216f8f11d75ecfdd78dd7d52ae01960d511bf50。
+- 公開用ZIP、対応ソースZIP、SHA256SUMS.txtの3点を添付。GitHub側のdigestとローカルSHA-256が3点すべて一致することを公開前に確認した。
+- Publish releaseを実行し、公開ページ・Latest表示を確認。公開後APIでもdraft=false/prerelease=false、対象コミットと添付を確認。
+- 元のZIP・EXE・ソースコミットは保持。再ビルド、新規commit/pushは行っていない。
+- 公開用ファイルと検証資料はdist/github_releases/v1.9.1に保存。前項19のアップロード阻害は解消済み。
+
+
+### 21. 内容幅のカスタム表とルーラー・折り返し修正（2026-12-09 JST）
+
+ユーザーのMAKE_TABLE_REPLACE.md / REGEX_PAD_RENOVATION.mdを正規プロジェクトで読み、最新の会話指定を優先して直接改修した。両指示書と、先行のSCRIPT_STEPS.mdの変更は保持した。
+
+表の変更:
+
+- Markdown表・既存wp:tableからwp:htmlへ変換する経路に、表の構造タグだけを処理するeditor/custom_table.pyを追加。
+- 最新指定「描画領域に関係なく文字列の長さ基準」を優先し、figure/tableはwidth:max-content、table-layout:auto、セルはnowrap。外側divだけmax-width:100%/overflow-x:autoとして、画面幅で引き伸ばさず、超過分を横スクロールする。
+- 文字はfont-weight:bold。thは既定でtext-align:center、tdは既定でleft、両方vertical-align:middle、padding:5px 10px。既存の明示的な左右揃え・配色・リンク・セル結合・実br・エンティティ・コードなどは保持。新しいstrongタグを自動追加しない。
+- has-fixed-layoutを除去し、既存width/padding等と新しい制御プロパティの競合を解消する。無関係のスタイルは保持する。
+- 指示書のauto幅・自動折り返し・top/10pxとは異なるが、会話での内容幅・middle/5px指定に合わせた。CSV/TSV/SSVのデータ解析は変更しない。
+- wp-conv単体のプロジェクト・EXEは変更しない。指示書のbrエスケープ追加提案も今回のCSS修正には含めていない。既存記事を自動書き換えしない。
+
+ルーラーの原因と変更:
+
+- QPlainTextEditで、設定値×文字幅をviewport幅として確保していたため、QTextDocumentの左右余白（各4px、計8px）が有効本文幅から差し引かれていた。整数メトリクスと、ガイド／ルーラーの別々の原点計算も整理した。
+- 文書フォントとviewport描画デバイスでQFontMetricsFの0幅を測定し、API境界まで小数を保持。viewport幅は設定本文幅＋文書左右余白として確保する。スクロールバー・viewportのサイズ変化時にも再計算する。
+- 本文原点をcontentOffset＋documentMarginで共通化。ルーラーはviewportの実座標をマッピングし、目盛り・クリック位置・本文ガイドを一致させる。
+- 数字は本文から独立した9pt。専用フォントのメトリクスで高さ・ベースライン・目盛り高さを決める。本文FontChange/ApplicationFontChange/DevicePixelRatioChangeと既存のイベントで更新し、タイマーは追加しない。
+- 設定は従来の半角0相当の表示幅を維持。比例幅フォントを強制変更せず、全角／ピクセル／実文字数などの追加モードや新規設定キーは追加しない。
+
+変更ファイル:
+
+editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、editor/text_editor.py、editor/ruler.py、tests/test_custom_table_layout.py（新規）、tests/test_ruler_layout.py（新規）、tests/test_wordpress_markdown_converter.py、tests/test_delimited_table_dialog.py、docs_jp/TABLE_RULER.md（新規）、README.md、README_jp.md、SCRIPT_STEPS.md。
+
+検証（指定Python D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe）:
+
+- **PASS**: 現行tests/は1568 passed / 4 skipped / 2 deselected。検索置換、Undo、選択範囲の表変換、Linter、設定・配布初期値などの既存回帰も含む。
+- **FAIL（既存）**: 除外したtest_build_packaging.pyのmissing/corrupted 2件を別途実行し、従来と同じPowerShell stderrのUnicodeDecodeErrorからのTypeErrorを再確認。今回の改修とは別件であり、未修正。
+- **PASS**: Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。
+- **PASS**: WindowsのArial/Consolas/Yu Gothic UIフォントを明示ロードしたoffscreenルーラーテスト63件。サイズ10/13/16/20pt×列8/10/20/40/80、基準0の実際のQTextLineによる折り返し・幅・ガイド差1.1px未満、ラベル9pt保持、行番号桁数変化・非表示・横スクロール・Undo/Redo、比例幅Wとiの差を確認。
+- **PASS**: QT_SCALE_FACTOR=1.25および1.5の別プロセスで、上記63件がそれぞれ成功。これはQtの模擬倍率検証であり、Windowsの物理画面設定変更ではない。
+- **PASS**: ソースHEADの旧クラスと改修後を実フォントArialで比較。設定8・13ptでは基準0=9px、viewport72→80px、有効幅64→72px、1行7→8文字。20ptでは0=15px、viewport120→128px、有効幅112→120px、7→8文字。
+- **PASS（offscreen描画）**: Yu Gothic UI本文13pt/20ptの描画画像を確認し、数字ラベルのサイズと高さが変わらず欠けていないこと、折り返しとガイドの位置を確認。最初のoffscreen描画ではOSフォント未発見により豆腐表示となったため、上記の実フォント明示ロード後に再検証した。アプリにOSフォントの強制ロード処理は追加していない。
+- **UNVERIFIED**: 実WordPressテーマ上の横スクロール・CSS競合、Windows実画面のクリック・IME・マルチモニター移動、配布EXE。バージョン番号変更・EXEビルド・Git操作・公開は行っていない。
+
+
+### 22. 行番号ドラッグによる複数行選択（2026-12-09 JST）
+
+ユーザー依頼により正規プロジェクト D:\PC\Python\regex_pad_project に直接実装した。
+
+- 原因: LineNumberAreaにはmousePressEventだけがあり、移動・リリース時の処理と選択起点の保持がなかった。
+- 行番号を左ボタンで押した行をQTextCursorで保持し、上下のドラッグ先まで論理行全体を選択する。上下反転・範囲縮小に対応。
+- 単クリックは従来どおり行末改行を含めない。折り返し行も本文全体を選ぶ。複数行ドラッグは最後の行の改行も含め、最終行には存在しない改行を追加しない。UTF-16位置はQtのblock/cursorで扱う。
+- 左ボタン解放・本文変更・左ボタンなしの移動で古いドラッグ起点を解除。右ボタンで選択範囲を拡張しない。本文変更やUndo操作は選択自体では発生しない。
+- 行番号欄の上下端を越えた移動イベントでスクロールして選択を延ばす。静止したポインターでスクロールし続けるタイマーは追加していない。
+
+今回の変更ファイル: editor/line_number_area.py、editor/text_editor.py、tests/test_line_number_drag.py（新規）、docs_jp/HOW_TO_USE_jp.md、SCRIPT_STEPS.md。先行の表・ルーラー改修とユーザー指示書は保持した。
+
+検証（指定Python D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe）:
+
+- **PASS**: 関連テスト22件。新規の行番号ドラッグテスト7件で、上下ドラッグ、範囲反転・縮小、ボタン解放後の固定、折り返し・空行・最終行・絵文字、端でのスクロール、コピー／削除／Undo／Redo、本文変更後の起点解除を確認。既存の単クリック・行番号非表示時の行頭クリック・矩形選択も回帰確認。
+- **PASS**: 現行tests/の全体検証1575 passed / 4 skipped / 2 deselected。除外は前項までで失敗を確認した既存のPowerShell stderr文字コード問題2件。今回は同2件のコードを変更していない。
+- **PASS**: Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。
+- **UNVERIFIED**: Windows実画面での実マウスの捕捉／ウィンドウ外ドラッグ、IME／非標準DPIでのこの操作、配布EXE。テストはoffscreenのQtマウスイベントで検証。EXEビルド・バージョン番号変更・Git commit/push・公開は行っていない。
