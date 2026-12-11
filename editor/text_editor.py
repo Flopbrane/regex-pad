@@ -42,8 +42,10 @@ from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 from editor.edit_mode import HTML_MODES, EditMode
 from editor.inline_color import ColorContext, find_colors
 from editor.javascript_syntax import JavaScriptState, javascript_spans
+from editor.json_syntax import JsonState, json_syntax_spans
 from editor.line_number_area import LineNumberArea
 from editor.search_marker_area import SearchMarkerArea
+from editor.syntax_colors import normalize_syntax_profiles, syntax_palette
 from search.search_engine import SearchMatch
 
 
@@ -61,6 +63,14 @@ class InlineColorData(QTextBlockUserData):
         """行内で検出した色コードとQtの文字位置を保持する。"""
         super().__init__()
         self.colors = colors
+
+
+class JsonBlockData(QTextBlockUserData):
+    """Only the current block's JSON state; no historical state cache."""
+
+    def __init__(self, state: JsonState) -> None:
+        super().__init__()
+        self.state = state
 
 
 class HtmlSyntaxHighlighter(QSyntaxHighlighter):
@@ -82,6 +92,10 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         self.javascript = False
         self.inline_color_enabled = False
         self.stylesheet = False
+        self.json_mode = False
+        self.syntax_profile = "standard"
+        self.json_formats: dict[str, QTextCharFormat] = {}
+        self._json_generation = 0
         self.tag_format = QTextCharFormat()
         self.tag_format.setForeground(QColor("#0b5cad"))
         self.comment_format = QTextCharFormat()
@@ -95,6 +109,30 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         dark = QColor(color_code).lightness() < 128
         self.string_format.setForeground(QColor("#a5d6a7" if dark else "#17663e"))
         self.number_format.setForeground(QColor("#ffcc80" if dark else "#8b4500"))
+        self.json_formats = {}
+        for role, value in syntax_palette(self.syntax_profile, color_code).items():
+            char_format = QTextCharFormat()
+            char_format.setForeground(QColor(value))
+            self.json_formats[role] = char_format
+
+    def _highlight_json(self, text: str) -> None:
+        """Propagate only when container state changes, with bounded per-block data."""
+        previous_data = self.currentBlock().previous().userData()
+        state = previous_data.state if isinstance(previous_data, JsonBlockData) else ()
+        spans, state = json_syntax_spans(text, state)
+        old_data = self.currentBlockUserData()
+        if isinstance(old_data, JsonBlockData) and old_data.state == state:
+            identifier = self.currentBlockState()
+        else:
+            self._json_generation = self._json_generation % (2**31 - 2) + 1
+            identifier = self._json_generation
+            self.setCurrentBlockUserData(JsonBlockData(state))
+        self.setCurrentBlockState(identifier)
+        offsets = [0]
+        for character in text:
+            offsets.append(offsets[-1] + (2 if ord(character) > 0xffff else 1))
+        for start, end, role in spans:
+            self.setFormat(offsets[start], offsets[end] - offsets[start], self.json_formats[role])
 
     def set_tag_color(self, color_code: str) -> None:
         """HTMLタグの色を設定するメソッド"""
@@ -118,6 +156,14 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
     def highlightBlock(self, text: str) -> None:  # pylint: disable=invalid-name
         """HTMLの色付けと、色見本用の表示幅を更新する。"""
         previous = max(self.previousBlockState(), 0)
+        if (self.json_mode or self.javascript) and self.syntax_profile == "off":
+            self.setCurrentBlockState(0)
+            if self.currentBlockUserData() is not None:
+                self.setCurrentBlockUserData(None)  # pyright: ignore[reportArgumentType]
+            return
+        if self.json_mode:
+            self._highlight_json(text)
+            return
         if self.javascript:
             self._highlight_javascript(text, previous)
             return
@@ -166,6 +212,8 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
             "keyword": self.tag_format, "literal": self.number_format, "number": self.number_format,
             "comment": self.comment_format, "string": self.string_format,
         }
+        if self.syntax_profile == "vivid":
+            formats = self.json_formats
         for start, end, category in spans:
             self.setFormat(offsets[start], offsets[end] - offsets[start], formats[category])
 
@@ -268,6 +316,8 @@ class TextEditor(QPlainTextEdit):
         self.html_tag_color = "#0b5cad"
         self.wordpress_core_block_color = "#667085"
         self.html_highlighter = HtmlSyntaxHighlighter(self.document())
+        self.syntax_profiles: dict[str, str] = {}
+        self.syntax_mode = EditMode.WORDPRESS
 
         self.setFont(QFont("Consolas", 11))
         self._apply_editor_colors()
@@ -317,6 +367,16 @@ class TextEditor(QPlainTextEdit):
         self._apply_editor_colors()
         self.html_highlighter.set_tag_color(self.html_tag_color)
         self.html_highlighter.set_core_block_color(self.wordpress_core_block_color)
+        self._refresh_syntax_colors()
+
+    def set_syntax_profiles(self, profiles: dict[str, str]) -> None:
+        self.syntax_profiles = normalize_syntax_profiles(profiles)
+        self._refresh_syntax_colors()
+
+    def _refresh_syntax_colors(self) -> None:
+        self.html_highlighter.syntax_profile = self.syntax_profiles.get(self.syntax_mode.value, "standard")
+        self.html_highlighter.set_script_background(self.editor_background_color)
+        self.html_highlighter.rehighlight()
 
     def _apply_editor_colors(self) -> None:
         """エディタの背景色とテキスト色を適用するヘルパーメソッド"""
@@ -537,13 +597,14 @@ class TextEditor(QPlainTextEdit):
     def set_edit_mode(self, mode: EditMode, show_swatches: bool) -> None:
         """タブの言語に合う色付けと色見本を一度に反映する。"""
         highlighter = self.html_highlighter
-        current = (highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled)
+        current = (highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled, highlighter.json_mode)
         target = (mode in HTML_MODES, mode is EditMode.JAVASCRIPT, mode is EditMode.CSS,
-                  show_swatches and (mode in HTML_MODES or mode is EditMode.CSS))
-        if current == target:
+                  show_swatches and (mode in HTML_MODES or mode is EditMode.CSS), mode is EditMode.JSON)
+        if current == target and self.syntax_mode is mode:
             return
-        highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled = target
-        highlighter.rehighlight()
+        highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled, highlighter.json_mode = target
+        self.syntax_mode = mode
+        self._refresh_syntax_colors()
         self.viewport().update()
 
     def set_inline_color_preview(self, enabled: bool, *, stylesheet: bool) -> None:

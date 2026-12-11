@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from editor.syntax_colors import normalize_syntax_profiles
 from links.classifier import SiteDomainPolicy
 
 
@@ -67,6 +68,7 @@ class EditorSettings:
     link_settings_error: str = ""
     link_warn_external_target: bool = False
     wp_converter_executable: str = ""
+    syntax_color_profiles: dict[str, str] = field(default_factory=dict)
 
 
 class SettingsManager:
@@ -91,6 +93,7 @@ class SettingsManager:
 
         link_domains, link_error = _link_domains(load_data)
         return EditorSettings(
+            syntax_color_profiles=normalize_syntax_profiles(load_data.get("syntax_color_profiles")),
             link_site_domains=link_domains,
             link_include_subdomains=_setting_bool(load_data, "link_include_subdomains", False),
             link_settings_error=link_error,
@@ -252,10 +255,12 @@ class SettingsManager:
         link_settings_error: str = "",
         link_warn_external_target: bool = False,
         wp_converter_executable: str = "",
+        syntax_color_profiles: dict[str, str] | None = None,
     ) -> None:
         """現在のエディター設定をJSONへ保存する。"""
         policy = SiteDomainPolicy(link_site_domains, link_include_subdomains)
         save_data = {
+            "syntax_color_profiles": normalize_syntax_profiles(syntax_color_profiles),
             "link_site_domains": list(policy.domains),
             "link_include_subdomains": policy.include_subdomains,
             "link_settings_error": link_settings_error,

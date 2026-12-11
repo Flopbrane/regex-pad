@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from dialogs.syntax_colors_widget import SyntaxColorsWidget
 from editor.tag_insert import wordpress_mode_label_keys
 from localization.translator import Translator
 from portable_runtime import app_base_dir
@@ -148,6 +149,7 @@ class OptionsDialogValues:
     frame_background_color: str
     frame_text_color: str
     wp_converter_executable: str
+    syntax_color_profiles: dict[str, str]
 
 
 class OptionsDialog(QDialog):
@@ -241,6 +243,7 @@ class OptionsDialog(QDialog):
         )
 
         self.restore_defaults_button = QPushButton(self)
+        self.syntax_colors_widget = SyntaxColorsWidget(self.translator, self)
         self.restore_defaults_button.setAutoDefault(False)
         self._create_tabs()
         self._connect_signals()
@@ -263,9 +266,11 @@ class OptionsDialog(QDialog):
                 "options.tab.font",
                 "options.tab.colors",
                 "options.tab.search",
+                "options.tab.syntax_colors",
             )
         ):
             self.tabs.setTabText(index, self.translator.text(key))
+        self.syntax_colors_widget.apply_language()
 
         self.line_numbers_checkbox.setText(
             self.translator.text("options.item.line_numbers")
@@ -336,6 +341,7 @@ class OptionsDialog(QDialog):
         self.startup_restore_checkbox.setChecked(settings.startup_restore_enabled)
         self.show_full_path_checkbox.setChecked(settings.show_full_path_in_title)
         self.inline_color_preview_checkbox.setChecked(settings.inline_color_preview_enabled)
+        self.syntax_colors_widget.set_profiles(settings.syntax_color_profiles)
         self._set_language_combo(settings.language_code)
         self._set_preset_combo(
             self.default_encoding_combo,
@@ -457,6 +463,7 @@ class OptionsDialog(QDialog):
     def values(self) -> OptionsDialogValues:
         """編集後の値を入力欄から集める。"""
         return OptionsDialogValues(
+            syntax_color_profiles=self.syntax_colors_widget.profiles(),
             wp_converter_executable=self.wp_converter_path_edit.text().strip(),
             word_wrap_enabled=self.word_wrap_checkbox.isChecked(),
             line_numbers_enabled=self.line_numbers_checkbox.isChecked(),
@@ -539,6 +546,7 @@ class OptionsDialog(QDialog):
         self.tabs.addTab(self._font_tab(), "")
         self.tabs.addTab(self._colors_tab(), "")
         self.tabs.addTab(self._search_tab(), "")
+        self.tabs.addTab(self.syntax_colors_widget, "")
         self.resize(620, 420)
 
     def _general_tab(self) -> QWidget:

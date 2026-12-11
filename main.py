@@ -357,6 +357,7 @@ class MainWindow(QMainWindow):
         self.tab_width: int = settings.tab_width
         self.editor_theme: str = settings.editor_theme
         self.editor_background_color: str = settings.editor_background_color
+        self.syntax_color_profiles = settings.syntax_color_profiles
         self.editor_text_color: str = settings.editor_text_color
         self.html_tag_color: str = settings.html_tag_color
         self.wordpress_core_block_color: str = settings.wordpress_core_block_color
@@ -989,6 +990,7 @@ class MainWindow(QMainWindow):
             html_tag_color=self.html_tag_color,
             wordpress_core_block_color=self.wordpress_core_block_color,
         )
+        editor.set_syntax_profiles(self.syntax_color_profiles)
         editor.set_fixed_column_wrap_options(
             enabled=self.fixed_column_wrap_enabled,
             column=self.fixed_column_wrap_column,
@@ -1512,6 +1514,7 @@ class MainWindow(QMainWindow):
         self.visible_newlines_enabled = settings.visible_newlines_enabled
         self._apply_visible_whitespace_options_to_all_tabs()
         self.editor_theme = settings.editor_theme
+        self.syntax_color_profiles = settings.syntax_color_profiles
         self.editor_background_color = settings.editor_background_color
         self.editor_text_color = settings.editor_text_color
         self.html_tag_color = settings.html_tag_color
@@ -1566,6 +1569,7 @@ class MainWindow(QMainWindow):
             font_size=self.font_size,
             tab_width=self.tab_width,
             editor_theme=self.editor_theme,
+            syntax_color_profiles=self.syntax_color_profiles,
             editor_background_color=self.editor_background_color,
             editor_text_color=self.editor_text_color,
             html_tag_color=self.html_tag_color,
@@ -2147,6 +2151,7 @@ class MainWindow(QMainWindow):
     def show_options_dialog(self) -> None:
         """エディターとアプリの設定を変更するオプション画面を開く。"""
         settings = EditorSettings(
+            syntax_color_profiles=self.syntax_color_profiles,
             wp_converter_executable=self.wp_converter_executable,
             word_wrap_enabled=self.word_wrap_action.isChecked(),
             line_numbers_enabled=self.line_numbers_action.isChecked(),
@@ -2231,6 +2236,7 @@ class MainWindow(QMainWindow):
         self.font_family = values.font_family
         self.font_size = values.font_size
         self.editor_theme = values.editor_theme
+        self.syntax_color_profiles = values.syntax_color_profiles
         self.editor_background_color = values.editor_background_color
         self.editor_text_color = values.editor_text_color
         self.html_tag_color = values.html_tag_color
@@ -2384,6 +2390,8 @@ class MainWindow(QMainWindow):
                     html_tag_color=self.html_tag_color,
                     wordpress_core_block_color=self.wordpress_core_block_color,
                 )
+                editor.set_syntax_profiles(self.syntax_color_profiles)
+        self.heading_outline.json_panel.refresh_colors()
 
     def _set_editor_tab_width(self, editor: TextEditor) -> None:
         """指定エディターに設定済みのタブ幅を適用する。"""

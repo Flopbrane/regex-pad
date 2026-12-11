@@ -847,3 +847,19 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。Qt offscreenでメイン画面の描画結果を目視確認。物理画面での操作確認ではない。
 - 性能参考（同一ホスト・指定venv・Qt offscreen、ツリー全再構築10回）：43,092文字/1,201項目で中央値21.42ms、最大22.49ms。433,892文字/12,001項目で中央値688.48ms、最大1015.70ms。これを根拠に大文書の自動更新を制限した。最大値は10標本のnearest-rank p95にも相当。純Python解析部分のtracemallocピークはそれぞれ0.42MiB/4.19MiBであり、Qt側を含むプロセスメモリーではない。実入力の遅延や性能向上を示す測定ではない。
 - UNVERIFIED：Windows実画面でのマウス・IME・DPI操作、配布EXE。ビルド、版番号変更、commit/push、リリースは実施していない。既存のローカル変更と両設計書は保持。
+
+
+### JSON構文配色・オプションの言語別配色タブ（2026-12-11 JST）
+
+- ユーザーのキー・値・対応括弧の色分け、およびオプションで言語ごとに配色を選ぶ依頼を実装。
+- 新規ファイル：`editor/json_syntax.py`、`editor/syntax_colors.py`、`dialogs/syntax_colors_widget.py`、`tests/test_syntax_colors.py`。
+- 更新ファイル：`editor/text_editor.py`、`dialogs/json_outline_panel.py`、`dialogs/options_dialog.py`、`settings/settings_manager.py`、`main.py`、`resources/app_text_ja.json`、`resources/app_text_en.json`、`tests/test_options_dialog.py`、`docs_jp/JSON_EDITOR.md`、本記録。
+- JSONのキー・文字列・数値・真偽値/null・区切り記号を色分け。対応する {} / [] は階層ごとの6色で表示。エスケープされた引用符と文字列内の括弧を除外。分割されたキーとコロン、複数行の入れ子、閉じ括弧の型不一致を確認。正確な構文検査は既存JSONパネルを使用。
+- Qtのブロック単位で状態を伝播し、直前のコンテナー状態が変わった場合に後続を更新する。状態は現存ブロックのuserdataに保持し、過去の状態キャッシュを蓄積しない。新規タイマー・全文定期スキャン・依存パッケージなし。
+- 「言語別配色」タブは現在JSONとJavaScriptに対応。標準・鮮明・色分けなしを言語別に選択し、背景に合わせて明暗調整。config.jsonのsyntax_color_profilesに保存、再起動・新規タブへ反映。キャンセルとデフォルト復元対応。既存HTML等の色指定は従来の配色タブを維持。
+- 将来の言語IDは設定読込で安全な文字種を検証して保持し、対応言語登録とトークン解析追加でUIを拡張できる構成。未知言語への構文解析を自動生成する機能は未実装。
+- Qtの表示書式・フォント変更でもtextChangedが通知されるため、JSONパネルでは原文が同じなら再解析・ツリー再構築を避け、revisionを同期。これにより配色変更時の選択と未適用の入力を保持。
+- PASS：新規配色テスト10件、JSON編集を含む関連35件。全体 `pytest tests -q --disable-warnings -k "not test_powershell_json_verification_agrees_with_spec_selection or none"` は1610 passed / 4 skipped / 2 deselected（39.91秒）。除外は以前から記録済みのPowerShell検査stderr=Noneの2件。今回はビルド処理を変更していない。
+- PASS：Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。Qt offscreenでJSON本文・ツリーの配色、オプションのタブの描画結果を目視確認。日本語・絵文字のUTF-16範囲、編集後の括弧色伝播、Undo、暗い背景、色分け無効、設定の独立性・保存復元をテスト。
+- UNVERIFIED：物理画面でのマウス/IME/DPI、配布EXE。版番号変更、ビルド、commit/push、公開は行っていない。
+- 今後の検討：ユーザーから言語別の簡易LinterをJSONルールで追加する案が示された。言語固有の構文解析と、ユーザー定義の追加検査ルールを分ける方針を説明。今回、汎用のJSON定義Linterは実装していない。

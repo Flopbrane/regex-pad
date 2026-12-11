@@ -95,6 +95,7 @@ def test_options_dialog_groups_items_by_tabs(app: QApplication) -> None:
         "フォント",
         "配色",
         "検索",
+        "言語別配色",
     ]
     assert dialog.wordpress_mode_combo.count() == 3
     assert dialog.frame_alignment_combo.count() == 3

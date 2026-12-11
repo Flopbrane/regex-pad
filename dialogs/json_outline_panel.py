@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QBrush, QColor, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -26,6 +26,7 @@ from editor.json_structure import (
     format_json,
     parse_json_structure,
 )
+from editor.syntax_colors import syntax_palette
 from editor.text_editor import TextEditor
 
 
@@ -94,6 +95,10 @@ class JsonOutlinePanel(QWidget):
 
     def _source_changed(self) -> None:
         """Large documents refresh only on explicit validation, avoiding edit stalls."""
+        if self.editor is not None and self.editor.toPlainText() == self.source:
+            # Qt also emits textChanged for display formatting/font changes.
+            self.revision = self.editor.document().revision()
+            return
         if self.editor is not None and self.editor.document().characterCount() > 100_000:
             self.structure = None
             self.tree.clear()
@@ -157,7 +162,18 @@ class JsonOutlinePanel(QWidget):
                 self.tree.setCurrentItem(item)
 
         add(self.structure.root, self.tree)
+        self.refresh_colors()
         self.tree.resizeColumnToContents(0)
+
+    def refresh_colors(self) -> None:
+        """Recolor the tree without reparsing or altering its selection or draft."""
+        profile = self.editor.syntax_profiles.get("json", "standard") if self.editor is not None else "standard"
+        colors = syntax_palette(profile, self.tree.palette().base().color().name())
+        for item, node in self.nodes.items():
+            role = {"boolean": "literal", "null": "literal", "object": "punctuation", "array": "punctuation"}.get(node.kind, node.kind)
+            item.setForeground(0, QBrush() if profile == "off" else QBrush(QColor(colors["key"])))
+            for column in (1, 2):
+                item.setForeground(column, QBrush() if profile == "off" else QBrush(QColor(colors[role])))
 
     def _selected(self, item: QTreeWidgetItem | None, _old: QTreeWidgetItem | None) -> None:
         node = self.nodes.get(item) if item is not None else None
