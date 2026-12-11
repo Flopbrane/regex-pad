@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from dialogs.json_outline_panel import JsonOutlinePanel
 from editor.edit_mode import EditMode
 from editor.heading_outline import Heading, HierarchyMode, heading_depth, parse_headings
 from editor.text_editor import TextEditor
@@ -60,6 +61,9 @@ class HeadingOutlineDock(QDockWidget):
         self.tree.itemActivated.connect(self._activate)
         self.tree.itemClicked.connect(self._activate)
         layout.addWidget(self.tree)
+        self.json_panel = JsonOutlinePanel(container)
+        self.json_panel.hide()
+        layout.addWidget(self.json_panel)
         self.setWidget(container)
 
     def apply_language(self, text: Callable[[str], str]) -> None:
@@ -70,18 +74,30 @@ class HeadingOutlineDock(QDockWidget):
         self.refresh_button.setText(text("heading_outline.refresh"))
         self.toc_button.setText(text("toc.create"))
         self.trace_button.setText(text("trace.open"))
+        self.json_panel.apply_language(text)
+        if self.mode is EditMode.JSON:
+            self.setWindowTitle(text("json.title"))
 
     def set_source(self, editor: TextEditor | None, mode: EditMode) -> None:
         """対象タブを切り替え、その文書だけを再解析する。"""
         if editor is self.editor and mode is self.mode:
             return
         self.editor, self.mode = editor, mode
+        is_json = mode is EditMode.JSON
+        for widget in (self.hierarchy, self.refresh_button, self.toc_button, self.trace_button, self.tree):
+            widget.setVisible(not is_json)
+        self.json_panel.setVisible(is_json)
+        self.json_panel.set_source(editor if is_json else None)
+        self.setWindowTitle(self.json_panel.text("json.title" if is_json else "heading_outline.title"))
         self.toc_button.setEnabled(editor is not None and mode in {EditMode.HTML, EditMode.WORDPRESS})
         self.trace_button.setEnabled(editor is not None and mode in {EditMode.HTML, EditMode.WORDPRESS})
         self.refresh()
 
     def refresh(self, _index: int = -1) -> None:
         """現在の本文から一覧を再構築する（本文と変更状態は触らない）。"""
+        if self.mode is EditMode.JSON:
+            self.json_panel.refresh()
+            return
         self.tree.clear()
         self._locations.clear()
         editor: TextEditor | None = self.editor
@@ -118,6 +134,8 @@ class HeadingOutlineDock(QDockWidget):
     def document_changed(self, editor: TextEditor, position: int, removed: int, added: int) -> None:
         """見出しに関係する編集だけ一覧を更新し、通常の入力は再解析しない。"""
         if self.suspend_refresh or editor is not self.editor or not self.isVisible():
+            return
+        if self.mode is EditMode.JSON:
             return
         document: QTextDocument = editor.document()
         if document.blockCount() != self._block_count or removed > 1 or added > 1:

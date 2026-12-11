@@ -1611,7 +1611,9 @@ class MainWindow(QMainWindow):
         self.search_menu.setTitle(self.translator.text("menu.search"))
         self.view_menu.setTitle(self.translator.text("menu.view"))
         self.heading_outline.apply_language(self.translator.text)
-        self.heading_outline.toggleViewAction().setText(self.translator.text("heading_outline.title"))
+        self.heading_outline.toggleViewAction().setText(self.translator.text(
+            "json.title" if self._active_edit_mode() is EditMode.JSON else "heading_outline.title"
+        ))
         self.options_menu.setTitle(self.translator.text("menu.options"))
         self.language_menu.setTitle(self.translator.text("menu.language"))
         self.help_menu.setTitle(self.translator.text("menu.help"))
@@ -1859,6 +1861,10 @@ class MainWindow(QMainWindow):
         if mode is EditMode.TEXT:
             return context_menu
         context_menu.addSeparator()
+        if mode is EditMode.JSON:
+            self.heading_outline.json_panel.add_actions(context_menu)
+            context_menu.addAction(self.heading_outline.toggleViewAction())
+            return context_menu
         if mode is EditMode.CSS:
             css_menu = context_menu.addMenu(self.translator.text("action.css_insert"))
             self._populate_css_insert_menu(css_menu)

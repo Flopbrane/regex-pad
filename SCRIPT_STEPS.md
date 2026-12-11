@@ -815,3 +815,35 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - **PASS**: 現行tests/の全体検証1575 passed / 4 skipped / 2 deselected。除外は前項までで失敗を確認した既存のPowerShell stderr文字コード問題2件。今回は同2件のコードを変更していない。
 - **PASS**: Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。
 - **UNVERIFIED**: Windows実画面での実マウスの捕捉／ウィンドウ外ドラッグ、IME／非標準DPIでのこの操作、配布EXE。テストはoffscreenのQtマウスイベントで検証。EXEビルド・バージョン番号変更・Git commit/push・公開は行っていない。
+
+
+### 23. Ver.1.9.2 GitHub Release公開（2026-12-10 06:32 JST）
+
+ユーザーよりScript版動作テスト・build・build後EXEテストの完了報告とリリース依頼を受領し、公開した。
+
+- 公開URL: https://github.com/Flopbrane/regex-pad/releases/tag/v1.9.2
+- GitHub Release ID 475848815。タグv1.9.2、対象be641fe3d636b467b4cd38762ba93ef065e5ff2a。公開画面のLatest表示と、公開後APIでdraft=false/prerelease=falseを確認。
+- ビルド済みEXE内のアプリコード130モジュールとmodule_cleanerエントリー1件を、対応コミットのソースと比較し一致を確認（co_filenameのみ正規化）。62リソースもソースと一致。
+- ユーザーの元ZIP・元フォルダーを保持。公開用コピーから個人用プリセット・ショートカット・ログ・開発監査等109ファイルを除外し、初期config.json・標準配色・公開情報を同梱した。EXE/DLL/PYD70ファイルのSHA-256は元ZIP・元フォルダー・公開ZIP間で一致。
+- 公開用ZIP、対応コミットのgit archiveを基にしたソースZIP、SHA256SUMS.txtを添付。3点ともGitHub側digestとローカルSHA-256が一致。ZIPのCRCも確認。
+- 公開ZIP: 145252774 bytes / f2d870245f865d431d82e648e11656bddcb38ed3c11b69d1bab4adc113c34a18
+- ソースZIP: 3070513 bytes / b726eeaa343cc2d56ee434a6fad20ff7117059c45c22fca5633fe56c1a4034cd
+- SHA256SUMS.txt: 186 bytes / 82f76e36a24c1e6b55d7ea8cb9d28b51a158db92ca083effbcaa925f970ca4c0
+- リリース本文に表・ルーラー・行番号ドラッグ選択の改善、既存設定との互換性、ユーザーの実機テスト完了報告、前回記録した1575成功・4スキップ・既存問題2件除外の確認範囲を記載。
+- 公開用ファイル・監査資料・公開控えはdist/github_releases/v1.9.2へ保存。今回アプリソース変更・commit/push・EXEの再ビルドはしていない。ソースが変わっていないため自動テストの再実行もしていない。
+
+
+### JSONモード・一般JSON階層エディター（2026-12-11 JST）
+
+- ユーザーの `ADD_JSON_EDITOR_Vre.2.md` に沿った実装依頼を受け、正本 `D:\PC\Python\regex_pad_project` に直接反映。設計書の「実装しない」は今回の明示的な実装依頼で更新された対象範囲として扱った。
+- 変更ファイル：`editor/edit_mode.py`、`editor/json_structure.py`（新規）、`dialogs/json_outline_panel.py`（新規）、`dialogs/heading_outline_dock.py`、`main.py`、`resources/app_text_ja.json`、`resources/app_text_en.json`、`tests/test_json_editor.py`（新規）、`docs_jp/JSON_EDITOR.md`（新規）、本記録。
+- JSONモードと .json の自動判定、左側の見出しパネルとの切り替え、折りたたみツリー、階層パス、本文との移動、JSON用右クリック操作、値の型を保持した範囲編集、明示的な整形を追加。WordPress用の見出し・目次操作は維持。
+- 括弧・カンマ・引用符などの不整合を厳密なJSON構文として検出。行・列、説明、エラー位置への移動を表示。不正JSONや重複キーで誤ってツリー編集・整形しない。本文変更・タブ切り替え時は未適用の値を破棄し再選択する。
+- 原文位置を保持し、値の適用は対象範囲だけをUndo可能な1操作で置換。HTML/CSS文字列のJSONエスケープとHTML実体参照は区別。閲覧だけでは本文・変更状態を変えない。数値表記は整形でも保持。UTF-16と日本語・絵文字を確認。
+- カーソル移動では全文再解析しない。定期タイマーなし。約10万文字超の本文変更ではツリーを無効化し、明示的な検証で再構築。原文100万文字・深さ100段・2万項目を超える場合は理由を表示して本文編集を維持。
+- PASS：指定Python 3.12で関連44件、全体 `pytest tests -q --disable-warnings -k "not test_powershell_json_verification_agrees_with_spec_selection or none"` は1600 passed / 4 skipped / 2 deselected。追加したJSONテスト25件を含む。
+- FAIL（既存）：除外なしの `pytest tests` は1598 passed / 4 skipped / 2 failed（その後、追加テスト2件と大文書制御を確認して上記最終回帰を実行）。失敗は test_build_packaging.py の missing/corrupted で stderr=None を検索する既知のTypeError。今回そのテスト・ビルド処理は変更しない。
+- 補足：最初のルート全体 `pytest` はバックアップフォルダー内の旧テストも収集し、現行UIとの不一致4件で停止（76 passed）。以後は正規の tests/ を対象に検証。
+- PASS：Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。Qt offscreenでメイン画面の描画結果を目視確認。物理画面での操作確認ではない。
+- 性能参考（同一ホスト・指定venv・Qt offscreen、ツリー全再構築10回）：43,092文字/1,201項目で中央値21.42ms、最大22.49ms。433,892文字/12,001項目で中央値688.48ms、最大1015.70ms。これを根拠に大文書の自動更新を制限した。最大値は10標本のnearest-rank p95にも相当。純Python解析部分のtracemallocピークはそれぞれ0.42MiB/4.19MiBであり、Qt側を含むプロセスメモリーではない。実入力の遅延や性能向上を示す測定ではない。
+- UNVERIFIED：Windows実画面でのマウス・IME・DPI操作、配布EXE。ビルド、版番号変更、commit/push、リリースは実施していない。既存のローカル変更と両設計書は保持。

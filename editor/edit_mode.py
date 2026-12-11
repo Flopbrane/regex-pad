@@ -20,6 +20,7 @@ class EditMode(StrEnum):
     CSS = "css"
     MARKDOWN = "markdown"
     JAVASCRIPT = "javascript"
+    JSON = "json"
     TEXT = "text"
 
 
@@ -52,6 +53,7 @@ def resolve_edit_mode(selected: EditMode, file_path: Path | None) -> EditMode:
     if extension in javascript_reference()["extensions"]:
         return EditMode.JAVASCRIPT
     return {
+        ".json": EditMode.JSON,
         ".html": EditMode.HTML, ".htm": EditMode.HTML, ".css": EditMode.CSS,
         ".md": EditMode.MARKDOWN, ".markdown": EditMode.MARKDOWN,
     }.get(extension, EditMode.TEXT)
