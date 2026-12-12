@@ -130,6 +130,8 @@ class OptionsDialogValues:
     font_family: str
     font_size: int
     tab_width: int
+    auto_indent_enabled: bool
+    auto_indent_width: int
     editor_theme: str
     editor_background_color: str
     editor_text_color: str
@@ -186,6 +188,9 @@ class OptionsDialog(QDialog):
         self.startup_restore_checkbox = QCheckBox(self)
         self.show_full_path_checkbox = QCheckBox(self)
         self.inline_color_preview_checkbox = QCheckBox(self)
+        self.auto_indent_checkbox = QCheckBox(self)
+        self.auto_indent_width_spin = QSpinBox(self)
+        self.auto_indent_width_spin.setRange(1, 8)
         self.language_combo = QComboBox(self)
         self.wp_converter_path_edit = QLineEdit(self)
         self.wp_converter_path_button = QPushButton(self)
@@ -296,6 +301,8 @@ class OptionsDialog(QDialog):
             self.translator.text("options.item.show_full_path")
         )
         self.inline_color_preview_checkbox.setText(self.translator.text("options.item.inline_color_preview"))
+        self.auto_indent_checkbox.setText(self.translator.text("indent.enabled"))
+        self.auto_indent_width_spin.setToolTip(self.translator.text("indent.width_hint"))
         self.hover_hints_checkbox.setText(
             self.translator.text("options.hover_hints_enabled")
         )
@@ -341,6 +348,8 @@ class OptionsDialog(QDialog):
         self.startup_restore_checkbox.setChecked(settings.startup_restore_enabled)
         self.show_full_path_checkbox.setChecked(settings.show_full_path_in_title)
         self.inline_color_preview_checkbox.setChecked(settings.inline_color_preview_enabled)
+        self.auto_indent_checkbox.setChecked(settings.auto_indent_enabled)
+        self.auto_indent_width_spin.setValue(settings.auto_indent_width)
         self.syntax_colors_widget.set_profiles(settings.syntax_color_profiles)
         self._set_language_combo(settings.language_code)
         self._set_preset_combo(
@@ -492,6 +501,8 @@ class OptionsDialog(QDialog):
             font_family=self.font_family_combo.currentText(),
             font_size=self.font_size_spin.value(),
             tab_width=self.tab_width_spin.value(),
+            auto_indent_enabled=self.auto_indent_checkbox.isChecked(),
+            auto_indent_width=self.auto_indent_width_spin.value(),
             editor_theme=str(self.editor_theme_combo.currentData()),
             editor_background_color=str(
                 self.editor_background_color_combo.currentData()
@@ -671,6 +682,8 @@ class OptionsDialog(QDialog):
         layout.addRow(self.translator.text("options.font_family"), self.font_family_combo)
         layout.addRow(self.translator.text("options.font_size"), self.font_size_spin)
         layout.addRow(self.translator.text("options.item.tab_width"), self.tab_width_spin)
+        layout.addRow(self.auto_indent_checkbox)
+        layout.addRow(self.translator.text("indent.width"), self.auto_indent_width_spin)
         tab.setLayout(layout)
         return tab
 

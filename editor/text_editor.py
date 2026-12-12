@@ -93,6 +93,7 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         self.inline_color_enabled = False
         self.stylesheet = False
         self.json_mode = False
+        self.jsonl_mode = False
         self.syntax_profile = "standard"
         self.json_formats: dict[str, QTextCharFormat] = {}
         self._json_generation = 0
@@ -118,7 +119,7 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
     def _highlight_json(self, text: str) -> None:
         """Propagate only when container state changes, with bounded per-block data."""
         previous_data = self.currentBlock().previous().userData()
-        state = previous_data.state if isinstance(previous_data, JsonBlockData) else ()
+        state = previous_data.state if isinstance(previous_data, JsonBlockData) and not self.jsonl_mode else ()
         spans, state = json_syntax_spans(text, state)
         old_data = self.currentBlockUserData()
         if isinstance(old_data, JsonBlockData) and old_data.state == state:
@@ -374,7 +375,9 @@ class TextEditor(QPlainTextEdit):
         self._refresh_syntax_colors()
 
     def _refresh_syntax_colors(self) -> None:
-        self.html_highlighter.syntax_profile = self.syntax_profiles.get(self.syntax_mode.value, "standard")
+        self.html_highlighter.syntax_profile = self.syntax_profiles.get(
+            "json" if self.syntax_mode is EditMode.JSONL else self.syntax_mode.value, "standard"
+        )
         self.html_highlighter.set_script_background(self.editor_background_color)
         self.html_highlighter.rehighlight()
 
@@ -599,10 +602,11 @@ class TextEditor(QPlainTextEdit):
         highlighter = self.html_highlighter
         current = (highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled, highlighter.json_mode)
         target = (mode in HTML_MODES, mode is EditMode.JAVASCRIPT, mode is EditMode.CSS,
-                  show_swatches and (mode in HTML_MODES or mode is EditMode.CSS), mode is EditMode.JSON)
+                  show_swatches and (mode in HTML_MODES or mode is EditMode.CSS), mode in {EditMode.JSON, EditMode.JSONL})
         if current == target and self.syntax_mode is mode:
             return
         highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled, highlighter.json_mode = target
+        highlighter.jsonl_mode = mode is EditMode.JSONL
         self.syntax_mode = mode
         self._refresh_syntax_colors()
         self.viewport().update()

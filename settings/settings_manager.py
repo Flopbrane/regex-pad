@@ -42,6 +42,8 @@ class EditorSettings:
     font_family: str = "Consolas"
     font_size: int = 11
     tab_width: int = 4
+    auto_indent_enabled: bool = True
+    auto_indent_width: int = 2
     editor_theme: str = "light"
     editor_background_color: str = "#ffffff"
     editor_text_color: str = "#202124"
@@ -154,6 +156,8 @@ class SettingsManager:
             font_family=_setting_str(load_data, "font_family", "Consolas"),
             font_size=_setting_int_min(load_data, "font_size", 11, minimum=1),
             tab_width=_setting_int_min(load_data, "tab_width", 4, minimum=1),
+            auto_indent_enabled=_setting_bool(load_data, "auto_indent_enabled", True),
+            auto_indent_width=_setting_int_min(load_data, "auto_indent_width", 2, minimum=1, maximum=8),
             editor_theme=_setting_str(load_data, "editor_theme", "light"),
             editor_background_color=_setting_str(
                 load_data, "editor_background_color", "#ffffff"
@@ -229,6 +233,8 @@ class SettingsManager:
         font_family: str = "Consolas",
         font_size: int = 11,
         tab_width: int = 4,
+        auto_indent_enabled: bool = True,
+        auto_indent_width: int = 2,
         editor_theme: str = "light",
         editor_background_color: str = "#ffffff",
         editor_text_color: str = "#202124",
@@ -293,6 +299,8 @@ class SettingsManager:
             "font_family": font_family,
             "font_size": font_size,
             "tab_width": max(1, tab_width),
+            "auto_indent_enabled": auto_indent_enabled,
+            "auto_indent_width": max(1, min(8, auto_indent_width)),
             "editor_theme": editor_theme,
             "editor_background_color": editor_background_color,
             "editor_text_color": editor_text_color,

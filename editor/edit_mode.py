@@ -21,6 +21,7 @@ class EditMode(StrEnum):
     MARKDOWN = "markdown"
     JAVASCRIPT = "javascript"
     JSON = "json"
+    JSONL = "jsonl"
     TEXT = "text"
 
 
@@ -54,6 +55,7 @@ def resolve_edit_mode(selected: EditMode, file_path: Path | None) -> EditMode:
         return EditMode.JAVASCRIPT
     return {
         ".json": EditMode.JSON,
+        ".jsonl": EditMode.JSONL, ".ndjson": EditMode.JSONL,
         ".html": EditMode.HTML, ".htm": EditMode.HTML, ".css": EditMode.CSS,
         ".md": EditMode.MARKDOWN, ".markdown": EditMode.MARKDOWN,
     }.get(extension, EditMode.TEXT)

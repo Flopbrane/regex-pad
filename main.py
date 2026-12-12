@@ -112,6 +112,7 @@ from editor.edit_mode import (
     EditMode,
     resolve_edit_mode,
 )
+from editor.auto_indent import SUPPORTED_INDENT_MODES, IndentError, indentation_edits
 from editor.editor_tab import EditorTab
 from editor.heading_outline import parse_headings
 from editor.paragraph_insert_rules import (
@@ -355,6 +356,8 @@ class MainWindow(QMainWindow):
         self.font_family: str = settings.font_family
         self.font_size: int = settings.font_size
         self.tab_width: int = settings.tab_width
+        self.auto_indent_enabled = settings.auto_indent_enabled
+        self.auto_indent_width = settings.auto_indent_width
         self.editor_theme: str = settings.editor_theme
         self.editor_background_color: str = settings.editor_background_color
         self.syntax_color_profiles = settings.syntax_color_profiles
@@ -726,6 +729,8 @@ class MainWindow(QMainWindow):
         self.options_action = QAction(self)
         self.options_action.setShortcut("Ctrl+,")
         self.options_action.triggered.connect(self.show_options_dialog)
+        self.auto_indent_action = QAction(self)
+        self.auto_indent_action.triggered.connect(self.run_auto_indent)
 
         self.shortcut_settings_action = QAction(self)
         self.shortcut_settings_action.triggered.connect(self.show_shortcut_settings_dialog)
@@ -908,6 +913,8 @@ class MainWindow(QMainWindow):
         self.options_menu.addAction(self.shortcut_settings_action)
         self.wp_converter_action = self.options_menu.addAction("")
         self.wp_converter_action.triggered.connect(self.launch_wp_converter)
+        self.options_menu.addSeparator()
+        self.options_menu.addAction(self.auto_indent_action)
         menu_bar.addMenu(self.options_menu)
 
         self.language_menu = QMenu(self)
@@ -1236,6 +1243,7 @@ class MainWindow(QMainWindow):
             return
         mode = self._active_edit_mode()
         selected = editor.edit_mode_override
+        self.auto_indent_action.setEnabled(self.auto_indent_enabled and mode in SUPPORTED_INDENT_MODES)
         text = self.translator.text
         label = text(f"edit_mode.{mode.value}")
         self.edit_mode_button.setText(text("edit_mode.auto_status", mode=label) if selected is EditMode.AUTO else label)
@@ -1488,6 +1496,8 @@ class MainWindow(QMainWindow):
 
     def _restore_settings(self, settings: EditorSettings) -> None:
         """EditorSettingsからメインウインドウとエディターの設定を復元する。"""
+        self.auto_indent_enabled = settings.auto_indent_enabled
+        self.auto_indent_width = settings.auto_indent_width
         self.line_numbers_action.setChecked(settings.line_numbers_enabled)
         self.word_wrap_action.setChecked(settings.word_wrap_enabled)
         self.ruler_action.setChecked(settings.ruler_enabled)
@@ -1568,6 +1578,8 @@ class MainWindow(QMainWindow):
             font_family=self.font_family,
             font_size=self.font_size,
             tab_width=self.tab_width,
+            auto_indent_enabled=self.auto_indent_enabled,
+            auto_indent_width=self.auto_indent_width,
             editor_theme=self.editor_theme,
             syntax_color_profiles=self.syntax_color_profiles,
             editor_background_color=self.editor_background_color,
@@ -1716,6 +1728,8 @@ class MainWindow(QMainWindow):
         self.line_numbers_action.setText(self.translator.text("action.line_numbers"))
         self.ruler_action.setText(self.translator.text("options.item.ruler"))
         self.options_action.setText(self.translator.text("action.options"))
+        self.auto_indent_action.setText(self.translator.text("indent.run"))
+        self.auto_indent_action.setToolTip(self.translator.text("indent.hint"))
         self.shortcut_settings_action.setText(self.translator.text("shortcut.menu"))
         self.custom_snippet_menu.setTitle(self.translator.text("shortcut.snippets_menu"))
         self.user_help_action.setText(self.translator.text("action.user_help"))
@@ -1865,6 +1879,9 @@ class MainWindow(QMainWindow):
         if mode is EditMode.TEXT:
             return context_menu
         context_menu.addSeparator()
+        if mode is EditMode.JSONL:
+            context_menu.addAction(self.auto_indent_action)
+            return context_menu
         if mode is EditMode.JSON:
             self.heading_outline.json_panel.add_actions(context_menu)
             context_menu.addAction(self.heading_outline.toggleViewAction())
@@ -2148,9 +2165,61 @@ class MainWindow(QMainWindow):
         self.shortcut_settings = dialog.settings
         self._apply_shortcut_settings()
 
+    def run_auto_indent(self) -> None:
+        """Apply a validated plan in one undo transaction; never run on save/typing."""
+        editor = self.editor
+        if not self.auto_indent_enabled or editor.isReadOnly():
+            return
+        source = editor.toPlainText()
+        original = QTextCursor(editor.textCursor())
+        selection = None
+        if original.hasSelection():
+            selection = (editor.cursor_position_to_text_position(original.selectionStart()),
+                         editor.cursor_position_to_text_position(original.selectionEnd()))
+        try:
+            edits = indentation_edits(source, self._active_edit_mode(), self.auto_indent_width, selection)
+        except (IndentError, RecursionError) as error:
+            if isinstance(error, IndentError):
+                position = min(len(source), error.position)
+                detail = self.translator.text(error.key, **error.values)
+            else:
+                position, detail = 0, self.translator.text('indent.limit')
+            cursor = editor.textCursor()
+            cursor.setPosition(editor.text_position_to_cursor_position(position))
+            editor.setTextCursor(cursor)
+            editor.centerCursor()
+            line = source.count('\n', 0, position) + 1
+            column = position - source.rfind('\n', 0, position)
+            QMessageBox.warning(self, self.translator.text('indent.error_title'),
+                                self.translator.text('indent.error', line=line, column=column, detail=detail))
+            return
+        if not edits:
+            self.statusBar().showMessage(self.translator.text('indent.unchanged'), 6000)
+            return
+        positions: dict[int, int] = {}
+        previous = qt_position = 0
+        for boundary in sorted({point for edit in edits for point in (edit.start, edit.end)}):
+            qt_position += len(source[previous:boundary].encode('utf-16-le', errors='surrogatepass')) // 2
+            positions[boundary] = qt_position
+            previous = boundary
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        try:
+            for edit in reversed(edits):
+                cursor.setPosition(positions[edit.start])
+                cursor.setPosition(positions[edit.end], QTextCursor.MoveMode.KeepAnchor)
+                cursor.insertText(edit.replacement)
+        finally:
+            cursor.endEditBlock()
+        editor.setTextCursor(original)
+        editor.setFocus()
+        self.statusBar().showMessage(self.translator.text('indent.done', count=len(edits)), 6000)
+
     def show_options_dialog(self) -> None:
         """エディターとアプリの設定を変更するオプション画面を開く。"""
         settings = EditorSettings(
+            auto_indent_enabled=self.auto_indent_enabled,
+            auto_indent_width=self.auto_indent_width,
             syntax_color_profiles=self.syntax_color_profiles,
             wp_converter_executable=self.wp_converter_executable,
             word_wrap_enabled=self.word_wrap_action.isChecked(),
@@ -2264,6 +2333,9 @@ class MainWindow(QMainWindow):
         self.inline_color_preview_enabled = values.inline_color_preview_enabled
         self._update_window_title()
         self.tab_width = values.tab_width
+        self.auto_indent_enabled = values.auto_indent_enabled
+        self.auto_indent_width = values.auto_indent_width
+        self._update_edit_mode_indicator()
         self.unsaved_backup_manager = UnsavedBackupManager(
             self._unsaved_backup_path()
         )

@@ -863,3 +863,33 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --check。Qt offscreenでJSON本文・ツリーの配色、オプションのタブの描画結果を目視確認。日本語・絵文字のUTF-16範囲、編集後の括弧色伝播、Undo、暗い背景、色分け無効、設定の独立性・保存復元をテスト。
 - UNVERIFIED：物理画面でのマウス/IME/DPI、配布EXE。版番号変更、ビルド、commit/push、公開は行っていない。
 - 今後の検討：ユーザーから言語別の簡易LinterをJSONルールで追加する案が示された。言語固有の構文解析と、ユーザー定義の追加検査ルールを分ける方針を説明。今回、汎用のJSON定義Linterは実装していない。
+
+
+### Ver.1.10.0 GitHub Release公開（2026-12-12 10:24 JST）
+
+- 公開URL: https://github.com/Flopbrane/regex-pad/releases/tag/v1.10.0 。Release ID 479052374、タグv1.10.0、対象9aa70b9955806e774cf4d0dea168500a63f8e3ee。ブラウザーのLatest表示とAPIのdraft=false/prerelease=falseを確認。
+- ユーザーからScript実行確認・再ビルド・ZIP作成の報告と公開依頼を受けて公開。今回ビルド後EXEの実画面テスト結果は未報告としてリリース本文で区別。
+- 元ZIP・元フォルダーを保持。dist/github_releases/v1.10.0の公開用コピーに初期config.json・標準色を同梱し、個人プリセット・ショートカット・ログ・開発記録109ファイルを除外。macro/ と macro/preset_json_files/ の空ディレクトリーを明示同梱し、以前の公開準備で空フォルダーが消えた件に対応。
+- EXE内135アプリモジュールとmodule_cleanerの1モジュールを対象コミットのコードと比較し一致（co_filenameだけ正規化）。62リソースを比較。EXE/DLL/PYD70ファイルは元ZIP・元フォルダー・公開ZIPでSHA-256一致。ZIP CRC、初期設定、マクロ保存先も確認。
+- 本体ZIP 145278166 bytes / SHA-256 d2d32e1d5706a3af9de67c8ec7b0d13d192912c7f57dded02e5ef9af7babf55b。
+- ソースZIP 3090224 bytes / SHA-256 3c687d4506bc05f83ac7fea91eaa510a78cac90a3f05e7fa129f147343c06623。
+- SHA256SUMS.txt 188 bytes / SHA-256 e7a95c1b6a0f553c15d04945f875c33877762c64e2933ff4510bdb4f228f8ec7。
+- 3添付すべてGitHub側digestと最終ローカルSHA-256が一致してから公開。公開後にも3添付と公開状態をAPIで確認し、github-published.jsonに保存。
+- 本文にJSON階層編集・構文配色・言語別配色、サイズ上限と未対応項目、開発時の1610成功/4スキップ/既知2件除外を記載。
+- アプリソース・版番号・ビルド定義は変更せず、commit/push・EXE再ビルドは未実施。ソース変更がないため回帰テストは再実行していない。
+
+
+### 設定メニューからのオートインデント・JSONL対応（2026-12-12 JST）
+
+- ユーザーの字下げ幅・有効無効の設定と設定メニュー最下部への実行入口の依頼を実装し、追加依頼のJSONLも対象にした。正本 D:\PC\Python\regex_pad_project に直接反映。
+- 新規：editor/auto_indent.py、tests/test_auto_indent.py、tests/indent_template_sample.fixture（添付single_before.txtの内容から回帰用として作成）、docs_jp/AUTO_INDENT.md。
+- 更新：main.py、settings/settings_manager.py、dialogs/options_dialog.py、editor/edit_mode.py、editor/json_structure.py、editor/text_editor.py、dialogs/syntax_colors_widget.py、resources/app_text_ja.json、resources/app_text_en.json、本記録。
+- オプションのフォントタブに有効・無効と1～8スペース（初期値2）を追加。TAB表示幅とは別設定。設定メニュー最下部のオートインデント実行は、JSON／JSONL／WordPress HTML／HTMLで使用し、選択時は選択範囲、未選択時は全体を対象にする。Enter・保存時の自動実行は追加していない。
+- WordPress開始・終了ブロックとHTMLラッパーを二重に数えず、属性JSONや本文を再生成せず行頭の空白だけ変更。自己完結ブロック、動的コンテナー、HTML voidタグを考慮。コード・カスタムHTML・空白保持要素や混在テキスト内部は維持。HTML終了タグ省略は未対応。
+- JSONは幅を指定して階層整形し、数値表記と文字列の内容を維持。選択時は完全なJSONノードが対象。重複キー・構文エラーは中止。JSONL/NDJSONは専用モードを追加し、1行1件のまま行内スペースを整形。全行を検証してから適用し、不正な行・空行では行列を表示して変更を中止。文字列のエスケープと数値表記は保持。JSONLの配色はJSON設定を共用。
+- JSONLの左側ツリー、および表示を複数行に展開して保存時に1行化する編集モデルは未実装。ユーザーの「レコード間改行を二重にして表示を階層展開する」案には、改行の削除だけに頼らずレコード境界を保持する表示・保存分離の設計が必要と説明。今回のJSONL保存形式は1行1件のまま。
+- 全体を検証してから範囲編集を1回のUndoにまとめる。Qt UTF-16位置は変更前の原文から境界だけを一度変換し、逆順適用する。構文不整合では本文を変更せず位置へ移動。上限は100万文字、スタック各100段、JSONL 2万件など。
+- PASS：新規テスト33件。添付テンプレートは2スペース時90箇所を変更し、非行頭文字列・行数を保持、再実行は変更なし。保護領域、CRLF、日本語・絵文字、選択範囲、JSONL文字列・指数表記・Unicode行区切り文字、エラー時無変更、Undo/Redo、設定保存復元を検証。
+- PASS：最終全体 `pytest tests -q --disable-warnings -k "not test_powershell_json_verification_agrees_with_spec_selection or none"` は1643 passed / 4 skipped / 2 deselected（44.11秒）。除外は既知のPowerShell stderr=None問題2件。Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --checkも正常。
+- PASS：Qt offscreenで整形後の添付テンプレートと設定画面の描画を目視確認。
+- UNVERIFIED：実画面でのIME・DPI・操作、WordPressへ保存後の再読込と表示検証、配布EXE。版番号変更・ビルド・commit/push・公開は行っていない。既存のリリース記録を保持して追記した。

@@ -29,7 +29,7 @@ class SyntaxColorsWidget(QWidget):
             for profile in SYNTAX_PROFILES:
                 combo.addItem("", profile)
             self.combos[language] = combo
-            layout.addRow("JSON" if language == "json" else "JavaScript", combo)
+            layout.addRow("JSON / JSONL" if language == "json" else "JavaScript", combo)
         self.apply_language()
 
     def apply_language(self) -> None:

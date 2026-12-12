@@ -98,7 +98,7 @@ def parse_json_structure(source: str) -> JsonStructure:
     return JsonStructure(node("$", "$"), duplicates)
 
 
-def format_json(source: str, node: JsonNode, depth: int = 0) -> str:
+def format_json(source: str, node: JsonNode, depth: int = 0, width: int = 2) -> str:
     """Indent containers while preserving every primitive token verbatim."""
     if node.kind not in {"object", "array"}:
         return source[node.start:node.end]
@@ -108,5 +108,5 @@ def format_json(source: str, node: JsonNode, depth: int = 0) -> str:
     rows: list[str] = []
     for child in node.children:
         prefix = json.dumps(child.label, ensure_ascii=False) + ": " if node.kind == "object" else ""
-        rows.append("  " * (depth + 1) + prefix + format_json(source, child, depth + 1))
-    return opening + "\n" + ",\n".join(rows) + "\n" + "  " * depth + closing
+        rows.append(" " * width * (depth + 1) + prefix + format_json(source, child, depth + 1, width))
+    return opening + "\n" + ",\n".join(rows) + "\n" + " " * width * depth + closing
