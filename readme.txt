@@ -145,3 +145,13 @@ THIRD_PARTY_NOTICES.md and LICENSES/ preserve upstream terms, including
 Qt Virtual Keyboard's GPLv3 route and its third-party notices.
 
 I got help from Chat-GPT and Codex.
+
+
+TOC and frame layout policy (2026-12-14)
+--------------------------------------
+Continue using two div layers: the outer container controls frame positioning and outer spacing; the inner frame controls decoration and content alignment.
+The outer text-align positions the frame left/center/right, while the inner text-align: left aligns the text inside it. The repeated property name serves different purposes.
+Apply vertical outer spacing once on the outer container. Keep colors, borders, corner radius, padding, display mode and width settings on the inner frame.
+Retain this two-layer design rather than collapsing it into one div using fit-content/max-width/border-box/auto margins, or switching to Flexbox in this update.
+This policy confirmation requires no additional code changes. Existing articles, settings and user dictionaries are not rewritten. Verify rendering in the actual WordPress theme and rebuilt executable separately.
+Details: docs_jp/CENTERED_FRAMES.md

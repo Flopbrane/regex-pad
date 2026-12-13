@@ -995,3 +995,11 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：関連164件（4.91秒）。全体 `pytest tests -q --disable-warnings --tb=short` は1725 passed（38.80秒）、除外・skipなし。最終Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
 - PASS：変更前コピーとの独立比較で12テンプレートの変更はCSSのみ、本文・プレースホルダー・WordPressコメント・他JSON値は不変。保持対象CSS（色・罫線・padding・幅など）も不変。config.jsonは変更前とSHA-256一致。変更前コピーは一時フォルダー regexpad_frame_simplify_ffeqq_is に保持。
 - 既存の記事や挿入済みの3層HTML、ユーザー辞書は自動変更しない。対象は今後の生成・挿入。UNVERIFIED：実WordPressテーマでの表示、Windows実画面、ビルド後EXE。ビルド・版番号変更・git add/commit/push・公開は行っていない。
+
+
+### 2重div方式を継続する方針の確定（2026-12-14 JST）
+
+- ユーザーが、width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em auto; を部分変更しても期待した効果がなかったと報告し、外側で枠の配置と余白、内側で装飾と本文の配置を受け持つ2重div方式の継続を選択。
+- 方針：外側text-alignは枠の配置（左/中央/右）、内側text-align:leftは本文の左寄せ。上下の外側余白は外側で1回だけ指定。色・罫線・角丸・padding・表示方式・幅は内側で管理し、現在の2層構造を維持する。1つのdivへの統合やFlexboxへの変更は今回採用しない。
+- README.md、README_jp.md、readme.txt、readme_jp.txtと本記録に、日英で同じ方針を追記。製品ルートの説明書が対象で、補助ツール・辞書・ヘルプリソースの専用README、バックアップやビルド済み成果物は変更しない。
+- 今回は文書のみの更新。既存のコード・生成テンプレート・設定・記事・ユーザー辞書は変更しない。既存の記録と説明書の内容を保持し、追記内容のUTF-8読込とgit diff --checkを確認。コードテスト・ビルド・commit/push・公開は実施していない。
