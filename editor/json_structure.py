@@ -110,3 +110,18 @@ def format_json(source: str, node: JsonNode, depth: int = 0, width: int = 2) -> 
         prefix = json.dumps(child.label, ensure_ascii=False) + ": " if node.kind == "object" else ""
         rows.append(" " * width * (depth + 1) + prefix + format_json(source, child, depth + 1, width))
     return opening + "\n" + ",\n".join(rows) + "\n" + " " * width * depth + closing
+
+
+def format_json_inline(source: str) -> str:
+    """Space a validated JSON value on one line without changing its tokens."""
+    tokens = re.finditer(r'"(?:[^"\\]|\\.)*"|[^\s"{},:\[\]]+|[{},:\[\]]', source)
+    parts: list[str] = []
+    previous = ''
+    for match in tokens:
+        token = match[0]
+        if ((token in {'}', ']'} and previous not in {'{', '['})
+                or (token not in {':', ',', '}', ']'} and previous in {'{', '[', ':', ','})):
+            parts.append(' ')
+        parts.append(token)
+        previous = token
+    return ''.join(parts)

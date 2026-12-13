@@ -127,6 +127,56 @@ def test_profiles_roundtrip_validation_and_independent_default(tmp_path: Path) -
     assert EditorSettings().syntax_color_profiles is not EditorSettings().syntax_color_profiles
 
 
+@pytest.mark.parametrize('background', ['#ffffff', '#202124'])
+@pytest.mark.parametrize('profile', ['standard', 'vivid'])
+def test_bracket_palette_is_distinct_and_readable(profile: str, background: str) -> None:
+    from PySide6.QtGui import QColor
+
+    def luminance(value: str) -> float:
+        color_value = QColor(value)
+        components = (color_value.redF(), color_value.greenF(), color_value.blueF())
+        linear = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in components]
+        return sum(weight * part for weight, part in zip((0.2126, 0.7152, 0.0722), linear, strict=True))
+
+    palette = syntax_palette(profile, background)
+    colors = [palette[f'bracket{index}'] for index in range(6)]
+    assert len(set(colors)) == 6
+    other = syntax_palette('vivid' if profile == 'standard' else 'standard', background)
+    assert all(palette[f'bracket{index}'] != other[f'bracket{index}'] for index in range(6))
+    base = luminance(background)
+    for value in colors:
+        foreground = luminance(value)
+        assert (max(base, foreground) + 0.05) / (min(base, foreground) + 0.05) >= 4.5, value
+
+
+@pytest.mark.parametrize('mode', [EditMode.JSON, EditMode.JSONL])
+@pytest.mark.parametrize('profile', ['standard', 'vivid'])
+def test_nested_sibling_pairs_keep_same_level_color_without_editing(
+    app: QApplication, mode: EditMode, profile: str,
+) -> None:
+    editor = TextEditor()
+    record = '{ "emoji": "😀{}", "a": { "child": { "v": 1 } }, "b": { "v": 2 } }'
+    source = record + ('\n' + record if mode is EditMode.JSONL else '')
+    editor.setPlainText(source)
+    editor.document().setModified(False)
+    editor.set_edit_mode(mode, False)
+    editor.set_syntax_profiles({'json': profile})
+    palette = syntax_palette(profile)
+    for line in range(2 if mode is EditMode.JSONL else 1):
+        opening = record.index('{', record.index('"a"'))
+        closing = record.index('}', record.index('"v": 1')) + 2
+        sibling = record.index('{', record.index('"b"'))
+        assert color(editor, line, opening) == color(editor, line, sibling) == palette['bracket1']
+        assert color(editor, line, closing) == palette['bracket1']
+        assert color(editor, line, record.index('{', record.index('"child"'))) == palette['bracket2']
+        assert color(editor, line, 0) == color(editor, line, len(record) - 1) == palette['bracket0']
+    for selected_profile in ('off', 'standard', 'vivid'):
+        editor.set_syntax_profiles({'json': selected_profile})
+        assert editor.toPlainText() == source
+        assert not editor.document().isModified()
+        assert not editor.document().isUndoAvailable()
+
+
 def test_options_keep_cancel_restore_and_future_profiles(app: QApplication) -> None:
     translator = Translator(Path('resources'), 'ja')
     settings = EditorSettings(syntax_color_profiles={'json':'off', 'future':'vivid'})

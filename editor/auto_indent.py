@@ -8,7 +8,12 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 
 from editor.edit_mode import EditMode
-from editor.json_structure import JsonNode, format_json, parse_json_structure
+from editor.json_structure import (
+    JsonNode,
+    format_json,
+    format_json_inline,
+    parse_json_structure,
+)
 from search.html_typo_lint import BLOCK_COMMENT_PATTERN
 
 SUPPORTED_INDENT_MODES = frozenset({EditMode.JSON, EditMode.JSONL, EditMode.WORDPRESS, EditMode.HTML})
@@ -245,12 +250,6 @@ def indentation_edits(
     return edits
 
 
-def _inline_json(source: str) -> str:
-    # The caller has validated syntax; keep every string escape and number token.
-    tokens = re.finditer(r'"(?:[^"\\]|\\.)*"|[^\s"{},:\[\]]+|[{},:\[\]]', source)
-    return ''.join(token[0] + (' ' if token[0] in {':', ','} else '') for token in tokens)
-
-
 def _jsonl_edits(source: str, selection: tuple[int, int] | None) -> list[IndentEdit]:
     edits: list[IndentEdit] = []
     position = 0
@@ -269,7 +268,7 @@ def _jsonl_edits(source: str, selection: tuple[int, int] | None) -> list[IndentE
             if isinstance(error, IndentError):
                 raise
             raise IndentError('indent.json_error', position + getattr(error, 'pos', 0), detail=str(error)) from error
-        replacement = _inline_json(content)
+        replacement = format_json_inline(content)
         if replacement != content and (selection is None or selection[0] <= position and position + len(content) <= selection[1]):
             edits.append(IndentEdit(position, position + len(content), replacement))
         position += len(line)

@@ -738,3 +738,21 @@ can suggest quotes around a JSON string, show a numeric or boolean example,
 compare verified block comment and HTML values, or point out an extra quote
 after a `style` attribute. The hint checks nearby text and leaves the document
 as entered. Use **Grammar Check** for the full document.
+
+
+## JSONL spacing and conversion
+
+In JSONL mode, **Options → Run Auto Indent** keeps one record per line and
+spaces nested values like `{ "key": { "child": { "value": 1 } } }`.
+Strings, escapes and number spellings are preserved. JSON and JSONL brackets
+use six distinct colors by depth, with the same color for matching/sibling
+brackets. Choose Standard or Vivid under Options → Syntax Colors → JSON.
+
+In JSON or JSONL mode, use **Options → Convert JSON / expanded JSON to JSONL…**
+(or the context menu) to review the whole document as one record per complete
+root JSON value. A root array stays one record. Apply switches to JSONL mode;
+use **Save As** with `.jsonl` or `.ndjson` to keep the original file separately.
+Conversion does not save automatically. Ordinary Save still uses the current
+file path. Cancel and invalid input leave the text unchanged; one Undo restores
+the previous text, while the selected edit mode remains JSONL.
+See the [detailed formatting guide](../docs_jp/AUTO_INDENT.md) for limits and safeguards.

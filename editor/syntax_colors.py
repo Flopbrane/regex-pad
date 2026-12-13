@@ -24,14 +24,16 @@ def syntax_palette(profile: str, background: str = "#ffffff") -> dict[str, str]:
     dark = QColor(background).lightness() < 128
     if dark:
         values = ("#82b1ff", "#a5d6a7", "#ffcc80", "#ce93d8", "#b0bec5", "#ff8a80")
-        brackets = ("#ffd180", "#80deea", "#ce93d8", "#a5d6a7", "#ffab91", "#82b1ff")
+        brackets = ("#ff6b6b", "#40c4ff", "#b2ff59", "#e58cff", "#ffb74d", "#64ffda")
         if profile == "vivid":
             values = ("#80d8ff", "#b9f6ca", "#ffe57f", "#ea80fc", "#cfd8dc", "#ff8a80")
+            brackets = ("#ff5252", "#00b0ff", "#76ff03", "#ea80fc", "#ff9100", "#00e5cf")
     else:
         values = ("#0b5cad", "#17663e", "#8b4500", "#7b1fa2", "#616161", "#b71c1c")
-        brackets = ("#a34b00", "#007587", "#7b1fa2", "#2e7d32", "#b71c1c", "#1565c0")
+        brackets = ("#c62828", "#1565c0", "#2e7d32", "#7b1fa2", "#a34b00", "#00695c")
         if profile == "vivid":
             values = ("#003f9e", "#00612e", "#a23d00", "#8e006e", "#424242", "#c00000")
+            brackets = ("#d00000", "#0047cc", "#007a21", "#9700b3", "#b34d00", "#007477")
     colors: dict[str, str] = dict(zip(("key", "string", "number", "literal", "punctuation", "error"), values, strict=True))
     colors.update({f"bracket{index}": value for index, value in enumerate(brackets)})
     colors["keyword"] = colors["key"]

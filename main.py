@@ -113,6 +113,7 @@ from editor.edit_mode import (
     resolve_edit_mode,
 )
 from editor.auto_indent import SUPPORTED_INDENT_MODES, IndentError, indentation_edits
+from dialogs.jsonl_conversion_dialog import review_jsonl_conversion
 from editor.editor_tab import EditorTab
 from editor.heading_outline import parse_headings
 from editor.frame_layout import frame_outer_style
@@ -732,6 +733,8 @@ class MainWindow(QMainWindow):
         self.options_action.triggered.connect(self.show_options_dialog)
         self.auto_indent_action = QAction(self)
         self.auto_indent_action.triggered.connect(self.run_auto_indent)
+        self.jsonl_convert_action = QAction(self)
+        self.jsonl_convert_action.triggered.connect(self.run_jsonl_conversion)
 
         self.shortcut_settings_action = QAction(self)
         self.shortcut_settings_action.triggered.connect(self.show_shortcut_settings_dialog)
@@ -915,6 +918,7 @@ class MainWindow(QMainWindow):
         self.wp_converter_action = self.options_menu.addAction("")
         self.wp_converter_action.triggered.connect(self.launch_wp_converter)
         self.options_menu.addSeparator()
+        self.options_menu.addAction(self.jsonl_convert_action)
         self.options_menu.addAction(self.auto_indent_action)
         menu_bar.addMenu(self.options_menu)
 
@@ -1245,6 +1249,7 @@ class MainWindow(QMainWindow):
         mode = self._active_edit_mode()
         selected = editor.edit_mode_override
         self.auto_indent_action.setEnabled(self.auto_indent_enabled and mode in SUPPORTED_INDENT_MODES)
+        self.jsonl_convert_action.setEnabled(mode in {EditMode.JSON, EditMode.JSONL})
         text = self.translator.text
         label = text(f"edit_mode.{mode.value}")
         self.edit_mode_button.setText(text("edit_mode.auto_status", mode=label) if selected is EditMode.AUTO else label)
@@ -1731,6 +1736,8 @@ class MainWindow(QMainWindow):
         self.options_action.setText(self.translator.text("action.options"))
         self.auto_indent_action.setText(self.translator.text("indent.run"))
         self.auto_indent_action.setToolTip(self.translator.text("indent.hint"))
+        self.jsonl_convert_action.setText(self.translator.text('jsonl_convert.run'))
+        self.jsonl_convert_action.setToolTip(self.translator.text('jsonl_convert.hint'))
         self.shortcut_settings_action.setText(self.translator.text("shortcut.menu"))
         self.custom_snippet_menu.setTitle(self.translator.text("shortcut.snippets_menu"))
         self.user_help_action.setText(self.translator.text("action.user_help"))
@@ -1881,9 +1888,11 @@ class MainWindow(QMainWindow):
             return context_menu
         context_menu.addSeparator()
         if mode is EditMode.JSONL:
+            context_menu.addAction(self.jsonl_convert_action)
             context_menu.addAction(self.auto_indent_action)
             return context_menu
         if mode is EditMode.JSON:
+            context_menu.addAction(self.jsonl_convert_action)
             self.heading_outline.json_panel.add_actions(context_menu)
             context_menu.addAction(self.heading_outline.toggleViewAction())
             return context_menu
@@ -2165,6 +2174,11 @@ class MainWindow(QMainWindow):
             return
         self.shortcut_settings = dialog.settings
         self._apply_shortcut_settings()
+
+    def run_jsonl_conversion(self) -> None:
+        if self._active_edit_mode() in {EditMode.JSON, EditMode.JSONL}:
+            review_jsonl_conversion(self.editor, self._current_editor, self.translator.text, self,
+                                    lambda: self._set_edit_mode(EditMode.JSONL))
 
     def run_auto_indent(self) -> None:
         """Apply a validated plan in one undo transaction; never run on save/typing."""
@@ -4027,6 +4041,8 @@ class MainWindow(QMainWindow):
             EditMode.HTML: ("html", "htm"),
             EditMode.CSS: ("css",),
             EditMode.JAVASCRIPT: ("js", "mjs", "cjs"),
+            EditMode.JSON: ("json",),
+            EditMode.JSONL: ("jsonl", "ndjson"),
         }
         suffix_by_filter = {
             f"{self.translator.text(f'edit_mode.{mode.value}')} (*.{suffix})": suffix
@@ -4045,6 +4061,12 @@ class MainWindow(QMainWindow):
                  if suffix and name.endswith(f".{suffix}")),
                 all_files,
             )
+        mode = self._active_edit_mode()
+        if mode in {EditMode.JSON, EditMode.JSONL} and (
+            current_path is None or resolve_edit_mode(EditMode.AUTO, current_path) is not mode
+        ):
+            suffix = 'jsonl' if mode is EditMode.JSONL else 'json'
+            initial_filter = next(label for label, value in suffix_by_filter.items() if value == suffix)
         dialog.setNameFilters(list(suffix_by_filter))
         dialog.selectNameFilter(initial_filter)
         dialog.setDefaultSuffix(suffix_by_filter[initial_filter])
@@ -4057,11 +4079,12 @@ class MainWindow(QMainWindow):
         dialog.setFileMode(QFileDialog.FileMode.AnyFile)
         dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
         self._configure_save_file_types(dialog)
-        dialog.selectFile(
-            self.current_save_file_path.name
-            if self.current_save_file_path
-            else self._suggest_unsaved_file_name()
-        )
+        suggested_name = (self.current_save_file_path.name if self.current_save_file_path
+                          else self._suggest_unsaved_file_name())
+        if (self._active_edit_mode() is EditMode.JSONL and self.current_save_file_path is not None
+                and self.current_save_file_path.suffix.lower() not in {'.jsonl', '.ndjson'}):
+            suggested_name = self.current_save_file_path.with_suffix('.jsonl').name
+        dialog.selectFile(suggested_name)
 
         encoding_combo_box = QComboBox(dialog)
         for label, encoding in ENCODING_OPTIONS.items():

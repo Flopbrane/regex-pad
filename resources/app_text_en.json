@@ -1198,5 +1198,11 @@
   "links.help.menu_settings": "Configure own-site hosts and external-link diagnostic preferences.",
   "links.help.menu_create": "Review and insert a link around selected plain text or at the caret.",
   "links.help.menu_bulk": "Review and apply missing external-link attributes as one operation.",
-  "links.help.menu_manage": "Review links, edit their attributes and run explicit HTTP checks."
+  "links.help.menu_manage": "Review links, edit their attributes and run explicit HTTP checks.",
+  "jsonl_convert.run": "Convert JSON / expanded JSON to JSONL…",
+  "jsonl_convert.title": "Convert to JSONL (review)",
+  "jsonl_convert.hint": "Converts each complete JSON value in the entire document into one JSONL record per line. A root array remains one record. Apply switches to JSONL mode. Use Save As with .jsonl or .ndjson; the original file is not saved automatically.",
+  "jsonl_convert.count": "Resulting record count: {count}",
+  "jsonl_convert.separator": "Separate complete JSON values with whitespace or newlines; do not concatenate partial records.",
+  "jsonl_convert.stale": "The document or tab changed during review. Reopen the conversion to review the current source."
 }

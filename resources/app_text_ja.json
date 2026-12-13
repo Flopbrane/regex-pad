@@ -1198,5 +1198,11 @@
   "links.help.menu_settings": "自サイトのホスト名と、外部リンク向けの診断方針を登録します。",
   "links.help.menu_create": "選択したプレーンテキストやカーソル位置に、確認してからリンクを挿入します。",
   "links.help.menu_bulk": "外部リンク属性の不足を調べ、変更前後を確認してからまとめて適用します。",
-  "links.help.menu_manage": "リンク一覧から属性を編集したり、手動でHTTP検査したりできます。"
+  "links.help.menu_manage": "リンク一覧から属性を編集したり、手動でHTTP検査したりできます。",
+  "jsonl_convert.run": "JSON／展開JSONをJSONLに変換…",
+  "jsonl_convert.title": "JSONLへ変換（確認）",
+  "jsonl_convert.hint": "文書全体の各JSONのまとまりを、1行1件のJSONLにまとめます。配列全体は1件のまま保持します。「適用」後はJSONLモードになります。保存は「名前を付けて保存」で.jsonl／.ndjsonを指定してください。元のファイルは自動で上書きしません。",
+  "jsonl_convert.count": "変換後のレコード数：{count}",
+  "jsonl_convert.separator": "JSON同士の間に空白または改行が必要です。JSONの途中でレコードを連結しないでください。",
+  "jsonl_convert.stale": "確認中に文書やタブが変わったため適用しませんでした。もう一度開いて確認してください。"
 }

@@ -908,3 +908,21 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - テストで12テンプレートの中央指定、目次の階層と内部左寄せ、初期中央配置、明示left/rightの保持、既存設定の尊重を確認。周辺の段落分割・タグ挿入・WordPress変換・設定テストも回帰対象。
 - UNVERIFIED：実際のおかラボでのテーマCSSを含む描画、配布EXE。補助的なQtWebEngineによる実寸計測を試みたがプロセスが終了コード1で終了し、レイアウト実測は得られていないため合格扱いにしない。Windows実画面・ブラウザーでの最終確認が必要。
 - 既存記事・以前のwp_html・外部アプリの生成物には遡及適用しない。旧configやユーザー辞書の持ち込み時は枠配置と優先辞書を確認する旨を文書化。ビルド・版番号変更・commit/push・公開は行っていない。
+
+
+### JSONLのキー・値の空白整理／括弧配色／展開JSONからの復元（2026-12-13 JST）
+
+- ユーザー選択：JSONLは1行1件を維持。さらに、通常のJSONや改行で展開した複数JSONを1行1件へ戻す独立操作を追加。ルート配列を要素別レコードへ自動分解しない。
+- 正本 D:\PC\Python\regex_pad_project を直接変更。指定Python 3.12で検証。既存の目次・アンカー・Linter・WordPress変換には変更を加えていない。ユーザーの設定、作業中にステージされた変更を保持。
+- JSONL整形：`{ "key": { "child": { "value": 1 } } }` の形へ空白を整理。文字列内容・キーのエスケープ・数値の元表記・レコード間改行・末尾改行を保持。空コンテナーは `{}` / `[]`。行選択・全行検証・1回Undoの既存契約を維持。
+- JSON/JSONL配色：標準・鮮やか、明色/暗色背景それぞれの6階層色を明確化。同階層・対応括弧は同色、内側は別色（6段で循環）。トークン判定方式・本文は変更しない。白と#202124背景で各色コントラスト比4.5以上をテスト。
+- 新操作：設定／JSON・JSONL右クリックの「JSON／展開JSONをJSONLに変換…」。全体を事前検証し、プレビューと件数の確認後に適用。各完全なJSON値を1件とし、区切りの空白・空行を許容。文字列・エスケープ・数値を保持。CRLF/LFと末尾改行を引き継ぐ。
+- 変換の安全対策：不正構文・重複キー・非標準数値・区切りなし連結・100万文字／深さ100／2万レコード超過を拒否。キャンセル・読取専用・確認後の本文/タブ変更では適用しない。本文変更は1回Undo。編集モードのJSONL切替はUndo対象外。
+- 保存：名前を付けて保存にJSON/JSONL/NDJSONを追加。変換した既存JSONは.jsonl名と形式を提案。変換自体は保存せず、元の保存先を変更しない。通常の上書き保存は従来どおり元の保存先を使うため、元ファイルを残す場合は名前を付けて保存が必要。
+- 新規：editor/jsonl_conversion.py、dialogs/jsonl_conversion_dialog.py、tests/test_jsonl_conversion.py。
+- 更新：editor/auto_indent.py、editor/json_structure.py、editor/syntax_colors.py、main.py、resources/app_text_ja.json、resources/app_text_en.json、tests/test_auto_indent.py、tests/test_syntax_colors.py、docs_jp/AUTO_INDENT.md、README.md、README_jp.md、docs/HOW_TO_USE.md、docs_jp/HOW_TO_USE_jp.md、本記録。
+- PASS：関連92件（1.96秒）。全体 `pytest tests -q --disable-warnings --tb=short` は1702 passed（39.07秒）、除外・skipなし。全体Ruff成功、Pyright 0 errors / 0 warnings。git diff --check成功。日本語/英語リソースはJSON読込成功、既存の全翻訳値を保持。
+- PASS：実ファイルへのJSONL保存・再読込（LF/CRLF、末尾改行有無）、変換の配列保持・複数レコード・異常時無変更・プレビューキャンセル・古い対象拒否・Save As・Undo/Redoを自動検証。
+- PASS：config.jsonのSHA-256は作業前と一致。変更前コピーは一時フォルダー regexpad_jsonl_pairs_7lp35kz4 に保持。Qt offscreenで明色/暗色の描画画像を確認（実画面での操作確認ではない）。
+- UNVERIFIED：Windows実画面のマウス操作・IME・DPI、ビルド後EXE。ビルド・版番号変更・commit/push・リリースは実施していない。
+- 次段階：ユーザーがソース実行で確認後、必要に応じてユーザー側でEXEをビルドし、保存・再読込・配色を確認。JSONL専用ツリーや配列の複数レコード分割は今回の対象外。

@@ -365,3 +365,21 @@ The published Git tags identify Ver.1.0.0.
 | Ver.1.6.1 | Added editorial policy checks, article templates, the Markdown marker menu for wp-conv, WordPress HTML replacement templates, and configurable Paragraph Split shortcuts. Fixed regex replacement preview and context, and hardened file saving and recovery. |
 | Ver.1.7.0 (source; build pending) | Added a heading outline and configurable TOC with blank-line insertion, ID/anchor synchronization, colors, and per-heading depth. Added a separate source-linked quick rendering trace with live edits and ID/href/anchor reference information. Packaged EXE and WordPress site acceptance remain unverified. |
 | Ver.1.8.0 (source; build pending) | Added styled Markdown table conversion to a WordPress Custom HTML block and a manual-refresh Markdown viewer. Preserved `<br><br>` when inserting paragraph frames. Generated TOCs and the manual TOC frame use framed HTML link lines with `span` indentation. EXE and WordPress site acceptance remain unverified. |
+
+
+## JSONL spacing and conversion
+
+In JSONL mode, **Options → Run Auto Indent** keeps one record per line and
+spaces nested values like `{ "key": { "child": { "value": 1 } } }`.
+Strings, escapes and number spellings are preserved. JSON and JSONL brackets
+use six distinct colors by depth, with the same color for matching/sibling
+brackets. Choose Standard or Vivid under Options → Syntax Colors → JSON.
+
+In JSON or JSONL mode, use **Options → Convert JSON / expanded JSON to JSONL…**
+(or the context menu) to review the whole document as one record per complete
+root JSON value. A root array stays one record. Apply switches to JSONL mode;
+use **Save As** with `.jsonl` or `.ndjson` to keep the original file separately.
+Conversion does not save automatically. Ordinary Save still uses the current
+file path. Cancel and invalid input leave the text unchanged; one Undo restores
+the previous text, while the selected edit mode remains JSONL.
+See the [detailed formatting guide](docs_jp/AUTO_INDENT.md) for limits and safeguards.
