@@ -926,3 +926,22 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：config.jsonのSHA-256は作業前と一致。変更前コピーは一時フォルダー regexpad_jsonl_pairs_7lp35kz4 に保持。Qt offscreenで明色/暗色の描画画像を確認（実画面での操作確認ではない）。
 - UNVERIFIED：Windows実画面のマウス操作・IME・DPI、ビルド後EXE。ビルド・版番号変更・commit/push・リリースは実施していない。
 - 次段階：ユーザーがソース実行で確認後、必要に応じてユーザー側でEXEをビルドし、保存・再読込・配色を確認。JSONL専用ツリーや配列の複数レコード分割は今回の対象外。
+
+
+### 正規表現ヘルプの実用表・OR/文書AND・単語全体・除外（2026-12-13 JST）
+
+- ユーザー依頼：検索だけの例にも汎用的な置換文字列と置換結果を用意し、検索側と置換側の書き方・除外・単語全体を説明。追加指定の文書全体ANDと「- 」→「・」も収録。
+- 正本 D:\PC\Python\regex_pad_project へ直接反映。作業開始時のgit状態はクリーン。既存の検索・置換エンジン、目次・Linter・変換処理は変更しない。指定のPython 3.12を使用。
+- resources/regex_help_en.json、regex_help_ja.json：日英各36例を71例へ拡充。6区分に整理し、従来の検索のみ18例にも [\g<0>] 等と実結果を追加。空欄は削除とUnicode正規化の用途に限定し、画面で理由を明記。既存例に必要設定と除外値を追加。
+- 検索/置換の違い：\d、\1、\g<0>、\g<1>、名前参照、$1/${name}/$$、改行/タブ、括弧がない参照エラー、/1の文字どおりの扱いを説明。バックスラッシュがフォントにより円記号形になることも説明。
+- OR：正規表現ONの半角 | と、全角 ｜・正規表現OFFの半角 |・エスケープした \| を比較。入力を勝手に書き換えず、実際の動作を案内。
+- AND：ユーザー選択に合わせ、文書全体で2つの語が改行・出現順を問わず存在する先読み式を収録。片方なし／NOT併用も結果付き。文書全体が一致・置換の対象であること、選択/表示範囲内をOFFにすること、まず検索/プレビューで確認することを明記。独自AND構文や暗黙の全角変換は導入していない。
+- 単語全体：OFF/ONを対比。cat/cats/scatter/cat_1、日本語の猫/猫です/黒猫、正規表現の選択肢の例を収録。Unicode境界であり日本語の形態素解析ではない点、記号変換ではOFFにする点を説明。
+- 除外8例：文字どおり・引用符・タグ属性・複数行コード・タグ後改行・一部重複による一致全体の保護・単語全体設定との関係・ゼロ幅が保護にならないことを説明。簡単な引用符/HTML式の適用限界も明記。
+- 実務例：「- 」（半角ハイフン＋空白）→「・」を全出現箇所で行う正規表現OFFの例と、^([ \t]*)- / \g<1>・で行頭だけを変え字下げ・文中ハイフンを保持する例を追加。両方とも単語全体OFF。
+- dialogs/regex_help_dialog.py：除外・必要設定列、区分フィルター、選択行の詳細、置換/除外の生の値をコピーするボタン、空欄理由ラベル、列幅上限とホバーヘルプ。ダブルクリック/挿入は従来どおり検索式だけ。本文や検索設定は自動変更しない。
+- テスト更新：tests/test_regex_help_content.py、tests/test_regex_help_dialog.py。日英全例の実SearchEngine結果、意図したエラー、日英の対応、OR/AND/単語全体/箇条書き、表示・フィルター・言語切替・空欄の生値コピーを検証。
+- 文書：docs/REGEX_SEARCH_REPLACE.md、docs_jp/REGEX_SEARCH_REPLACE.mdを新設。README.md、README_jp.md、docs/HOW_TO_USE.md、docs_jp/HOW_TO_USE_jp.mdから案内。
+- PASS：全体 `pytest tests -q --disable-warnings --tb=short` は1710 passed（39.11秒）、除外・skipなし。その後の詳細表示の簡略化について関連101件を再実行し成功（1.05秒）。最終Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
+- PASS：Qt offscreenで日本語フィルター/箇条書き例の描画画像を確認。config.jsonは変更前とSHA-256一致。変更前コピーは一時フォルダー regexpad_regex_help_vpg6kyjn に保持。
+- UNVERIFIED：Windows実画面でのマウス/IME/DPI・配布EXE。ビルド、版番号変更、git add/commit/push、公開は実施していない。

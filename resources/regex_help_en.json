@@ -2,200 +2,542 @@
   {
     "section": "Search: basics",
     "topic": "Literal text",
-    "explanation": "Searches for the written characters.",
+    "explanation": "Searches for the written characters. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "cat",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "a cat",
     "match": "cat",
-    "result": "",
-    "mode": "search"
+    "result": "a [cat]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "Start of each line",
-    "explanation": "With regex on, ^ means the start of each line in Regex-Pad.",
+    "explanation": "With regex on, ^ means the start of each line in Regex-Pad. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "^cat",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat\nbig cat",
     "match": "cat (line 1)",
-    "result": "",
-    "mode": "search"
+    "result": "[cat]\nbig cat",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "End of each line",
-    "explanation": "With regex on, $ means the end of each line.",
+    "explanation": "With regex on, $ means the end of each line. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "cat$",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "big cat\ncat nap",
     "match": "cat (line 1)",
-    "result": "",
-    "mode": "search"
+    "result": "big [cat]\ncat nap",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "One digit",
-    "explanation": "\\d finds one digit. In replacement text, \\d cannot reuse it.",
+    "explanation": "\\d finds one digit. In replacement text, \\d cannot reuse it. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\d",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "A12",
     "match": "1, 2",
-    "result": "",
-    "mode": "search"
+    "result": "A[1][2]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "One whitespace character",
-    "explanation": "Matches a space, tab, or newline. Use [ \\t] if you do not want newlines.",
+    "explanation": "Matches a space, tab, or newline. Use [ \\t] if you do not want newlines. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\s",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "A B",
     "match": "space",
-    "result": "",
-    "mode": "search"
+    "result": "A[ ]B",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "Any character except newline",
-    "explanation": "A dot matches one character other than a newline.",
+    "explanation": "A dot matches one character other than a newline. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "a.c",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "abc\na-c",
     "match": "abc, a-c",
-    "result": "",
-    "mode": "search"
+    "result": "[abc]\n[a-c]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "Literal period",
-    "explanation": "Escape . as \\. to search for a period.",
+    "explanation": "Escape . as \\. to search for a period. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\.",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "1. 2",
     "match": ".",
-    "result": "",
-    "mode": "search"
+    "result": "1[.] 2",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "Character class",
-    "explanation": "Matches any one character inside the brackets.",
+    "explanation": "Matches any one character inside the brackets. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "[abc]",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "bag",
     "match": "b, a",
-    "result": "",
-    "mode": "search"
+    "result": "[b][a]g",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: basics",
     "topic": "One or more digits",
-    "explanation": "+ repeats the preceding \\d one or more times.",
+    "explanation": "+ repeats the preceding \\d one or more times. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\d+",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "No. 123",
     "match": "123",
-    "result": "",
-    "mode": "search"
+    "result": "No. [123]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Zero or more",
-    "explanation": "* repeats the preceding b zero or more times.",
+    "explanation": "* repeats the preceding b zero or more times. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "ab*c",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "ac abc abbc",
     "match": "ac, abc, abbc",
-    "result": "",
-    "mode": "search"
+    "result": "[ac] [abc] [abbc]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Optional",
-    "explanation": "? makes the preceding u optional.",
+    "explanation": "? makes the preceding u optional. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "colou?r",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "color colour",
     "match": "color, colour",
-    "result": "",
-    "mode": "search"
+    "result": "[color] [colour]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Exact repeat",
-    "explanation": "{3} repeats the preceding digit exactly three times; it can match inside a longer number.",
+    "explanation": "{3} repeats the preceding digit exactly three times; it can match inside a longer number. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\d{3}",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "12 1234",
     "match": "123",
-    "result": "",
-    "mode": "search"
+    "result": "12 [123]4",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Either alternative",
-    "explanation": "| means OR.",
+    "explanation": "| means OR. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "cat|dog",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat and dog",
     "match": "cat, dog",
-    "result": "",
-    "mode": "search"
+    "result": "[cat] and [dog]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Capture a group",
-    "explanation": "Parentheses store 12 as group 1. Reuse it in replacement text with \\1 or \\g<1>.",
+    "explanation": "Parentheses store 12 as group 1. Reuse it in replacement text with \\1 or \\g<1>. Replacement [\\1] reuses only capture group 1.",
     "search": "(\\d+)\\.",
-    "replacement": "",
+    "replacement": "[\\1]",
     "input": "12. Task",
     "match": "12.",
-    "result": "",
-    "mode": "search"
+    "result": "[12] Task",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Noncapturing group",
-    "explanation": "(?:...) groups alternatives without giving them a group number.",
+    "explanation": "(?:...) groups alternatives without giving them a group number. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "(?:cat|dog)s",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cats dogs",
     "match": "cats, dogs",
-    "result": "",
-    "mode": "search"
+    "result": "[cats] [dogs]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Word boundary",
-    "explanation": "\\b matches a word edge, not a character.",
+    "explanation": "\\b matches a word edge, not a character. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\bcat\\b",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat scatter",
     "match": "cat",
-    "result": "",
-    "mode": "search"
+    "result": "[cat] scatter",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Lookahead",
-    "explanation": "The following s is checked but not included in the match.",
+    "explanation": "The following s is checked but not included in the match. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "cat(?=s)",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cats cat",
     "match": "cat (in cats)",
-    "result": "",
-    "mode": "search"
+    "result": "[cat]s cat",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search: advanced",
     "topic": "Repeat a captured word",
-    "explanation": "In a search pattern, \\1 requires an earlier (...) group and matches its text again.",
+    "explanation": "In a search pattern, \\1 requires an earlier (...) group and matches its text again. Replacement [\\g<0>] brackets each entire match without requiring a capture group.",
     "search": "\\b(\\w+)\\s+\\1\\b",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "go go",
     "match": "go go",
-    "result": "",
-    "mode": "search"
+    "result": "[go go]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Negated character class",
+    "search": "[^0-9]+",
+    "replacement": "[\\g<0>]",
+    "input": "abc12def",
+    "match": "abc, def",
+    "result": "[abc]12[def]",
+    "explanation": "^ inside [] negates the character set; outside [] it means start of line.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Negative lookahead",
+    "search": "cat(?!s)",
+    "replacement": "dog",
+    "input": "cat cats",
+    "match": "cat",
+    "result": "dog cats",
+    "explanation": "Replace cat only when s does not immediately follow.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Lookbehind",
+    "search": "(?<=ID:)\\d+",
+    "replacement": "[\\g<0>]",
+    "input": "ID:12 Ref:34",
+    "match": "12",
+    "result": "ID:[12] Ref:34",
+    "explanation": "ID: must precede the digits, but is not part of the match.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Exclude an entire line in the pattern",
+    "search": "^(?!.*skip).+$",
+    "replacement": "[\\g<0>]",
+    "input": "keep\nskip this\nkeep too",
+    "match": "keep, keep too",
+    "result": "[keep]\nskip this\n[keep too]",
+    "explanation": "The negative lookahead prevents matching lines containing skip. The exclusion field below is a separate way to protect ranges.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "OR with an ASCII bar",
+    "search": "cat|dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat bird dog",
+    "match": "cat, dog",
+    "result": "[cat] bird [dog]",
+    "explanation": "Regex ON: half-width | means either alternative.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "A full-width bar is literal",
+    "search": "cat｜dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat dog cat｜dog",
+    "match": "cat｜dog",
+    "result": "cat dog [cat｜dog]",
+    "explanation": "Full-width ｜ is literal text, not an OR operator. Patterns are never silently rewritten.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Regex OFF: bar is literal",
+    "search": "cat|dog",
+    "replacement": "X",
+    "input": "cat dog cat|dog",
+    "match": "cat|dog",
+    "result": "cat dog X",
+    "explanation": "Enable Regular Expression to interpret | as OR.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Group OR alternatives before a suffix",
+    "search": "(?:cat|dog)s",
+    "replacement": "[\\g<0>]",
+    "input": "cat cats dog dogs",
+    "match": "cats, dogs",
+    "result": "cat [cats] dog [dogs]",
+    "explanation": "Group the alternatives to apply the suffix s to both. cat|dogs means cat OR dogs.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Find a literal ASCII bar",
+    "search": "\\|",
+    "replacement": "/",
+    "input": "cat|dog",
+    "match": "|",
+    "result": "cat/dog",
+    "explanation": "Escape the bar as \\| when you want the character rather than OR.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "AND across the entire document",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "dog\nbird\ncat",
+    "match": "dog\nbird\ncat",
+    "result": "[dog\nbird\ncat]",
+    "explanation": "Both cat and dog must exist anywhere, on any lines and in either order. Two lookaheads implement AND; [\\s\\S] crosses newlines. The entire document is the match, so replacement changes the entire document. Whole word must be OFF. Use Find/Preview before replacement.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Document AND: one term is absent",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "cat\nbird",
+    "match": "(no match)",
+    "result": "cat\nbird",
+    "explanation": "No dog exists, so the pattern matches nothing and Replace All leaves the input unchanged. AND and && are not built-in regex operators.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search: advanced",
+    "topic": "Document AND with a forbidden term",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)(?![\\s\\S]*bird)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "cat\ndog",
+    "match": "cat\ndog",
+    "result": "[cat\ndog]",
+    "explanation": "Require both cat and dog, and forbid bird anywhere. Negative lookahead is NOT; the exclusion field instead protects individual overlapping ranges.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -206,7 +548,14 @@
     "input": "cat",
     "match": "cat",
     "result": "dog",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -217,7 +566,14 @@
     "input": "a cat",
     "match": "cat",
     "result": "a ",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -228,7 +584,14 @@
     "input": "12. Task",
     "match": "12.",
     "result": "## 12. Task",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -239,7 +602,14 @@
     "input": "12. Task",
     "match": "12.",
     "result": "## 12. Task",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -250,7 +620,14 @@
     "input": "A12",
     "match": "12",
     "result": "A[12]",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -261,7 +638,14 @@
     "input": "catdog",
     "match": "cat",
     "result": "cat\ndog",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: basics",
@@ -272,7 +656,14 @@
     "input": "12",
     "match": "12",
     "result": "Error",
-    "mode": "invalid"
+    "mode": "invalid",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: advanced",
@@ -283,7 +674,14 @@
     "input": "Sato,Taro",
     "match": "Sato,Taro",
     "result": "Taro Sato",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: advanced",
@@ -294,7 +692,14 @@
     "input": "Taro",
     "match": "Taro",
     "result": "[Taro]",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: advanced",
@@ -305,7 +710,14 @@
     "input": "cat",
     "match": "cat",
     "result": "\\cat",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Replacement: advanced",
@@ -316,7 +728,122 @@
     "input": "12",
     "match": "12",
     "result": "120",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Dollar capture reference",
+    "search": "(\\w+),(\\w+)",
+    "replacement": "$2 $1",
+    "input": "Sato,Taro",
+    "match": "Sato,Taro",
+    "result": "Taro Sato",
+    "explanation": "Regex-Pad also accepts $1 and $2 in replacement text; these are not search-side backreferences.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Dollar named reference",
+    "search": "(?P<name>\\w+)",
+    "replacement": "[${name}]",
+    "input": "Taro",
+    "match": "Taro",
+    "result": "[Taro]",
+    "explanation": "Regex-Pad accepts ${name} as well as \\g<name> in replacement text.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Literal dollar sign",
+    "search": "(\\d+)",
+    "replacement": "$$$1",
+    "input": "12",
+    "match": "12",
+    "result": "$12",
+    "explanation": "In Regex-Pad replacement text $$ emits one literal dollar sign; $1 reuses group 1.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Slash is not a group reference",
+    "search": "(\\d+)",
+    "replacement": "/1",
+    "input": "12",
+    "match": "12",
+    "result": "/1",
+    "explanation": "Use a backslash: \\1 or \\g<1>. /1 is literal text; do not add /.../ delimiters to search patterns.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Group 1 requires capturing parentheses",
+    "search": "\\d+",
+    "replacement": "\\1",
+    "input": "12",
+    "match": "Error",
+    "result": "Error",
+    "explanation": "No group 1 exists in \\d+. Use (\\d+) with \\1, or use \\g<0> without parentheses.",
+    "mode": "invalid",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Replacement: advanced",
+    "topic": "Insert a tab",
+    "search": ",",
+    "replacement": "\\t",
+    "input": "a,b",
+    "match": ",",
+    "result": "a\tb",
+    "explanation": "With regex on, \\t in replacement text inserts a real tab.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -327,7 +854,14 @@
     "input": "1. Plan\n2. Review",
     "match": "1., 2.",
     "result": "## 1. Plan\n## 2. Review",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -338,7 +872,14 @@
     "input": "2026/9/25",
     "match": "2026/9/25",
     "result": "2026-9-25",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -349,7 +890,14 @@
     "input": "Sato,Taro,Sales",
     "match": "Sato,Taro,Sales",
     "result": "Taro Sato (Sales)",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -360,7 +908,14 @@
     "input": "  memo  ",
     "match": "leading/trailing spaces",
     "result": "memo",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -371,7 +926,14 @@
     "input": "A\n\n\nB",
     "match": "three newlines",
     "result": "A\n\nB",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -382,7 +944,14 @@
     "input": "go go",
     "match": "go go",
     "result": "go",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "Search + replacement examples",
@@ -393,6 +962,319 @@
     "input": "①朝 ②昼 ⑩まとめ",
     "match": "①, ②, ⑩",
     "result": "1朝 2昼 10まとめ",
-    "mode": "normalization"
+    "mode": "normalization",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": true
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Whole word OFF: substrings also match",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat cats scatter cat_1",
+    "match": "cat, cat, cat, cat",
+    "result": "dog dogs sdogter dog_1",
+    "explanation": "Whole word OFF permits matches inside longer words.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Whole word ON: independent word only",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat cats scatter cat_1",
+    "match": "cat",
+    "result": "dog cats scatter cat_1",
+    "explanation": "Whole word ON uses \\b boundaries. Letters, digits and underscore belong to words, so cats and cat_1 are not whole-word cat matches.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Whole word and Japanese",
+    "search": "猫",
+    "replacement": "犬",
+    "input": "猫 猫です 黒猫 (猫)",
+    "match": "猫, 猫",
+    "result": "犬 猫です 黒猫 (犬)",
+    "explanation": "Python Unicode word boundaries are not Japanese morphological analysis: adjacent Japanese letters remain one word. Spaces and parentheses can create boundaries.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Whole word applies to the full regex",
+    "search": "cat|dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat cats dog dog_1",
+    "match": "cat, dog",
+    "result": "[cat] cats [dog] dog_1",
+    "explanation": "Regex-Pad wraps the entire expression in word boundaries. It also applies to both alternatives. Punctuation-only patterns may stop matching; turn the option off for those.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Case-sensitive ON",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "Cat cat CAT",
+    "match": "cat",
+    "result": "Cat dog CAT",
+    "explanation": "Turn Case sensitive ON to replace only matching letter case. The default is OFF; it also affects the exclusion field.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": true,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Regex OFF keeps replacement escapes literal",
+    "search": "cat",
+    "replacement": "\\1",
+    "input": "cat",
+    "match": "cat",
+    "result": "\\1",
+    "explanation": "With regex OFF, \\1 is literal replacement text. Enable regex to use captured groups.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "LF and CRLF line breaks",
+    "search": "\\r?\\n",
+    "replacement": " ",
+    "input": "A\r\nB\nC",
+    "match": "\r\n, \n",
+    "result": "A B C",
+    "explanation": "\\r?\\n matches either CRLF or LF. The result replaces each entire line break with a space.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Replace every \"- \" with \"・\"",
+    "search": "- ",
+    "replacement": "・",
+    "input": "- Plan\ntext - note\n- Review",
+    "match": "- , - , - ",
+    "result": "・Plan\ntext ・note\n・Review",
+    "explanation": "Regex OFF and Whole word OFF: replace the exact half-width hyphen plus one half-width space everywhere, including inside sentences. The space is removed; ・ is U+30FB.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Search + replacement examples",
+    "topic": "Convert only bullet prefixes, preserving indent",
+    "search": "^([ \\t]*)- ",
+    "replacement": "\\g<1>・",
+    "input": "- Plan\ntext - note\n  - Review",
+    "match": "- ,   - ",
+    "result": "・Plan\ntext - note\n  ・Review",
+    "explanation": "Regex ON and Whole word OFF: ^ restricts matches to line starts; group 1 preserves leading spaces/tabs. Only the bullet hyphen and its following single half-width space are replaced. In-sentence hyphens stay unchanged.",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Literal protected text",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat [cat] cat",
+    "match": "cat, cat",
+    "result": "dog [cat] dog",
+    "explanation": "Regex OFF: the exclusion text [cat] protects that literal range; brackets are not a character class. Any search match overlapping it is skipped.",
+    "mode": "replace",
+    "exclusion": "[cat]",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Protect quoted strings",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat \"cat cats\" cat",
+    "match": "cat, cat",
+    "result": "dog \"cat cats\" dog",
+    "explanation": "The exclusion regex protects each complete double-quoted string. It does not handle escaped quotes or multiline strings.",
+    "mode": "replace",
+    "exclusion": "\"[^\"\\r\\n]*\"",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Protect tag attributes",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "<a title=\"cat\">cat</a>",
+    "match": "cat",
+    "result": "<a title=\"cat\">dog</a>",
+    "explanation": "A simple <...> range protects attributes, not the element body. It is an example, not a complete HTML parser.",
+    "mode": "replace",
+    "exclusion": "<[^>]*>",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Protect a multiline code block",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat\n<code>\ncat\n</code>\ncat",
+    "match": "cat, cat",
+    "result": "dog\n<code>\ncat\n</code>\ndog",
+    "explanation": "(?s) lets a dot cross line breaks; *? stops at the first closing code tag. Not suitable for nested code elements.",
+    "mode": "replace",
+    "exclusion": "(?s)<code>.*?</code>",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Protect selected HTML newlines",
+    "search": "\\r?\\n",
+    "replacement": " ",
+    "input": "A\n<br><br>\nB\n",
+    "match": "\n, \n",
+    "result": "A <br><br>\nB ",
+    "explanation": "Exclusion alternatives protect both consecutive br tags and a tag-ending newline. Other newlines are replaced.",
+    "mode": "replace",
+    "exclusion": "<br><br>\\r?\\n|>\\r?\\n",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Any overlap protects the whole match",
+    "search": "abc",
+    "replacement": "X",
+    "input": "abc abc",
+    "match": "(no match after exclusion)",
+    "result": "abc abc",
+    "explanation": "The exclusion b overlaps each abc match, so the entire abc is skipped, not just b.",
+    "mode": "replace",
+    "exclusion": "b",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Whole word does not restrict exclusion",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat scatter cat",
+    "match": "cat, cat",
+    "result": "dog scatter dog",
+    "explanation": "Whole word restricts the search pattern only. The exclusion is still scatter, without added word boundaries.",
+    "mode": "replace",
+    "exclusion": "scatter",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "Exclusion: protect matches",
+    "topic": "Zero-width exclusion protects no characters",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat",
+    "match": "cat",
+    "result": "dog",
+    "explanation": "^ and $ match positions, not character ranges. Zero-width exclusion matches protect nothing; select actual text to protect.",
+    "mode": "replace",
+    "exclusion": "^|$",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   }
 ]

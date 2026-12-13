@@ -2,200 +2,542 @@
   {
     "section": "検索：基本形",
     "topic": "文字そのもの",
-    "explanation": "入力した文字をそのまま探します。",
+    "explanation": "入力した文字をそのまま探します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "cat",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "a cat",
     "match": "cat",
-    "result": "",
-    "mode": "search"
+    "result": "a [cat]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "各行の先頭",
-    "explanation": "正規表現を有効にすると、^ は各行の先頭を表します。",
+    "explanation": "正規表現を有効にすると、^ は各行の先頭を表します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "^cat",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat\nbig cat",
     "match": "cat (line 1)",
-    "result": "",
-    "mode": "search"
+    "result": "[cat]\nbig cat",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "各行の末尾",
-    "explanation": "正規表現を有効にすると、$ は各行の末尾を表します。",
+    "explanation": "正規表現を有効にすると、$ は各行の末尾を表します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "cat$",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "big cat\ncat nap",
     "match": "cat (line 1)",
-    "result": "",
-    "mode": "search"
+    "result": "big [cat]\ncat nap",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "数字1文字",
-    "explanation": "\\d は数字を探す検索記法です。置換欄の \\d では見つけた数字を再利用できません。",
+    "explanation": "\\d は数字を探す検索記法です。置換欄の \\d では見つけた数字を再利用できません。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\d",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "A12",
     "match": "1, 2",
-    "result": "",
-    "mode": "search"
+    "result": "A[1][2]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "空白1文字",
-    "explanation": "半角スペース・タブ・改行などに一致します。改行を除くなら [ \\t] を使います。",
+    "explanation": "半角スペース・タブ・改行などに一致します。改行を除くなら [ \\t] を使います。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\s",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "A B",
     "match": "space",
-    "result": "",
-    "mode": "search"
+    "result": "A[ ]B",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "改行以外の任意の1文字",
-    "explanation": "ドットは改行を除く任意の1文字に一致します。",
+    "explanation": "ドットは改行を除く任意の1文字に一致します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "a.c",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "abc\na-c",
     "match": "abc, a-c",
-    "result": "",
-    "mode": "search"
+    "result": "[abc]\n[a-c]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "ピリオドそのもの",
-    "explanation": "ピリオド自体を探すときは \\. と書きます。",
+    "explanation": "ピリオド自体を探すときは \\. と書きます。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\.",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "1. 2",
     "match": ".",
-    "result": "",
-    "mode": "search"
+    "result": "1[.] 2",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "文字の候補",
-    "explanation": "角括弧内のどれか1文字に一致します。",
+    "explanation": "角括弧内のどれか1文字に一致します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "[abc]",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "bag",
     "match": "b, a",
-    "result": "",
-    "mode": "search"
+    "result": "[b][a]g",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：基本形",
     "topic": "1文字以上の数字",
-    "explanation": "+ は直前の \\d を1回以上繰り返します。",
+    "explanation": "+ は直前の \\d を1回以上繰り返します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\d+",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "No. 123",
     "match": "123",
-    "result": "",
-    "mode": "search"
+    "result": "No. [123]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "0回以上",
-    "explanation": "* は直前の b を0回以上繰り返します。",
+    "explanation": "* は直前の b を0回以上繰り返します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "ab*c",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "ac abc abbc",
     "match": "ac, abc, abbc",
-    "result": "",
-    "mode": "search"
+    "result": "[ac] [abc] [abbc]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "0回または1回",
-    "explanation": "? は直前の u があってもなくても一致します。",
+    "explanation": "? は直前の u があってもなくても一致します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "colou?r",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "color colour",
     "match": "color, colour",
-    "result": "",
-    "mode": "search"
+    "result": "[color] [colour]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "回数を指定",
-    "explanation": "{3} は直前の数字をちょうど3回繰り返します。長い数字の途中にも一致します。",
+    "explanation": "{3} は直前の数字をちょうど3回繰り返します。長い数字の途中にも一致します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\d{3}",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "12 1234",
     "match": "123",
-    "result": "",
-    "mode": "search"
+    "result": "12 [123]4",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "いずれかに一致",
-    "explanation": "| は左右のどちらかに一致します。",
+    "explanation": "| は左右のどちらかに一致します。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "cat|dog",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat and dog",
     "match": "cat, dog",
-    "result": "",
-    "mode": "search"
+    "result": "[cat] and [dog]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "括弧で取り出す",
-    "explanation": "括弧内の 12 をグループ1に保存します。置換欄で \\1 または \\g<1> と書くと再利用できます。",
+    "explanation": "括弧内の 12 をグループ1に保存します。置換欄で \\1 または \\g<1> と書くと再利用できます。 置換例 [\\1] は括弧で保存したグループ1だけを再利用します。",
     "search": "(\\d+)\\.",
-    "replacement": "",
+    "replacement": "[\\1]",
     "input": "12. Task",
     "match": "12.",
-    "result": "",
-    "mode": "search"
+    "result": "[12] Task",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "保存しない括弧",
-    "explanation": "(?:...) は候補をまとめますが、再利用するグループ番号は付けません。",
+    "explanation": "(?:...) は候補をまとめますが、再利用するグループ番号は付けません。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "(?:cat|dog)s",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cats dogs",
     "match": "cats, dogs",
-    "result": "",
-    "mode": "search"
+    "result": "[cats] [dogs]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "単語の境界",
-    "explanation": "\\b は単語の境界位置に一致します。文字自体は選びません。",
+    "explanation": "\\b は単語の境界位置に一致します。文字自体は選びません。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\bcat\\b",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cat scatter",
     "match": "cat",
-    "result": "",
-    "mode": "search"
+    "result": "[cat] scatter",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "先読み",
-    "explanation": "直後の s を確認しますが、s は一致部分に含めません。",
+    "explanation": "直後の s を確認しますが、s は一致部分に含めません。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "cat(?=s)",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "cats cat",
     "match": "cat (in cats)",
-    "result": "",
-    "mode": "search"
+    "result": "[cat]s cat",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索：応用形",
     "topic": "検索側で同じ語を再利用",
-    "explanation": "検索欄の \\1 は前の (...) で保存した文字列ともう一度一致させます。",
+    "explanation": "検索欄の \\1 は前の (...) で保存した文字列ともう一度一致させます。 置換例は [\\g<0>] で一致全体を角括弧で囲みます。\\1 は検索側の (...) が必要ですが、\\g<0> は不要です。",
     "search": "\\b(\\w+)\\s+\\1\\b",
-    "replacement": "",
+    "replacement": "[\\g<0>]",
     "input": "go go",
     "match": "go go",
-    "result": "",
-    "mode": "search"
+    "result": "[go go]",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "指定文字以外",
+    "search": "[^0-9]+",
+    "replacement": "[\\g<0>]",
+    "input": "abc12def",
+    "match": "abc, def",
+    "result": "[abc]12[def]",
+    "explanation": "[] の先頭の ^ は「この文字以外」。行頭の ^ とは意味が異なります。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "否定先読み",
+    "search": "cat(?!s)",
+    "replacement": "dog",
+    "input": "cat cats",
+    "match": "cat",
+    "result": "dog cats",
+    "explanation": "直後が s ではない cat だけを置換します。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "後読み",
+    "search": "(?<=ID:)\\d+",
+    "replacement": "[\\g<0>]",
+    "input": "ID:12 Ref:34",
+    "match": "12",
+    "result": "ID:[12] Ref:34",
+    "explanation": "直前が ID: の数字だけ。一致部分に ID: 自体は含みません。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "検索式で特定の行を除く",
+    "search": "^(?!.*skip).+$",
+    "replacement": "[\\g<0>]",
+    "input": "keep\nskip this\nkeep too",
+    "match": "keep, keep too",
+    "result": "[keep]\nskip this\n[keep too]",
+    "explanation": "否定先読みで skip を含む行を検索対象にしません。後述の「除外文字列」欄は別の方法で範囲を保護します。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "半角 | によるOR",
+    "search": "cat|dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat bird dog",
+    "match": "cat, dog",
+    "result": "[cat] bird [dog]",
+    "explanation": "正規表現ONで半角 | は「どちらか」です。全角 ｜ とは別の文字です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "全角 ｜ はORではない",
+    "search": "cat｜dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat dog cat｜dog",
+    "match": "cat｜dog",
+    "result": "cat dog [cat｜dog]",
+    "explanation": "全角 ｜ は文字そのものなので cat｜dog という連続した文字列だけに一致します。入力を勝手に半角へ書き換えません。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "正規表現OFFの |",
+    "search": "cat|dog",
+    "replacement": "X",
+    "input": "cat dog cat|dog",
+    "match": "cat|dog",
+    "result": "cat dog X",
+    "explanation": "正規表現OFFでは半角 | も文字そのものです。ORには正規表現ONが必要です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "ORを括弧でまとめる",
+    "search": "(?:cat|dog)s",
+    "replacement": "[\\g<0>]",
+    "input": "cat cats dog dogs",
+    "match": "cats, dogs",
+    "result": "cat [cats] dog [dogs]",
+    "explanation": "末尾の s を両方に付けるには括弧でまとめます。cat|dogs は「cat または dogs」で意味が違います。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "半角 | そのものを検索",
+    "search": "\\|",
+    "replacement": "/",
+    "input": "cat|dog",
+    "match": "|",
+    "result": "cat/dog",
+    "explanation": "正規表現ONで | 自体を探すには \\| と書きます。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "文書全体でAND判定",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "dog\nbird\ncat",
+    "match": "dog\nbird\ncat",
+    "result": "[dog\nbird\ncat]",
+    "explanation": "文書のどこかに cat と dog の両方があれば、行・出現順序を問わず一致します。2つの先読みがAND、[\\s\\S] は改行も含みます。一致範囲は文書全体なので置換も全体に適用します。単語全体はOFFにし、先に検索・プレビューで確認してください。選択/表示範囲内をONにすると「文書全体」ではなく現在の検索範囲内の判定になります。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "文書AND：片方がなければ対象外",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "cat\nbird",
+    "match": "（一致なし）",
+    "result": "cat\nbird",
+    "explanation": "dog がないため一致せず、すべて置換しても入力は変わりません。AND や && を書くだけでAND条件になるわけではありません。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索：応用形",
+    "topic": "文書ANDとNOTの組み合わせ",
+    "search": "\\A(?=[\\s\\S]*cat)(?=[\\s\\S]*dog)(?![\\s\\S]*bird)[\\s\\S]+\\Z",
+    "replacement": "[\\g<0>]",
+    "input": "cat\ndog",
+    "match": "cat\ndog",
+    "result": "[cat\ndog]",
+    "explanation": "cat と dog の両方を含み、bird が文書のどこにもない条件です。否定先読みがNOTです。除外欄は重なる一致を保護する機能なので、文書全体のNOT判定とは区別してください。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -206,7 +548,14 @@
     "input": "cat",
     "match": "cat",
     "result": "dog",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -217,7 +566,14 @@
     "input": "a cat",
     "match": "cat",
     "result": "a ",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -228,7 +584,14 @@
     "input": "12. Task",
     "match": "12.",
     "result": "## 12. Task",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -239,7 +602,14 @@
     "input": "12. Task",
     "match": "12.",
     "result": "## 12. Task",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -250,7 +620,14 @@
     "input": "A12",
     "match": "12",
     "result": "A[12]",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -261,7 +638,14 @@
     "input": "catdog",
     "match": "cat",
     "result": "cat\ndog",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：基本形",
@@ -272,7 +656,14 @@
     "input": "12",
     "match": "12",
     "result": "Error",
-    "mode": "invalid"
+    "mode": "invalid",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：応用形",
@@ -283,7 +674,14 @@
     "input": "Sato,Taro",
     "match": "Sato,Taro",
     "result": "Taro Sato",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：応用形",
@@ -294,7 +692,14 @@
     "input": "Taro",
     "match": "Taro",
     "result": "[Taro]",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：応用形",
@@ -305,7 +710,14 @@
     "input": "cat",
     "match": "cat",
     "result": "\\cat",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "置換：応用形",
@@ -316,7 +728,122 @@
     "input": "12",
     "match": "12",
     "result": "120",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "ドル記号によるグループ参照",
+    "search": "(\\w+),(\\w+)",
+    "replacement": "$2 $1",
+    "input": "Sato,Taro",
+    "match": "Sato,Taro",
+    "result": "Taro Sato",
+    "explanation": "Regex-Padの置換欄では $1・$2 も使用できます。検索側の再参照は \\1 を使います。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "ドル記号による名前参照",
+    "search": "(?P<name>\\w+)",
+    "replacement": "[${name}]",
+    "input": "Taro",
+    "match": "Taro",
+    "result": "[Taro]",
+    "explanation": "置換欄では ${name} と \\g<name> の両方が使えます。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "ドル記号そのもの",
+    "search": "(\\d+)",
+    "replacement": "$$$1",
+    "input": "12",
+    "match": "12",
+    "result": "$12",
+    "explanation": "置換欄の $$ は $ を1文字出力し、$1 はグループ1を再利用します。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "/1 はグループ参照ではない",
+    "search": "(\\d+)",
+    "replacement": "/1",
+    "input": "12",
+    "match": "12",
+    "result": "/1",
+    "explanation": "グループ参照はバックスラッシュの \\1 または \\g<1> です。/1 はそのままの文字です。検索式を /.../ で囲む必要もありません。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "グループ1には保存する括弧が必要",
+    "search": "\\d+",
+    "replacement": "\\1",
+    "input": "12",
+    "match": "Error",
+    "result": "Error",
+    "explanation": "\\d+ だけではグループ1がありません。(\\d+) と \\1 の組み合わせ、または括弧不要の \\g<0> を使います。",
+    "mode": "invalid",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "置換：応用形",
+    "topic": "タブを入れる",
+    "search": ",",
+    "replacement": "\\t",
+    "input": "a,b",
+    "match": ",",
+    "result": "a\tb",
+    "explanation": "正規表現ONの置換欄では \\t は実際のタブになります。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -327,7 +854,14 @@
     "input": "1. Plan\n2. Review",
     "match": "1., 2.",
     "result": "## 1. Plan\n## 2. Review",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -338,7 +872,14 @@
     "input": "2026/9/25",
     "match": "2026/9/25",
     "result": "2026-9-25",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -349,7 +890,14 @@
     "input": "Sato,Taro,Sales",
     "match": "Sato,Taro,Sales",
     "result": "Taro Sato (Sales)",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -360,7 +908,14 @@
     "input": "  memo  ",
     "match": "leading/trailing spaces",
     "result": "memo",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -371,7 +926,14 @@
     "input": "A\n\n\nB",
     "match": "three newlines",
     "result": "A\n\nB",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -382,7 +944,14 @@
     "input": "go go",
     "match": "go go",
     "result": "go",
-    "mode": "replace"
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   },
   {
     "section": "検索と置換の組み合わせ例",
@@ -393,6 +962,319 @@
     "input": "①朝 ②昼 ⑩まとめ",
     "match": "①, ②, ⑩",
     "result": "1朝 2昼 10まとめ",
-    "mode": "normalization"
+    "mode": "normalization",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": true
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "単語全体OFF：部分一致も対象",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat cats scatter cat_1",
+    "match": "cat, cat, cat, cat",
+    "result": "dog dogs sdogter dog_1",
+    "explanation": "「単語全体に一致」OFFでは長い単語の途中も対象です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "単語全体ON：独立した単語だけ",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat cats scatter cat_1",
+    "match": "cat",
+    "result": "dog cats scatter cat_1",
+    "explanation": "「単語全体に一致」ONは \\b の境界を使います。文字・数字・_ は単語の一部なので cats や cat_1 内の cat は対象外です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "単語全体と日本語",
+    "search": "猫",
+    "replacement": "犬",
+    "input": "猫 猫です 黒猫 (猫)",
+    "match": "猫, 猫",
+    "result": "犬 猫です 黒猫 (犬)",
+    "explanation": "日本語も単語文字として扱います。形態素解析ではないため「猫です」「黒猫」内は対象外で、空白や括弧で区切られた「猫」は対象です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "単語全体と正規表現の組み合わせ",
+    "search": "cat|dog",
+    "replacement": "[\\g<0>]",
+    "input": "cat cats dog dog_1",
+    "match": "cat, dog",
+    "result": "[cat] cats [dog] dog_1",
+    "explanation": "式全体の外側を単語境界で囲みます。選択肢の両方に適用します。記号だけの検索などでは一致しなくなるためOFFにしてください。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "大文字小文字を区別ON",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "Cat cat CAT",
+    "match": "cat",
+    "result": "Cat dog CAT",
+    "explanation": "大文字小文字を区別ONで同じ表記だけを対象にします。既定はOFFです。除外欄にも適用されます。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": true,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "正規表現OFFの置換欄",
+    "search": "cat",
+    "replacement": "\\1",
+    "input": "cat",
+    "match": "cat",
+    "result": "\\1",
+    "explanation": "正規表現OFFでは置換欄の \\1 は文字どおりに挿入されます。グループ参照には正規表現ONが必要です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "LF・CRLF両方の改行",
+    "search": "\\r?\\n",
+    "replacement": " ",
+    "input": "A\r\nB\nC",
+    "match": "\r\n, \n",
+    "result": "A B C",
+    "explanation": "\\r?\\n は CRLF と LF の両方に一致します。改行全体を半角空白へ置き換えます。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "実務：すべての「- 」を「・」へ",
+    "search": "- ",
+    "replacement": "・",
+    "input": "- Plan\ntext - note\n- Review",
+    "match": "- , - , - ",
+    "result": "・Plan\ntext ・note\n・Review",
+    "explanation": "正規表現OFF・単語全体OFFで、半角ハイフン＋半角空白1つを「・」へ置換します。文中も対象です。空白は残りません。「・」は中黒（U+30FB）です。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "検索と置換の組み合わせ例",
+    "topic": "実務：行頭の箇条書きだけ「・」へ",
+    "search": "^([ \\t]*)- ",
+    "replacement": "\\g<1>・",
+    "input": "- Plan\ntext - note\n  - Review",
+    "match": "- ,   - ",
+    "result": "・Plan\ntext - note\n  ・Review",
+    "explanation": "正規表現ON・単語全体OFF。^ で各行の先頭に限定し、グループ1で字下げの半角空白・タブを保持します。箇条書きの半角ハイフンと直後の半角空白1つだけを「・」へ変え、文中の - は変えません。",
+    "mode": "replace",
+    "exclusion": "",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "文字どおりの除外範囲",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat [cat] cat",
+    "match": "cat, cat",
+    "result": "dog [cat] dog",
+    "explanation": "正規表現OFFでは [cat] は文字どおりの範囲を保護します。文字クラスにはなりません。その範囲に重なる検索一致は対象外です。",
+    "mode": "replace",
+    "exclusion": "[cat]",
+    "options": {
+      "regular_expression": false,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "引用符の中を保護",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat \"cat cats\" cat",
+    "match": "cat, cat",
+    "result": "dog \"cat cats\" dog",
+    "explanation": "除外の正規表現で二重引用符の範囲を保護します。この簡単な例はエスケープされた引用符や複数行の文字列には未対応です。",
+    "mode": "replace",
+    "exclusion": "\"[^\"\\r\\n]*\"",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "タグ属性を保護",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "<a title=\"cat\">cat</a>",
+    "match": "cat",
+    "result": "<a title=\"cat\">dog</a>",
+    "explanation": "簡単な <...> 範囲で属性を保護し、タグの中身は置換します。完全なHTML解析ではなく、引用符内の > などには注意してください。",
+    "mode": "replace",
+    "exclusion": "<[^>]*>",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "複数行のコード範囲を保護",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat\n<code>\ncat\n</code>\ncat",
+    "match": "cat, cat",
+    "result": "dog\n<code>\ncat\n</code>\ndog",
+    "explanation": "(?s) で改行を含め、*? で最初の終了タグまでを保護します。入れ子のcode要素には対応しません。",
+    "mode": "replace",
+    "exclusion": "(?s)<code>.*?</code>",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "タグ直後の改行を保護",
+    "search": "\\r?\\n",
+    "replacement": " ",
+    "input": "A\n<br><br>\nB\n",
+    "match": "\n, \n",
+    "result": "A <br><br>\nB ",
+    "explanation": "除外の | で連続br直後や > 直後の改行を保護し、それ以外の改行を置換します。",
+    "mode": "replace",
+    "exclusion": "<br><br>\\r?\\n|>\\r?\\n",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "一部が重なれば一致全体を保護",
+    "search": "abc",
+    "replacement": "X",
+    "input": "abc abc",
+    "match": "（除外後は一致なし）",
+    "result": "abc abc",
+    "explanation": "除外 b が各 abc の一部に重なるので、一致 abc 全体を対象外にします。b 以外の部分だけを置換する動作ではありません。",
+    "mode": "replace",
+    "exclusion": "b",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "単語全体設定と除外の関係",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat scatter cat",
+    "match": "cat, cat",
+    "result": "dog scatter dog",
+    "explanation": "「単語全体に一致」は検索式にだけ境界を追加します。除外式には追加しません。この例では除外範囲 scatter をそのまま保護します。",
+    "mode": "replace",
+    "exclusion": "scatter",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": true,
+      "unicode_normalize": false
+    }
+  },
+  {
+    "section": "除外：変更しない範囲",
+    "topic": "位置だけの除外では保護できない",
+    "search": "cat",
+    "replacement": "dog",
+    "input": "cat",
+    "match": "cat",
+    "result": "dog",
+    "explanation": "^ や $ は位置だけで文字範囲がありません。ゼロ幅の除外一致は保護に使えません。除外には実際の文字を含めてください。",
+    "mode": "replace",
+    "exclusion": "^|$",
+    "options": {
+      "regular_expression": true,
+      "case_sensitive": false,
+      "whole_word": false,
+      "unicode_normalize": false
+    }
   }
 ]

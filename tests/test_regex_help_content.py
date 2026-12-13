@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,24 +14,27 @@ from search.search_engine import SearchEngine, SearchOptions
 FIELDS = {
     "section", "topic", "search", "replacement", "input",
     "match", "result", "explanation", "mode",
+    "exclusion", "options",
 }
 SECTIONS_EN = [
     "Search: basics", "Search: advanced", "Replacement: basics",
     "Replacement: advanced", "Search + replacement examples",
+    "Exclusion: protect matches",
 ]
 SECTIONS_JA = [
     "検索：基本形", "検索：応用形", "置換：基本形",
     "置換：応用形", "検索と置換の組み合わせ例",
+    "除外：変更しない範囲",
 ]
 
 
-def load_items(language: str) -> list[dict[str, str]]:
+def load_items(language: str) -> list[dict[str, Any]]:
     """指定された言語の正規表現ヘルプ項目を読み込む。"""
     load_file_path = Path(f"resources/regex_help_{language}.json")
     return json.loads(load_file_path.read_text(encoding="utf-8"))
 
 
-def test_languages_have_matching_examples_and_five_sections() -> None:
+def test_languages_have_matching_examples_and_six_sections() -> None:
     """言語が一致するの例と5つの区分を持つことを確認する。"""
     english_items = load_items("en")
     japanese_items = load_items("ja")
@@ -39,26 +43,68 @@ def test_languages_have_matching_examples_and_five_sections() -> None:
     assert list(dict.fromkeys(item["section"] for item in japanese_items)) == SECTIONS_JA
     for english, japanese in zip(english_items, japanese_items, strict=True):
         assert set(english) == set(japanese) == FIELDS
-        for field in ("search", "replacement", "input", "match", "result", "mode"):
+        for field in ("search", "replacement", "input", "result", "mode", "exclusion", "options"):
             assert english[field] == japanese[field]
         assert english["topic"] and japanese["topic"]
         assert english["explanation"] and japanese["explanation"]
         re.compile(english["search"], re.MULTILINE)
 
 
-def test_every_replacement_example_matches_actual_regex_pad_result() -> None:
+@pytest.mark.parametrize('language', ['en', 'ja'])
+def test_every_replacement_example_matches_actual_regex_pad_result(language: str) -> None:
     """すべての置換の例が実際の正規表現の補うの結果に一致することを確認する。"""
     engine = SearchEngine()
-    for item in load_items("en"):
+    for item in load_items(language):
         if item["mode"] != "replace":
             continue
         result = engine.replace_all(
             item["input"],
             item["search"],
             item["replacement"],
-            SearchOptions(regular_expression=True),
+            SearchOptions(exclusion_text=item['exclusion'], **item['options']),
         )
         assert result.text == item["result"], item["topic"]
+
+
+@pytest.mark.parametrize('language', ['en', 'ja'])
+def test_examples_are_complete_and_invalid_rows_really_fail(language: str) -> None:
+    engine = SearchEngine()
+    for item in load_items(language):
+        assert item['mode'] != 'search'
+        assert item['input'] and item['result'] and item['match']
+        assert set(item['options']) == {'regular_expression', 'case_sensitive', 'whole_word', 'unicode_normalize'}
+        assert all(isinstance(value, bool) for value in item['options'].values())
+        if not item['replacement']:
+            assert item['mode'] == 'normalization' or len(item['result']) < len(item['input'])
+        if item['mode'] == 'invalid':
+            with pytest.raises(re.error):
+                engine.replace_all(item['input'], item['search'], item['replacement'], SearchOptions(**item['options']))
+
+
+def test_or_document_and_whole_word_and_exclusion_examples_cover_real_options() -> None:
+    items = load_items('en')
+    by_topic = {item['topic']: item for item in items}
+    and_row = by_topic['AND across the entire document']
+    missing = by_topic['Document AND: one term is absent']
+    assert and_row['input'] == 'dog\nbird\ncat'
+    assert and_row['result'] == '[dog\nbird\ncat]'
+    assert missing['result'] == missing['input']
+    assert by_topic['A full-width bar is literal']['result'] == 'cat dog [cat｜dog]'
+    assert by_topic['Whole word ON: independent word only']['options']['whole_word']
+    assert by_topic['Whole word and Japanese']['result'] == '犬 猫です 黒猫 (犬)'
+    assert len([item for item in items if item['exclusion']]) >= 8
+
+
+def test_practical_bullet_examples_distinguish_all_occurrences_from_line_starts() -> None:
+    items = {item['topic']: item for item in load_items('en')}
+    literal = items['Replace every "- " with "・"']
+    bullet = items['Convert only bullet prefixes, preserving indent']
+    assert literal['search'] == '- ' and literal['replacement'] == '・'
+    assert literal['options']['regular_expression'] is False
+    assert literal['result'] == '・Plan\ntext ・note\n・Review'
+    assert bullet['result'] == '・Plan\ntext - note\n  ・Review'
+    assert bullet['options']['regular_expression'] is True
+    assert not literal['options']['whole_word'] and not bullet['options']['whole_word']
 
 
 def test_invalid_replacement_and_normalization_are_explained_accurately() -> None:

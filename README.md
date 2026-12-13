@@ -383,3 +383,6 @@ Conversion does not save automatically. Ordinary Save still uses the current
 file path. Cancel and invalid input leave the text unchanged; one Undo restores
 the previous text, while the selected edit mode remains JSONL.
 See the [detailed formatting guide](docs_jp/AUTO_INDENT.md) for limits and safeguards.
+
+
+Regex Help now includes 71 worked examples per language, section filtering, raw replacement/exclusion copy buttons, whole-word behavior, ASCII OR versus full-width bars, document-wide AND and practical bullet conversion (`- ` → `・`). See the [Find / Replace guide](docs/REGEX_SEARCH_REPLACE.md).

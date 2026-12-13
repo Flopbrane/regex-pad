@@ -756,3 +756,8 @@ Conversion does not save automatically. Ordinary Save still uses the current
 file path. Cancel and invalid input leave the text unchanged; one Undo restores
 the previous text, while the selected edit mode remains JSONL.
 See the [detailed formatting guide](../docs_jp/AUTO_INDENT.md) for limits and safeguards.
+
+
+## Worked Find / Replace examples
+
+Open Regex Help for 71 worked examples per language. Filter sections, select a row for details, and copy raw replacement/exclusion values. Check Required settings; double-click still inserts only the search pattern. Whole-word, ASCII OR, document-wide AND, exclusion and bullet-prefix conversion are explained in the [practical guide](REGEX_SEARCH_REPLACE.md).
