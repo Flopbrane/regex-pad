@@ -1575,7 +1575,7 @@ def test_insert_wordpress_custom_frame_block_has_editable_style_parameters(
     assert editor_text.count("<!-- /wp:html -->") == 1
     assert "<!-- wp:group -->" not in editor_text
     assert "<!-- wp:paragraph -->" not in editor_text
-    assert 'display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">' in editor_text
+    assert 'text-align: center; margin: 1.5em 0 2em 0;">' in editor_text
     assert "display: inline-block;" in editor_text
     assert "max-width: 100%;" in editor_text
     source_style = frame_snippet.template.replace(CONTENT_FRAME_OPEN + "\n", "", 1).split('<div style="', 1)[1].split('">', 1)[0]
@@ -1671,11 +1671,10 @@ def test_insert_wordpress_frame_block_without_selection_keeps_matching_tags(
     editor_text = window.editor.toPlainText()
     assert editor_text.startswith(
         "<!-- wp:html -->\n"
-        '<div style="text-align: left; margin: 0.75em 0 1em 0;">\n'
-        '<div style="display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">\n'
+        '<div style="text-align: center; margin: 1.5em 0 2em 0;">\n'
         '<div style="display: inline-block; max-width: 100%; '
     )
-    assert editor_text.count("<div style=") == 3
+    assert editor_text.count("<div style=") == 2
     assert frame_snippet.default_selection in editor_text
     assert editor_text.endswith("\n</div>\n</div>\n<!-- /wp:html -->")
     assert window.editor.textCursor().position() == editor_text.index("\n</div>")
@@ -1716,7 +1715,7 @@ def test_insert_wordpress_frame_presets_keep_distinct_border_styles(
         assert editor_text.count("<!-- /wp:html -->") == 1
         assert "\n本文\n</div>" in editor_text
         assert "<!-- wp:group -->" not in editor_text
-        assert 'display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">' in editor_text
+        assert 'text-align: center; margin: 1.5em 0 2em 0;">' in editor_text
         assert f"{border};" in editor_text
         assert "background-color: #fffaf0;" in editor_text
         assert "color: #333333;" in editor_text
@@ -1747,7 +1746,7 @@ def test_insert_wordpress_frame_uses_configured_alignment_and_display(
     window.insert_tag_snippet(frame_snippet)
 
     editor_text = window.editor.toPlainText()
-    assert '<div style="display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 2em 0 3em 0; margin-left: auto; margin-right: 0; text-align: left;">' in editor_text
+    assert '<div style="text-align: right; margin: 2em 0 3em 0;">' in editor_text
     assert "display: grid;" in editor_text
     assert "width: 100%;" in editor_text
     assert "box-sizing: border-box;" in editor_text
@@ -1854,3 +1853,36 @@ def test_insert_wordpress_details_html_block_keeps_single_html_block(
     assert "\n詳しい説明\n</div>" in editor_text
     assert "<!-- wp:paragraph -->" not in editor_text
     assert window.editor.textCursor().position() == editor_text.index("</summary>")
+
+
+@pytest.mark.parametrize('alignment', ['left', 'center', 'right'])
+@pytest.mark.parametrize('display', ['inline-block', 'block', 'inline-grid', 'grid'])
+def test_frame_layout_has_two_layers_without_duplicate_spacing(
+    app: QApplication, tmp_path: Path, alignment: str, display: str,
+) -> None:
+    import re
+
+    from search.css_lint import parse_inline_style_values
+
+    window = MainWindow(settings_path=tmp_path / 'settings.json', restore_unsaved_backup=False)
+    window.frame_alignment = alignment
+    window.frame_display = display
+    window.frame_outer_spacing = '0.75em 0 1em 0'
+    snippet = next(item for group in tag_snippet_groups() for item in group.snippets
+                   if item.label_key == 'tag.wordpress.notice_frame_block')
+    rendered, offset = window._render_tag_snippet(snippet, '本文<br>続き')
+    styles = re.findall(r'<div style="([^"]*)">', rendered)
+    assert len(styles) == 2
+    outer = parse_inline_style_values(styles[0])
+    inner = parse_inline_style_values(styles[1])
+    assert outer == {'text-align': alignment, 'margin': '0.75em 0 1em 0'}
+    assert inner is not None
+    assert inner['display'] == display and inner['text-align'] == 'left'
+    assert 'margin' not in inner and 'margin-left' not in inner and 'margin-right' not in inner
+    assert 'border' in inner and 'padding' in inner and 'box-sizing' in inner
+    for style in styles:
+        names = [part.split(':', 1)[0].strip().lower() for part in style.split(';') if part.strip()]
+        assert len(names) == len(set(names))
+    assert rendered.count('<!-- wp:html -->') == rendered.count('<!-- /wp:html -->') == 1
+    assert rendered[offset - len('本文<br>続き'):offset] == '本文<br>続き'
+    window.close()

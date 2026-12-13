@@ -28,16 +28,11 @@ class FirstFrame(HTMLParser):
 def test_default_outer_position_and_explicit_left_right() -> None:
     center = parse_inline_style_values(frame_outer_style())
     assert center is not None
-    assert center['display'] == 'block'
-    assert center['width'] == 'fit-content'
-    assert center['max-width'] == '100%'
-    assert center['box-sizing'] == 'border-box'
-    assert center['margin-left'] == center['margin-right'] == 'auto'
-    assert center['text-align'] == 'left'
-    for alignment, left, right in [('left', '0', 'auto'), ('right', 'auto', '0')]:
+    assert center == {'text-align': 'center', 'margin': '1.5em 0 2em 0'}
+    for alignment in ('left', 'right'):
         style = parse_inline_style_values(frame_outer_style(alignment, '2em 0 3em 0'))
         assert style is not None
-        assert (style['margin-left'], style['margin-right']) == (left, right)
+        assert style['text-align'] == alignment
         assert style['margin'] == '2em 0 3em 0'
 
 
@@ -45,9 +40,10 @@ def test_toc_is_centered_and_keeps_left_aligned_hierarchy() -> None:
     source = '<h2>Example</h2><h3>Detail</h3>'
     plan = build_toc_plan(source, parse_headings(source, EditMode.HTML), [0, 1], EditMode.HTML, 'level')
     style = FirstFrame(plan.preview).style
-    assert style['margin'] == '1.5em auto'
+    assert 'margin' not in style
+    assert style['margin-left'] == style['margin-right'] == 'auto'
     assert style['width'] == 'fit-content'
-    assert style['text-align'] == 'left'
+    assert 'text-align' not in style  # Inherits left alignment from the article container.
     assert 'padding-left: 1.5em' in plan.preview
 
 
@@ -75,8 +71,9 @@ def test_all_bundled_frame_templates_have_explicit_centering() -> None:
                             assert style['width'] == 'fit-content'
                             assert style['max-width'] == '100%'
                             assert style['box-sizing'] == 'border-box'
-                            assert 'auto' in style['margin']
-                            assert style['text-align'] == 'left'
+                            assert 'margin' not in style
+                            assert style['margin-left'] == style['margin-right'] == 'auto'
+                            assert 'text-align' not in style
                     elif isinstance(item, (dict, list)):
                         walk(item)
 
@@ -103,6 +100,14 @@ def test_container_keeps_body_placeholders_and_wordpress_boundaries() -> None:
         assert wrap_frame_html(result) == result
         assert result.count('{cursor}') == source.count('{cursor}')
         assert result.count('<!-- wp:html -->') == source.count('<!-- wp:html -->')
+
+
+def test_configured_container_updates_existing_wrapper_without_nesting() -> None:
+    source = '<!-- wp:html -->\n<div>{selection}{cursor}</div>\n<!-- /wp:html -->'
+    result = wrap_frame_html(wrap_frame_html(source), alignment='right', spacing='2em 0 3em 0')
+    assert result.count('<div') == 2
+    assert 'text-align: right; margin: 2em 0 3em 0;' in result
+    assert wrap_frame_html(result, alignment='right', spacing='2em 0 3em 0') == result
 
 
 def test_toc_container_retains_anchors_and_only_adds_one_outer_div() -> None:

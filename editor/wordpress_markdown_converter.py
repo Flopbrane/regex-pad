@@ -7,7 +7,7 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 
 from editor.custom_table import style_custom_table
-from editor.frame_layout import frame_outer_style, wrap_frame_html
+from editor.frame_layout import wrap_frame_html
 from wp_conv_core.wp_converters.wp_markdown_converter import (
     WPComplexMarkdownConversionError,
     wp_convert_complex_markdown_blocks_to_wordpress,
@@ -96,6 +96,8 @@ def convert_list_to_wordpress_frame_html(
         raise WordPressMarkdownConversionError(
             "Markdown or WordPress list items were not found in the selection."
         )
+    if not re.search(r'(?:^|;)\s*text-align\s*:', inner_style, re.IGNORECASE):
+        inner_style = inner_style.rstrip().rstrip(';') + '; text-align: left;'
 
     rows = []
     for index, item_html in enumerate(parser.items, start=1):
@@ -108,10 +110,10 @@ def convert_list_to_wordpress_frame_html(
         )
     return wrap_frame_html(
         "<!-- wp:html -->\n"
-        f'<div style="{frame_outer_style(alignment, outer_spacing)}">\n'
         f'<div style="{inner_style}">\n'
         + "\n".join(rows)
-        + "\n</div>\n</div>\n<!-- /wp:html -->"
+        + "\n</div>\n<!-- /wp:html -->",
+        alignment=alignment, spacing=outer_spacing,
     )
 
 

@@ -217,27 +217,27 @@
   {
     "label_key": "tag.markdown.policy.frame_toc",
     "hint_key": "tag.hint.markdown.policy.frame_toc",
-    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n<span style=\"display: block; padding-left: 0em;\">{selection}{cursor}</span>\n</div>\n</div>\n\n"
+    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-left: auto; margin-right: auto;\">\n<span style=\"display: block; padding-left: 0em;\">{selection}{cursor}</span>\n</div>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.frame_list",
     "hint_key": "tag.hint.markdown.policy.frame_list",
-    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #244B35; background-color: #EDF9ED; border: 1px solid #244B35; border-left: 4px solid #244B35; border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n<ul>\n<li>{selection}{cursor}</li>\n</ul>\n</div>\n</div>\n\n"
+    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #244B35; background-color: #EDF9ED; border: 1px solid #244B35; border-left: 4px solid #244B35; border-radius: 10px; padding: 14px 16px; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-left: auto; margin-right: auto;\">\n<ul>\n<li>{selection}{cursor}</li>\n</ul>\n</div>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.frame_info",
     "hint_key": "tag.hint.markdown.policy.frame_info",
-    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
+    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #24445C; background-color: #E8F4FC; border: 1px solid #24445C; border-left: 4px solid #24445C; border-radius: 10px; padding: 14px 16px; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-left: auto; margin-right: auto;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.frame_caution",
     "hint_key": "tag.hint.markdown.policy.frame_caution",
-    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #8A4B08; background-color: #FFF0DB; border: 1px solid #8A4B08; border-left: 4px solid #8A4B08; border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
+    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #8A4B08; background-color: #FFF0DB; border: 1px solid #8A4B08; border-left: 4px solid #8A4B08; border-radius: 10px; padding: 14px 16px; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-left: auto; margin-right: auto;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.frame_warning",
     "hint_key": "tag.hint.markdown.policy.frame_warning",
-    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #A51D32; background-color: #FDE8EC; border: 1px solid #A51D32; border-left: 4px solid #A51D32; border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
+    "template": "\n\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"color: #A51D32; background-color: #FDE8EC; border: 1px solid #A51D32; border-left: 4px solid #A51D32; border-radius: 10px; padding: 14px 16px; font-weight: bold; line-height: 1.8; display: block; width: fit-content; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-left: auto; margin-right: auto;\">\n{selection}{cursor}\n</div>\n</div>\n\n"
   },
   {
     "label_key": "tag.markdown.policy.outline_normal",

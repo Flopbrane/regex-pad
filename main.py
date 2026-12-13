@@ -116,7 +116,7 @@ from editor.auto_indent import SUPPORTED_INDENT_MODES, IndentError, indentation_
 from dialogs.jsonl_conversion_dialog import review_jsonl_conversion
 from editor.editor_tab import EditorTab
 from editor.heading_outline import parse_headings
-from editor.frame_layout import CONTENT_FRAME_OPEN, frame_outer_style, wrap_frame_html
+from editor.frame_layout import CONTENT_FRAME_OPEN, wrap_frame_html
 from editor.paragraph_insert_rules import (
     ParagraphInsertDictionaryError,
     load_paragraph_insert_rule_book,
@@ -239,6 +239,8 @@ FRAME_DISPLAY_STYLES: dict[str, str] = {
 FRAME_STYLE_PREFIXES_REPLACED_BY_SETTINGS: tuple[str, ...] = (
     "display:",
     "margin:",
+    "margin-left:",
+    "margin-right:",
     "width:",
     "max-width:",
     "box-sizing:",
@@ -3339,11 +3341,14 @@ class MainWindow(QMainWindow):
 
     def _frame_block_template_for_settings(self, template: str) -> str:
         """現在の設定に合わせて枠ブロックのテンプレートを選ぶ。"""
+        # Remove only our known article wrapper before rebuilding two layers.
+        if template.startswith('<!-- wp:html -->\n' + CONTENT_FRAME_OPEN + '\n'):
+            close = template.rfind('\n</div>\n<!-- /wp:html -->')
+            if close >= 0:
+                template = template[:close] + template[close + len('\n</div>'):]
+                template = template.replace(CONTENT_FRAME_OPEN + '\n', '', 1)
         style_marker = '<div style="'
         div_start = template.find(style_marker)
-        has_container = template.startswith('<!-- wp:html -->\n' + CONTENT_FRAME_OPEN + '\n')
-        if has_container:
-            div_start = template.find(style_marker, div_start + len(CONTENT_FRAME_OPEN))
         if div_start == -1:
             return template
 
@@ -3355,23 +3360,17 @@ class MainWindow(QMainWindow):
         original_style = template[style_start:style_end]
         original_body_start = style_end + len('">')
         original_close_start = template.rfind("\n</div>\n<!-- /wp:html -->")
-        if has_container:
-            original_close_start = template.rfind('\n</div>', 0, original_close_start)
         if original_close_start == -1 or original_close_start <= original_body_start:
             return template
 
-        alignment = self._frame_alignment_value()
         inner_style = self._frame_inner_style(original_style)
-        outer_open = (
-            f'<div style="{frame_outer_style(alignment, self._frame_outer_spacing_value())}">\n'
-            f'<div style="{inner_style}">'
-        )
         return wrap_frame_html(
             template[:div_start]
-            + outer_open
+            + f'<div style="{inner_style}">'
             + template[original_body_start:original_close_start]
-            + "\n</div>"
-            + template[original_close_start:]
+            + template[original_close_start:],
+            alignment=self._frame_alignment_value(),
+            spacing=self._frame_outer_spacing_value(),
         )
 
     def _frame_inner_style(self, original_style: str) -> str:

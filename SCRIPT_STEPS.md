@@ -980,3 +980,18 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：関連145件（3.86秒）。最終全体 `pytest tests -q --disable-warnings --tb=short` は1712 passed（39.80秒）、除外・skipなし。Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
 - PASS：config.jsonは変更前とSHA-256一致。辞書JSONの全非対象値と、12テンプレートの内側内容が不変であることを独立比較。変更前コピーは一時フォルダー regexpad_frame_container_bu5k3_lm に保持。
 - UNVERIFIED：変更後に生成する記事の実WordPressテーマでの表示、Windows実画面、再ビルド後EXE。本指定は幅そのものを制限するCSSではなく、テーマCSSを含む最終表示はユーザー確認が必要。ビルド・版番号変更・git add/commit/push・公開は行っていない。
+
+
+### 装飾枠の3重divとCSSの重複を整理（2026-12-14 JST）
+
+- ユーザー提示の生成結果で本文範囲div・配置div・装飾divが3重となり、上下margin、幅制約、文字配置が重なっていたため整理する依頼に対応。正本 D:/PC/Python/regex_pad_project を直接変更。
+- 設定付き装飾枠とリストから枠への変換を2層へ統合。中間の配置divを廃止し、外側は設定された配置（text-align:left/center/right）と上下margin、内側は表示方式・幅・色・罫線・padding・本文を担当。上下marginは外側に1回だけ出力。
+- 外側text-alignはinline系の枠の配置、内側text-align:leftは本文の配置という異なる役割。block/gridのwidth:100%、inline-block/inline-gridの最大幅と表示方式設定は保持。ユーザー設定の余白・背景色・文字色も保持。従来の余白の二重適用は解消するため、以前の過剰な上下余白は再現しない。
+- 目次navと3辞書の12枠も、本文範囲用divを維持し、内側の上下marginを削除。左右autoの余白は内容幅の枠の中央配置用に保持。これらの本文左寄せは外側から継承するため重複指定を削除。
+- リストの項目間margin、枠内padding、コードの改行・空白・横スクロール、目次の階層とリンク/IDは保持。WordPressのwp:htmlコメント境界は維持。
+- ソース更新：editor/frame_layout.py、editor/toc_builder.py、editor/wordpress_markdown_converter.py、main.py。辞書更新：dictionaries/markdown_dict.json、dictionaries/wordpress_html_dict.json、dictionaries/paragraph_insert_dict.json。
+- テスト更新：tests/test_frame_layout.py、tests/test_tag_insert.py、tests/test_wordpress_markdown_converter.py、tests/test_html_transform.py。3配置×4表示の12通りについて2層・上下marginの一元化・重複プロパティなし・本文とカーソル位置・ブロック境界を確認。設定付き包みの再適用で入れ子が増えないことも確認。
+- 文書更新：README.md、README_jp.md、docs/HOW_TO_USE.md、docs_jp/HOW_TO_USE_jp.md、docs_jp/CENTERED_FRAMES.md、本記録。現行構造の説明に合わせて更新。
+- PASS：関連164件（4.91秒）。全体 `pytest tests -q --disable-warnings --tb=short` は1725 passed（38.80秒）、除外・skipなし。最終Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
+- PASS：変更前コピーとの独立比較で12テンプレートの変更はCSSのみ、本文・プレースホルダー・WordPressコメント・他JSON値は不変。保持対象CSS（色・罫線・padding・幅など）も不変。config.jsonは変更前とSHA-256一致。変更前コピーは一時フォルダー regexpad_frame_simplify_ffeqq_is に保持。
+- 既存の記事や挿入済みの3層HTML、ユーザー辞書は自動変更しない。対象は今後の生成・挿入。UNVERIFIED：実WordPressテーマでの表示、Windows実画面、ビルド後EXE。ビルド・版番号変更・git add/commit/push・公開は行っていない。

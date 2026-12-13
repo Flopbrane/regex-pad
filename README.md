@@ -388,4 +388,4 @@ See the [detailed formatting guide](docs_jp/AUTO_INDENT.md) for limits and safeg
 Regex Help now includes 71 worked examples per language, section filtering, raw replacement/exclusion copy buttons, whole-word behavior, ASCII OR versus full-width bars, document-wide AND and practical bullet conversion (`- ` → `・`). See the [Find / Replace guide](docs/REGEX_SEARCH_REPLACE.md).
 
 
-Newly generated TOCs and frames include an outer `<div style="text-align: left; margin: 0.75em 0 1em 0;">` around the existing content. Frame alignment, colors, anchors and editing behavior are preserved. Existing articles and user dictionaries are not rewritten. See [frame layout](docs_jp/CENTERED_FRAMES.md).
+New TOCs and frames keep the article container. Configurable frames and list-to-frame output now use two layers: outer alignment/spacing, inner appearance/content. Vertical spacing is emitted once. See [frame layout](docs_jp/CENTERED_FRAMES.md).
