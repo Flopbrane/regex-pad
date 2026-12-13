@@ -72,7 +72,7 @@ def test_load_returns_defaults_when_settings_file_does_not_exist(tmp_path) -> No
     assert settings.regex_lint_enabled is True
     assert settings.html_typo_lint_enabled is True
     assert settings.reduced_error_check_enabled is False
-    assert settings.frame_alignment == "left"
+    assert settings.frame_alignment == "center"
     assert settings.frame_display == "inline-block"
     assert settings.frame_outer_spacing == "1.5em 0 2em 0"
     assert settings.frame_background_color == "#fffaf0"

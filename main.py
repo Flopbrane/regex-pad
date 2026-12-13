@@ -115,6 +115,7 @@ from editor.edit_mode import (
 from editor.auto_indent import SUPPORTED_INDENT_MODES, IndentError, indentation_edits
 from editor.editor_tab import EditorTab
 from editor.heading_outline import parse_headings
+from editor.frame_layout import frame_outer_style
 from editor.paragraph_insert_rules import (
     ParagraphInsertDictionaryError,
     load_paragraph_insert_rule_book,
@@ -231,8 +232,8 @@ FRAME_ALIGNMENT_VALUES: set[str] = {"left", "center", "right"}
 FRAME_DISPLAY_STYLES: dict[str, str] = {
     "block": "display: block; width: 100%; box-sizing: border-box;",
     "grid": "display: grid; width: 100%; box-sizing: border-box;",
-    "inline-block": "display: inline-block; max-width: 100%;",
-    "inline-grid": "display: inline-grid; max-width: 100%;",
+    "inline-block": "display: inline-block; max-width: 100%; box-sizing: border-box;",
+    "inline-grid": "display: inline-grid; max-width: 100%; box-sizing: border-box;",
 }
 FRAME_STYLE_PREFIXES_REPLACED_BY_SETTINGS: tuple[str, ...] = (
     "display:",
@@ -3343,8 +3344,7 @@ class MainWindow(QMainWindow):
         alignment = self._frame_alignment_value()
         inner_style = self._frame_inner_style(original_style)
         outer_open = (
-            f'<div style="text-align: {alignment}; '
-            f'margin: {self._frame_outer_spacing_value()};">\n'
+            f'<div style="{frame_outer_style(alignment, self._frame_outer_spacing_value())}">\n'
             f'<div style="{inner_style}">'
         )
         return (
@@ -3379,7 +3379,7 @@ class MainWindow(QMainWindow):
         """設定から枠の配置に使う値を取得する。"""
         if self.frame_alignment in FRAME_ALIGNMENT_VALUES:
             return self.frame_alignment
-        return "left"
+        return "center"
 
     def _frame_outer_spacing_value(self) -> str:
         """設定から枠の外側の余白を取得する。"""

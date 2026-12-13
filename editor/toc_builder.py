@@ -150,7 +150,9 @@ def build_toc_plan(
     nav_style = (
         f"color: {foreground}; background-color: {background}; "
         f"border: 1px solid {foreground}; border-left: 4px solid {foreground}; "
-        "border-radius: 10px; padding: 14px 16px; margin: 1.5em 0; "
+        "border-radius: 10px; padding: 14px 16px; margin: 1.5em auto; "
+        "display: block; width: fit-content; max-width: 100%; box-sizing: border-box; "
+        "text-align: left; overflow-wrap: anywhere; "
         "font-weight: bold; line-height: 1.8;"
     )
     nav = f'<nav class="regex-pad-toc" aria-label="目次" style="{nav_style}">'

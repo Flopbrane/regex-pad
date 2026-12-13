@@ -206,7 +206,7 @@ def test_convert_markdown_list_to_marker_safe_frame() -> None:
     assert "wp:list" not in result
     assert "<ul" not in result
     assert "<li" not in result
-    assert 'text-align: center; margin: 2em 0;' in result
+    assert 'margin: 2em 0; margin-left: auto; margin-right: auto; text-align: left;' in result
     assert 'style="border: 1px solid #999; padding: 12px;"' in result
     assert "・</span> <strong>重要</strong>な項目" in result
     assert "・</span> <code>code</code> の項目" in result

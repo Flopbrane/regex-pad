@@ -57,7 +57,7 @@ class EditorSettings:
     regex_lint_enabled: bool = True
     html_typo_lint_enabled: bool = True
     reduced_error_check_enabled: bool = False
-    frame_alignment: str = "left"
+    frame_alignment: str = "center"
     frame_display: str = "inline-block"
     frame_outer_spacing: str = "1.5em 0 2em 0"
     frame_background_color: str = "#fffaf0"
@@ -189,7 +189,7 @@ class SettingsManager:
             reduced_error_check_enabled=_setting_bool(
                 load_data, "reduced_error_check_enabled", False
             ),
-            frame_alignment=_setting_str(load_data, "frame_alignment", "left"),
+            frame_alignment=_setting_str(load_data, "frame_alignment", "center"),
             frame_display=_setting_str(load_data, "frame_display", "inline-block"),
             frame_outer_spacing=_setting_str(
                 load_data, "frame_outer_spacing", "1.5em 0 2em 0"
@@ -248,7 +248,7 @@ class SettingsManager:
         regex_lint_enabled: bool = True,
         html_typo_lint_enabled: bool = True,
         reduced_error_check_enabled: bool = False,
-        frame_alignment: str = "left",
+        frame_alignment: str = "center",
         frame_display: str = "inline-block",
         frame_outer_spacing: str = "1.5em 0 2em 0",
         frame_background_color: str = "#fffaf0",

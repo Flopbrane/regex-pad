@@ -893,3 +893,18 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：最終全体 `pytest tests -q --disable-warnings -k "not test_powershell_json_verification_agrees_with_spec_selection or none"` は1643 passed / 4 skipped / 2 deselected（44.11秒）。除外は既知のPowerShell stderr=None問題2件。Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --checkも正常。
 - PASS：Qt offscreenで整形後の添付テンプレートと設定画面の描画を目視確認。
 - UNVERIFIED：実画面でのIME・DPI・操作、WordPressへ保存後の再読込と表示検証、配布EXE。版番号変更・ビルド・commit/push・公開は行っていない。既存のリリース記録を保持して追記した。
+
+
+### 目次・各装飾枠の中央配置（2026-12-13 JST）
+
+- ユーザーのおかラボで目次・枠が左に寄る報告と修正依頼に対応。正本 D:\PC\Python\regex_pad_project の目次生成、辞書、枠生成、設定初期値を変更。
+- 新規：editor/frame_layout.py、tests/test_frame_layout.py、docs_jp/CENTERED_FRAMES.md。
+- 更新：editor/toc_builder.py、editor/wordpress_markdown_converter.py、main.py、settings/settings_manager.py、dictionaries/markdown_dict.json、dictionaries/wordpress_html_dict.json、dictionaries/paragraph_insert_dict.json、tests/test_html_transform.py、tests/test_options_dialog.py、tests/test_settings_manager.py、tests/test_tag_insert.py、tests/test_wordpress_markdown_converter.py、本記録。
+- nav目次はblock/fit-content/max-width:100%/border-boxと左右auto余白、内部左寄せに変更。アンカー・目次リンク・階層の生成は維持。
+- 12個の辞書テンプレート（Markdownの目次/リスト/案内/注意/警告、WordPressの4装飾枠とコード枠、段落挿入のコード枠/装飾枠）を内容幅で中央配置。背景色・文字色・枠線・カーソルと選択プレースホルダー・本文を保持。コード枠は空白と改行を維持して横スクロール。
+- 設定反映型の枠とリスト枠変換は共通の外側CSS生成を使用。垂直余白を維持し、左右をautoで明示する。内部の文字配置は左。明示的なleft/right設定は左右余白で引き続き反映し、初期値と不正値のフォールバックはcenterに変更。保存済みの明示設定を読み込み時に勝手に移行する処理は追加していない。
+- ユーザーの中央配置依頼に合わせ、現プロジェクトのconfig.jsonはframe_alignmentだけleftからcenterに変更。他項目が同一であることを確認し、変更前のコピーを D:/workspace/regexpad-config-before-centering.json に保持。プロジェクト外で使用中のEXEの設定・ファイル、公開済み記事は変更していない。
+- PASS：全体1647 passed / 4 skipped / 2 deselected（46.14秒、既知のPowerShell stderr=None問題2件を除外）。その後、単独リスト変換のデフォルト内側スタイルにもborder-boxを補い、最終の関連38件を再実行して成功。Ruff全体、Pyright全体（0 errors / 0 warnings）、git diff --checkも正常。
+- テストで12テンプレートの中央指定、目次の階層と内部左寄せ、初期中央配置、明示left/rightの保持、既存設定の尊重を確認。周辺の段落分割・タグ挿入・WordPress変換・設定テストも回帰対象。
+- UNVERIFIED：実際のおかラボでのテーマCSSを含む描画、配布EXE。補助的なQtWebEngineによる実寸計測を試みたがプロセスが終了コード1で終了し、レイアウト実測は得られていないため合格扱いにしない。Windows実画面・ブラウザーでの最終確認が必要。
+- 既存記事・以前のwp_html・外部アプリの生成物には遡及適用しない。旧configやユーザー辞書の持ち込み時は枠配置と優先辞書を確認する旨を文書化。ビルド・版番号変更・commit/push・公開は行っていない。

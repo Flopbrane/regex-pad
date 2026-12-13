@@ -69,7 +69,7 @@
     "insert_html": {
       "search": "(?s)^.*$",
       "exclude": "",
-      "replacement": "<!-- wp:html -->\n<pre\n    class=\"wp-block-code\"\n    style=\"display:inline-block; border:2px solid #0011ff; padding:16px; border-radius:8px;border-left: 4px solid #5802d9; background-color:#f3fecd;\"\n><code>{selection}{cursor}</code></pre>\n<!-- /wp:html -->",
+      "replacement": "<!-- wp:html -->\n<pre\n    class=\"wp-block-code\"\n    style=\"display:block; border:2px solid #0011ff; padding:16px; border-radius:8px;border-left: 4px solid #5802d9; background-color:#f3fecd; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em auto; text-align: left; overflow-x: auto;\"\n><code>{selection}{cursor}</code></pre>\n<!-- /wp:html -->",
       "content_transform": "code",
       "selection": {
         "allow_nonempty": true,
@@ -85,7 +85,7 @@
     "decorated_block": {
       "search": "(?s)^.*$",
       "exclude": "",
-      "replacement": "<!-- wp:html -->\n<div style=\"display: inline-block; border: 2px solid #4d29ff; font-weight: bold; background-color: #d0e7fb; color: #0c2c46; padding: 14px 16px; margin: 2em 0 2em 0;border-left: 4px solid #2401d0; border-radius: 10px;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
+      "replacement": "<!-- wp:html -->\n<div style=\"display: block; border: 2px solid #4d29ff; font-weight: bold; background-color: #d0e7fb; color: #0c2c46; padding: 14px 16px; margin: 2em auto;border-left: 4px solid #2401d0; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
       "content_transform": "decorated",
       "selection": {
         "allow_nonempty": true,

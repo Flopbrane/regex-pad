@@ -7,6 +7,7 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 
 from editor.custom_table import style_custom_table
+from editor.frame_layout import frame_outer_style
 from wp_conv_core.wp_converters.wp_markdown_converter import (
     WPComplexMarkdownConversionError,
     wp_convert_complex_markdown_blocks_to_wordpress,
@@ -73,10 +74,10 @@ def convert_markdown_lists_to_wordpress_html(markdown_text: str) -> str:
 def convert_list_to_wordpress_frame_html(
     source_text: str,
     *,
-    alignment: str = "left",
+    alignment: str = "center",
     outer_spacing: str = "1.5em 0 2em 0",
     inner_style: str = (
-        "display: inline-block; max-width: 100%; border: 2px solid #f0b84a; "
+        "display: inline-block; max-width: 100%; box-sizing: border-box; border: 2px solid #f0b84a; "
         "background-color: #fffaf0; color: #333333; padding: 14px 16px; "
         "border-radius: 8px; text-align: left;"
     ),
@@ -107,7 +108,7 @@ def convert_list_to_wordpress_frame_html(
         )
     return (
         "<!-- wp:html -->\n"
-        f'<div style="text-align: {alignment}; margin: {outer_spacing};">\n'
+        f'<div style="{frame_outer_style(alignment, outer_spacing)}">\n'
         f'<div style="{inner_style}">\n'
         + "\n".join(rows)
         + "\n</div>\n</div>\n<!-- /wp:html -->"

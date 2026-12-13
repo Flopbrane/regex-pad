@@ -1455,7 +1455,7 @@ def test_insert_wordpress_html_code_box_uses_custom_style(
 
     assert "<!-- wp:html -->" in window.editor.toPlainText()
     assert 'class="wp-block-code"' in window.editor.toPlainText()
-    assert "display: inline-block; border: 1px solid #999;" in (
+    assert "display: block; border: 1px solid #999;" in (
         window.editor.toPlainText()
     )
     assert "\n><code>sample</code></pre>" in window.editor.toPlainText()
@@ -1574,7 +1574,7 @@ def test_insert_wordpress_custom_frame_block_has_editable_style_parameters(
     assert editor_text.count("<!-- /wp:html -->") == 1
     assert "<!-- wp:group -->" not in editor_text
     assert "<!-- wp:paragraph -->" not in editor_text
-    assert 'text-align: left; margin: 1.5em 0 2em 0;">' in editor_text
+    assert 'display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">' in editor_text
     assert "display: inline-block;" in editor_text
     assert "max-width: 100%;" in editor_text
     source_style = frame_snippet.template.split('<div style="', 1)[1].split('">', 1)[0]
@@ -1670,7 +1670,7 @@ def test_insert_wordpress_frame_block_without_selection_keeps_matching_tags(
     editor_text = window.editor.toPlainText()
     assert editor_text.startswith(
         "<!-- wp:html -->\n"
-        '<div style="text-align: left; margin: 1.5em 0 2em 0;">\n'
+        '<div style="display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">\n'
         '<div style="display: inline-block; max-width: 100%; '
     )
     assert editor_text.count("<div style=") == 2
@@ -1714,7 +1714,7 @@ def test_insert_wordpress_frame_presets_keep_distinct_border_styles(
         assert editor_text.count("<!-- /wp:html -->") == 1
         assert "\n本文\n</div>" in editor_text
         assert "<!-- wp:group -->" not in editor_text
-        assert 'text-align: left; margin: 1.5em 0 2em 0;">' in editor_text
+        assert 'display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">' in editor_text
         assert f"{border};" in editor_text
         assert "background-color: #fffaf0;" in editor_text
         assert "color: #333333;" in editor_text
@@ -1745,7 +1745,7 @@ def test_insert_wordpress_frame_uses_configured_alignment_and_display(
     window.insert_tag_snippet(frame_snippet)
 
     editor_text = window.editor.toPlainText()
-    assert '<div style="text-align: right; margin: 2em 0 3em 0;">' in editor_text
+    assert '<div style="display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 2em 0 3em 0; margin-left: auto; margin-right: 0; text-align: left;">' in editor_text
     assert "display: grid;" in editor_text
     assert "width: 100%;" in editor_text
     assert "box-sizing: border-box;" in editor_text

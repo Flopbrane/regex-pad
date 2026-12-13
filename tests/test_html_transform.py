@@ -300,7 +300,7 @@ def test_wordpress_list_frame_transform_uses_current_frame_settings(
     assert "<li" not in editor_text
     assert "<strong>Runway</strong>" in editor_text
     assert "・</span> <strong>Runway</strong>" in editor_text
-    assert "text-align: right; margin: 2em 0 3em 0;" in editor_text
+    assert "margin: 2em 0 3em 0; margin-left: auto; margin-right: 0; text-align: left;" in editor_text
     assert "background-color: #FFFBDE" in editor_text
     assert "color: #222222" in editor_text
 

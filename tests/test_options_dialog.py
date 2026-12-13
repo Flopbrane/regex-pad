@@ -109,7 +109,7 @@ def test_options_dialog_groups_items_by_tabs(app: QApplication) -> None:
     assert dialog.html_tag_color_combo.currentText() == "#0b5cad"
     assert dialog.wordpress_core_block_color_combo.currentText() == "#667085"
     assert dialog.editor_background_color_button.text() == "色選択..."
-    assert dialog.frame_alignment_combo.currentText() == "左寄せ"
+    assert dialog.frame_alignment_combo.currentText() == "中央寄せ"
     assert dialog.frame_display_combo.currentText() == (
         "文字幅に合わせる（inline-block）"
     )
