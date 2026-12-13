@@ -761,3 +761,6 @@ See the [detailed formatting guide](../docs_jp/AUTO_INDENT.md) for limits and sa
 ## Worked Find / Replace examples
 
 Open Regex Help for 71 worked examples per language. Filter sections, select a row for details, and copy raw replacement/exclusion values. Check Required settings; double-click still inserts only the search pattern. Whole-word, ASCII OR, document-wide AND, exclusion and bullet-prefix conversion are explained in the [practical guide](REGEX_SEARCH_REPLACE.md).
+
+
+New TOCs, bundled frame templates and list-to-frame output include the article container `<div style="text-align: left; margin: 0.75em 0 1em 0;">`. The existing frame stays inside it with its original content and alignment settings. The wrapper is inside the same WordPress Custom HTML block. Existing saved articles and user dictionaries require explicit edits; they are not migrated automatically. Confirm rendering in your WordPress theme after rebuilding the EXE.

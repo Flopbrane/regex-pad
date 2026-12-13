@@ -7,7 +7,7 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 
 from editor.custom_table import style_custom_table
-from editor.frame_layout import frame_outer_style
+from editor.frame_layout import frame_outer_style, wrap_frame_html
 from wp_conv_core.wp_converters.wp_markdown_converter import (
     WPComplexMarkdownConversionError,
     wp_convert_complex_markdown_blocks_to_wordpress,
@@ -106,7 +106,7 @@ def convert_list_to_wordpress_frame_html(
             f'<span style="font-weight: bold;">{marker}</span> {item_html}'
             "</div>"
         )
-    return (
+    return wrap_frame_html(
         "<!-- wp:html -->\n"
         f'<div style="{frame_outer_style(alignment, outer_spacing)}">\n'
         f'<div style="{inner_style}">\n'

@@ -42,7 +42,7 @@
   {
     "label_key": "tag.wordpress.html_code_box",
     "hint_key": "tag.hint.wordpress.html_code_box",
-    "template": "<!-- wp:html -->\n<pre\n    class=\"wp-block-code\"\n    style=\"display: block; border: 1px solid #999; padding: 16px; border-radius: 8px; font-weight:bold; background-color: #f9f9f9; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em auto; text-align: left; overflow-x: auto;\"\n><code>{selection}{cursor}</code></pre>\n<!-- /wp:html -->"
+    "template": "<!-- wp:html -->\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<pre\n    class=\"wp-block-code\"\n    style=\"display: block; border: 1px solid #999; padding: 16px; border-radius: 8px; font-weight:bold; background-color: #f9f9f9; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em auto; text-align: left; overflow-x: auto;\"\n><code>{selection}{cursor}</code></pre>\n</div>\n<!-- /wp:html -->"
   },
   {
     "label_key": "tag.wordpress.separator_block",
@@ -94,25 +94,25 @@
   {
     "label_key": "tag.wordpress.custom_frame_block",
     "hint_key": "tag.hint.wordpress.custom_frame_block",
-    "template": "<!-- wp:html -->\n<div style=\"display: block; border: 2px solid #c79532; font-weight: bold; background-color: #D3D6FF; color: #3f3218; padding: 14px 16px; margin: 2em auto; border-left: 4px solid #b87a00; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
+    "template": "<!-- wp:html -->\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"display: block; border: 2px solid #c79532; font-weight: bold; background-color: #D3D6FF; color: #3f3218; padding: 14px 16px; margin: 2em auto; border-left: 4px solid #b87a00; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n<!-- /wp:html -->",
     "default_selection": "ここに本文を入れます。"
   },
   {
     "label_key": "tag.wordpress.notice_frame_block",
     "hint_key": "tag.hint.wordpress.notice_frame_block",
-    "template": "<!-- wp:html -->\n<div style=\"display: block; border: 2px solid #e08a24; font-weight: bold;  background-color: #f8ffc2; color: #5a2f00; padding: 14px 16px; margin: 2em auto; border-left: 4px solid #c36d04; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
+    "template": "<!-- wp:html -->\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"display: block; border: 2px solid #e08a24; font-weight: bold;  background-color: #f8ffc2; color: #5a2f00; padding: 14px 16px; margin: 2em auto; border-left: 4px solid #c36d04; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n<!-- /wp:html -->",
     "default_selection": "ここに本文を入れます。"
   },
   {
     "label_key": "tag.wordpress.info_frame_block",
     "hint_key": "tag.hint.wordpress.info_frame_block",
-    "template": "<!-- wp:html -->\n<div style=\"display: block; border: 2px solid #4d29ff; font-weight: bold; background-color: #d0e7fb; color: #0c2c46; padding: 14px 16px; margin: 2em auto;border-left: 4px solid #2401d0; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
+    "template": "<!-- wp:html -->\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"display: block; border: 2px solid #4d29ff; font-weight: bold; background-color: #d0e7fb; color: #0c2c46; padding: 14px 16px; margin: 2em auto;border-left: 4px solid #2401d0; border-radius: 10px; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n<!-- /wp:html -->",
     "default_selection": "ここに本文を入れます。"
   },
   {
     "label_key": "tag.wordpress.important_frame_block",
     "hint_key": "tag.hint.wordpress.important_frame_block",
-    "template": "<!-- wp:html -->\n<div style=\"display: block; border: 2px solid #dc34fe; font-weight: bold;  background-color: #eec7ff; color: #103221; padding: 10px 12px; margin: 2em auto; border-left: 4px solid #e901e9; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n<!-- /wp:html -->",
+    "template": "<!-- wp:html -->\n<div style=\"text-align: left; margin: 0.75em 0 1em 0;\">\n<div style=\"display: block; border: 2px solid #dc34fe; font-weight: bold;  background-color: #eec7ff; color: #103221; padding: 10px 12px; margin: 2em auto; border-left: 4px solid #e901e9; width: fit-content; max-width: 100%; box-sizing: border-box; text-align: left; overflow-wrap: anywhere;\">\n{selection}{cursor}\n</div>\n</div>\n<!-- /wp:html -->",
     "default_selection": "ここに本文を入れます。"
   },
   {

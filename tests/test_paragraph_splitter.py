@@ -24,7 +24,7 @@ from editor.paragraph_splitter import (
 def _code_block_style() -> str:
     """テストで色を固定せず、編集可能なコードブロック用のstyleを読み込む。"""
     template = load_paragraph_insert_rule_book().operation("insert_html").replacement
-    return template.split('style="', 1)[1].split('"', 1)[0]
+    return template.split("<pre", 1)[1].split('style="', 1)[1].split('"', 1)[0]
 
 
 def test_find_current_paragraph_block_detects_content_range() -> None:
@@ -121,11 +121,13 @@ def test_split_paragraph_insert_html_code_block_at_blank_line() -> None:
         "<p>行A</p>\n"
         "<!-- /wp:paragraph -->\n\n"
         "<!-- wp:html -->\n"
+        '<div style="text-align: left; margin: 0.75em 0 1em 0;">\n'
         "<pre\n"
         '    class="wp-block-code"\n'
         f'    style="{_code_block_style()}"\n'
         "><code>\n"
         "</code></pre>\n"
+        "</div>\n"
         "<!-- /wp:html -->\n\n"
         "<!-- wp:paragraph -->\n"
         "<p>行B</p>\n"
@@ -177,12 +179,14 @@ def test_wrap_selection_as_code_block_converts_br_to_newlines() -> None:
         "<p>行A</p>\n"
         "<!-- /wp:paragraph -->\n\n"
         "<!-- wp:html -->\n"
+        '<div style="text-align: left; margin: 0.75em 0 1em 0;">\n'
         "<pre\n"
         '    class="wp-block-code"\n'
         f'    style="{_code_block_style()}"\n'
         "><code>・行1\n"
         "・行2\n"
         "・行3</code></pre>\n"
+        "</div>\n"
         "<!-- /wp:html -->\n\n"
         "<!-- wp:paragraph -->\n"
         "<p>行B</p>\n"

@@ -12,6 +12,7 @@ from html import escape
 from typing import Any
 
 from editor.edit_mode import EditMode
+from editor.frame_layout import wrap_frame_html
 from editor.heading_outline import Heading, HierarchyMode, heading_depth
 
 _ID: re.Pattern[str] = re.compile(r"(?<![\w:-])id\s*=\s*([\"'])(.*?)\1", re.IGNORECASE | re.DOTALL)
@@ -157,6 +158,7 @@ def build_toc_plan(
     )
     nav = f'<nav class="regex-pad-toc" aria-label="目次" style="{nav_style}">'
     body: str = nav + "\n<p>目次</p>\n" + _render_nodes(nodes, palette.get("link")) + "\n</nav>"
+    body = wrap_frame_html(body)
     toc: str = f"<!-- wp:html -->\n{body}\n<!-- /wp:html -->" if mode is EditMode.WORDPRESS else body
     edits.append(TocEdit(insertion, insertion, toc + "\n\n"))
     return TocPlan(

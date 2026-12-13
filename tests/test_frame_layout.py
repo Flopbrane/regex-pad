@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from editor.edit_mode import EditMode
-from editor.frame_layout import frame_outer_style
+from editor.frame_layout import CONTENT_FRAME_OPEN, frame_outer_style, wrap_frame_html
 from editor.heading_outline import parse_headings
 from editor.toc_builder import build_toc_plan
 from search.css_lint import parse_inline_style_values
@@ -19,6 +19,8 @@ class FirstFrame(HTMLParser):
         self.feed(source)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.get_starttag_text() == CONTENT_FRAME_OPEN:
+            return
         if not self.style and tag in {'div', 'pre', 'nav'}:
             self.style = parse_inline_style_values(dict(attrs).get('style') or '') or {}
 
@@ -65,6 +67,7 @@ def test_all_bundled_frame_templates_have_explicit_centering() -> None:
                             or label == 'tag.wordpress.html_code_box' or value.get('content_transform') in {'code', 'decorated'})
                 for key, item in value.items():
                     if is_frame and key in {'template', 'replacement'} and isinstance(item, str) and 'border:' in item:
+                        assert item.count(CONTENT_FRAME_OPEN) == 1
                         style = FirstFrame(item).style
                         if style:
                             count += 1
@@ -87,3 +90,27 @@ def test_existing_explicit_frame_preference_is_preserved(tmp_path: Path) -> None
     assert manager.load().frame_alignment == 'center'
     path.write_text('{"frame_alignment":"left"}', encoding='utf-8')
     assert manager.load().frame_alignment == 'left'
+
+
+def test_container_keeps_body_placeholders_and_wordpress_boundaries() -> None:
+    for source in ('<nav>目次</nav>', '\n\n<pre>{selection}{cursor}</pre>\n\n',
+                   '<!-- wp:html -->\n<div>{selection}{cursor}</div>\n<!-- /wp:html -->'):
+        result = wrap_frame_html(source)
+        assert result.count(CONTENT_FRAME_OPEN) == 1
+        without_open = result.replace(CONTENT_FRAME_OPEN + '\n', '', 1)
+        before_close, _, after_close = without_open.rpartition('\n</div>')
+        assert before_close + after_close == source
+        assert wrap_frame_html(result) == result
+        assert result.count('{cursor}') == source.count('{cursor}')
+        assert result.count('<!-- wp:html -->') == source.count('<!-- wp:html -->')
+
+
+def test_toc_container_retains_anchors_and_only_adds_one_outer_div() -> None:
+    for mode in (EditMode.HTML, EditMode.WORDPRESS):
+        source = ('<h2 id="existing">Example</h2>' if mode is EditMode.HTML else
+                  '<!-- wp:heading {"anchor":"existing"} -->\n<h2 id="existing">Example</h2>\n<!-- /wp:heading -->')
+        plan = build_toc_plan(source, parse_headings(source, mode), [0], mode, 'auto')
+        assert plan.preview.count(CONTENT_FRAME_OPEN) == 1
+        assert '<a href="#existing">Example</a>' in plan.preview
+        assert plan.preview.index(CONTENT_FRAME_OPEN) < plan.preview.index('<nav ')
+        assert '</nav>\n</div>' in plan.preview

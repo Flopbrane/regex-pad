@@ -945,3 +945,38 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS：全体 `pytest tests -q --disable-warnings --tb=short` は1710 passed（39.11秒）、除外・skipなし。その後の詳細表示の簡略化について関連101件を再実行し成功（1.05秒）。最終Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
 - PASS：Qt offscreenで日本語フィルター/箇条書き例の描画画像を確認。config.jsonは変更前とSHA-256一致。変更前コピーは一時フォルダー regexpad_regex_help_vpg6kyjn に保持。
 - UNVERIFIED：Windows実画面でのマウス/IME/DPI・配布EXE。ビルド、版番号変更、git add/commit/push、公開は実施していない。
+
+
+### F8/F9の辞書読込エラー：起動中のフォルダー移動（2026-12-14 JST）
+
+- ユーザー画像のparagraph_insert_dict.json読込エラーを調査。起動中PID 43872（開始2026-12-13 18:16:13）の実行元は D:/oka-lab/regex-pad_ver.1.10.0/regex-pad.exe。旧フォルダーには_internal/autosaveのみ残り、EXE・辞書は存在しない。
+- 現在の配置は D:/oka-lab/Tools/regex-pad_Ver.1.10.0/。EXEと_internal/dictionaries/paragraph_insert_dict.jsonの存在を確認。起動後の移動により実行中プロセスが旧配置を参照し続けている状態と判断。
+- PASS：指定Pythonで移動先辞書を実際に読み込み、insert_br=<br>（カーソル4）、insert_br_br=<br><br>（カーソル8）を確認。辞書はdist/regex-pad_Ver.1.10.0の同ファイルとバイト一致。SHA256 eb95cddec1c434f40547aff59c56360c588a1dabfafd141312f24d6ad6f73f40。
+- 現行specのJSON収集とbuild.ps1の辞書コピー/SHA256検証も読取確認。この事象についてパッケージングやコードの変更は不要と判断し、変更していない。
+- 対応：未保存の全タブを安全な保存先に保存して終了後、Tools配下の現在のEXEを起動し直すよう案内。未保存データ保護のため、こちらで終了・強制終了・再起動・ファイル移動は行っていない。
+- UNVERIFIED：再起動後の実EXEでのF8/F9操作。ビルド・設定変更・commit/push・公開は未実施。本記録のみ追記。
+
+
+#### 再起動後のユーザー実機確認（2026-12-14 JST）
+
+- 原因確定：Regex-Padの起動中にアプリのフォルダーを移動したため、実行中プロセスが移動前の辞書パスを参照し続け、paragraph_insert_dict.jsonの読み込みに失敗していた。F8・F9に加え、同じ辞書から太字テンプレートを読むCtrl+Bでも同じエラーが発生した。選択状態や選択した本文が原因ではない。
+- 対応：ユーザーが移動先 D:/oka-lab/Tools/regex-pad_Ver.1.10.0/regex-pad.exe から起動し直した。
+- PASS（ユーザー実機確認）：再起動後、F8の<br>挿入、F9の<br><br>挿入、Ctrl+Bの太字化が正常に使えることをユーザーが確認・報告。直前の調査記録でUNVERIFIEDとしていた、再起動後の当該ショートカット動作について確認完了。
+- 再発防止：フォルダー移動はRegex-Padを終了してから行い、移動先のEXEから起動する。今回の解消にコード・設定の変更や再ビルドは不要。
+- 今回は本記録のみ追記。上記PASSはユーザーによる実EXEでの確認であり、Codexが実画面操作や自動テストを追加実行したものではない。
+
+
+### 目次・枠生成に本文範囲用の外側divを追加（2026-12-14 JST）
+
+- ユーザーが実際の記事で、外側を <div style="text-align: left; margin: 0.75em 0 1em 0;"> で囲むと目次・枠が本文範囲内へ収まることを確認。その形を生成テンプレートへ反映する明示依頼に対応。
+- 正本 D:/PC/Python/regex_pad_project へ直接反映。作業開始時に変更済みだった本記録の既存内容を保持。設定ファイル・既存記事・ユーザー辞書・ビルド成果物は書き換えていない。
+- editor/frame_layout.pyに共通の包み処理を追加。WordPressでは既存のwp:html開始/終了コメントの内側へ追加し、ブロック数を維持。先頭/末尾の空白、本文とプレースホルダーを保持し、同じ包みの重複追加を避ける。
+- editor/toc_builder.py：目次nav全体を包む。見出しID/アンカー同期、リンク、階層、色、挿入位置を維持。
+- dictionaries/markdown_dict.json、wordpress_html_dict.json、paragraph_insert_dict.json：12種類の目次/装飾/リスト/コード枠の生成テンプレートへ外側divだけを追加。変更前コピーとの比較で、包みを取り除くと全12テンプレートが元の文字列と完全一致し、それ以外のJSON値はすべて不変と確認。
+- main.py：設定付き装飾枠では追加した最外側divと従来の配置・装飾要素を区別して生成。既存の中央/左/右設定、余白、内側の色・罫線・本文を保持。旧形式テンプレートにも挿入時に包みを追加。
+- editor/wordpress_markdown_converter.py：リストから装飾枠への変換出力も同じ形で包み、行・項目番号・内容・既存設定を維持。
+- テスト更新：tests/test_frame_layout.py、tests/test_tag_insert.py、tests/test_paragraph_splitter.py。外側div、12テンプレート、リンク/既存ID、WordPressコメント境界、プレースホルダー、配置、コード本文とカーソル位置を検証。
+- 文書更新：README.md、README_jp.md、docs/HOW_TO_USE.md、docs_jp/HOW_TO_USE_jp.md、docs_jp/CENTERED_FRAMES.md、本記録。
+- PASS：関連145件（3.86秒）。最終全体 `pytest tests -q --disable-warnings --tb=short` は1712 passed（39.80秒）、除外・skipなし。Ruff全体成功、Pyright 0 errors / 0 warnings。git diff --check成功。
+- PASS：config.jsonは変更前とSHA-256一致。辞書JSONの全非対象値と、12テンプレートの内側内容が不変であることを独立比較。変更前コピーは一時フォルダー regexpad_frame_container_bu5k3_lm に保持。
+- UNVERIFIED：変更後に生成する記事の実WordPressテーマでの表示、Windows実画面、再ビルド後EXE。本指定は幅そのものを制限するCSSではなく、テーマCSSを含む最終表示はユーザー確認が必要。ビルド・版番号変更・git add/commit/push・公開は行っていない。

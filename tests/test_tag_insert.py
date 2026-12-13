@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 
 from dialogs.tag_insert_dialog import TagInsertDialog
 from editor.edit_mode import EditMode
+from editor.frame_layout import CONTENT_FRAME_OPEN
 from editor.tag_insert import (
     TagSnippet,
     ordered_tag_snippet_groups,
@@ -1577,7 +1578,7 @@ def test_insert_wordpress_custom_frame_block_has_editable_style_parameters(
     assert 'display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">' in editor_text
     assert "display: inline-block;" in editor_text
     assert "max-width: 100%;" in editor_text
-    source_style = frame_snippet.template.split('<div style="', 1)[1].split('">', 1)[0]
+    source_style = frame_snippet.template.replace(CONTENT_FRAME_OPEN + "\n", "", 1).split('<div style="', 1)[1].split('">', 1)[0]
     for property_name in ("border", "border-left", "padding", "border-radius"):
         declaration = next(
             part.strip() for part in source_style.split(";")
@@ -1670,10 +1671,11 @@ def test_insert_wordpress_frame_block_without_selection_keeps_matching_tags(
     editor_text = window.editor.toPlainText()
     assert editor_text.startswith(
         "<!-- wp:html -->\n"
+        '<div style="text-align: left; margin: 0.75em 0 1em 0;">\n'
         '<div style="display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 1.5em 0 2em 0; margin-left: auto; margin-right: auto; text-align: left;">\n'
         '<div style="display: inline-block; max-width: 100%; '
     )
-    assert editor_text.count("<div style=") == 2
+    assert editor_text.count("<div style=") == 3
     assert frame_snippet.default_selection in editor_text
     assert editor_text.endswith("\n</div>\n</div>\n<!-- /wp:html -->")
     assert window.editor.textCursor().position() == editor_text.index("\n</div>")
@@ -1695,7 +1697,7 @@ def test_insert_wordpress_frame_presets_keep_distinct_border_styles(
     borders: set[str] = set()
     for label_key in frame_keys:
         snippet = snippets[label_key]
-        source_style = snippet.template.split('<div style="', 1)[1].split('">', 1)[0]
+        source_style = snippet.template.replace(CONTENT_FRAME_OPEN + "\n", "", 1).split('<div style="', 1)[1].split('">', 1)[0]
         border = next(
             part.strip() for part in source_style.split(";")
             if part.strip().startswith("border:")
