@@ -342,7 +342,7 @@ The seven Paragraph Split menu actions use `Ctrl+Shift+F1` through
 
 For conversion, open the Markdown in a marker-aware version of **wp-conv**.
 It expands `@@@` into a 25 px spacer, six paired role markers into styled
-frames, and `@@@TOC` into a generated table of contents. Use `@@@END` to
+frames. Use Regex-Pad's table of contents builder. Use `@@@END` to
 close a role block. Put the post title into WordPress's title field and use
 `##` for section headings in the converted body.
 
