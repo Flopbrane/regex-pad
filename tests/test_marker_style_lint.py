@@ -84,6 +84,17 @@ def test_indented_html_closers_restore_marker_validation(wrapper: str) -> None:
     ]
 
 
+def test_literal_fences_inside_html_examples_do_not_mask_later_markers() -> None:
+    source = (
+        '<pre>\n```\n@@@BOX(style="color:wrong")\n</pre>\n\n'
+        '@@@INFO(style="color:wrong")\n本文\n@@@END'
+    )
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (6, "marker_style_lint.invalid_style"),
+    ]
+
+
 def test_inserted_role_templates_offer_every_property_and_remain_valid() -> None:
     snippets = json.loads(
         (Path(__file__).parents[1] / "dictionaries" / "markdown_dict.json").read_text(
@@ -144,6 +155,17 @@ def test_table_structure_has_its_own_diagnostic() -> None:
     assert [(issue.line_number, issue.message_key) for issue in issues] == [
         (1, "marker_style_lint.invalid_table_structure"),
     ]
+
+
+def test_table_column_placeholder_requires_a_number() -> None:
+    source = (
+        '@@@TABLE(style="column-N-background-color:#112233")\n'
+        '| 項目 |\n| --- |\n| 値 |'
+    )
+    assert [issue.message_key for issue in lint_marker_styles(source)] == [
+        "marker_style_lint.invalid_style"
+    ]
+    assert not lint_marker_styles(source.replace("column-N-", "column-1-"))
 
 
 def test_markdown_mode_uses_style_linter_without_flagging_valid_marker(tmp_path: Path) -> None:
