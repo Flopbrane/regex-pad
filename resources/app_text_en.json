@@ -1065,6 +1065,8 @@
   "tag.hint.markdown.policy.style_warning": "Insert a <strong> with foreground #A51D32 and background #FDE8EC.",
   "tag.markdown.policy.marker_box": "Box marker (@@@BOX)",
   "tag.hint.markdown.policy.marker_box": "Edit the values you need and delete unused properties; omitted properties keep their defaults. Border styles: solid / dashed / dotted / double.",
+  "tag.markdown.policy.marker_table": "Table style (@@@TABLE)",
+  "tag.hint.markdown.policy.marker_table": "Place before a Markdown table. Select an existing table to apply the marker, or insert an editable example when nothing is selected. Delete unused properties. Border styles: solid / dashed / dotted / double. column-1 means the first column.",
   "tag.markdown.policy.frame_toc": "Table of contents frame",
   "tag.hint.markdown.policy.frame_toc": "Insert an HTML frame with the policy spacing, border, corner radius, and line height.",
   "tag.markdown.policy.frame_list": "General list frame",
