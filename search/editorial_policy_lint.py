@@ -156,7 +156,7 @@ def lint_editorial_policy(source: str, *, markdown: bool) -> list[HtmlTypoLintMe
             if opened is None:
                 scanner.issues.append(_note("unexpected_end", line_number))
             opened = None
-        elif marker not in {"@@@TOC", "@@@TABLE"}:
+        elif marker != "@@@TABLE":
             scanner.issues.append(_note("unknown_marker", line_number, marker=marker))
     if opened is not None:
         scanner.issues.append(_note("unclosed_marker", opened[1], marker=opened[0]))
