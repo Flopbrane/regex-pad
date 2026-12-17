@@ -1065,6 +1065,8 @@
   "tag.hint.markdown.policy.style_warning": "文字 #A51D32、背景 #FDE8EC を指定した <strong> を挿入します。",
   "tag.markdown.policy.marker_box": "通常の枠の目印（@@@BOX）",
   "tag.hint.markdown.policy.marker_box": "変更したい値を編集し、不要な項目は削除してください。省略した項目には既定値を使います。線種: solid（実線）/ dashed（破線）/ dotted（点線）/ double（二重線）。",
+  "tag.markdown.policy.marker_table": "表の装飾（@@@TABLE）",
+  "tag.hint.markdown.policy.marker_table": "表の直前に置きます。Markdownの表を選択するとその表に付け、未選択なら表のひな形を挿入します。不要な項目は削除できます。線種: solid（実線）/ dashed（破線）/ dotted（点線）/ double（二重線）。column-1 は1列目です。",
   "tag.markdown.policy.frame_toc": "目次の枠",
   "tag.hint.markdown.policy.frame_toc": "編集方針の余白・角丸・枠線・行の高さを使うHTML枠を挿入します。",
   "tag.markdown.policy.frame_list": "一般的な箇条書きの枠",
