@@ -55,7 +55,7 @@ Windows 11向けのポータブルテキストエディターです。
 記事マーカーとwp-conv連携
 - Markdownモードで右クリックし、「タグ挿入 > Markdown > @@@マーカー」を開きます。
 - 保存したMarkdownをマーカー対応版のwp-convで変換します。単独行の@@@は25pxの
-  スペーサー、@@@TOCは自動目次になります。@@@INFOや@@@WARNINGなどは@@@ENDで
+  スペーサーになります。目次はレジパの目次作成機能を使います。@@@INFOや@@@WARNINGなどは@@@ENDで
   閉じると装飾枠になります。コードブロック内のマーカーは文字のまま残ります。
   @@@INFO(style="padding:18px;background-color:#E8F4FC") のように書くと、
   指定した項目だけ既定値から変更できます。@@@TABLE(style="tbody-stripe:#F8FFE6")
