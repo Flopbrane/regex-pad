@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from marker_style_spec import parse_marker
 from search.marker_style_lint import lint_marker_styles
 
@@ -53,3 +55,60 @@ def test_border_style_samples_and_removed_attributes() -> None:
     assert parse_marker('@@@INFO(style="padding:18px")') == (
         "INFO", {"padding": "18px"}
     )
+
+
+@pytest.mark.parametrize("role", ["IMPORTANT", "INFO", "ADVICE", "CAUTION", "WARNING", "BOX"])
+def test_empty_and_valid_style_on_callout_are_not_errors(role: str) -> None:
+    for style in ('', 'color:#112233;border-style:dashed'):
+        source = f'@@@{role}(style="{style}")\n本文\n@@@END'
+        assert not lint_marker_styles(source)
+
+
+def test_empty_style_on_toc_and_end_is_valid() -> None:
+    assert parse_marker('@@@TOC(style="")') == ("TOC", {})
+    assert parse_marker('@@@END(style="")') == ("END", {})
+    assert not lint_marker_styles('@@@INFO(style="")\n本文\n@@@END(style="")\n@@@TOC(style="")')
+
+
+def test_only_invalid_style_values_are_style_errors() -> None:
+    source = (
+        '@@@INFO(style="")\n本文\n@@@END\n'
+        '@@@TABLE(style="header-background-color:#123456")\n| 項目 |\n| --- |\n| 値 |\n'
+        '@@@WARNING(style="unknown:1px")\n本文\n@@@END\n'
+        '@@@BOX(style="color:wrong")\n本文\n@@@END'
+    )
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (8, "@@@ の装飾指定が不正です"),
+        (11, "@@@ の装飾指定が不正です"),
+    ]
+
+
+def test_table_structure_has_its_own_diagnostic() -> None:
+    issues = lint_marker_styles('@@@TABLE(style="")\n本文')
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (1, "@@@TABLE の表構造が不正です"),
+    ]
+
+
+def test_markdown_mode_uses_style_linter_without_flagging_valid_marker(tmp_path: Path) -> None:
+    from PySide6.QtWidgets import QApplication
+
+    from editor.edit_mode import EditMode
+    from main import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json",
+        unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    valid = '@@@INFO(style="")\n本文\n@@@END\n@@@BOX(style="color:#112233")\n本文\n@@@END'
+    assert not window._lint_source_for_mode(valid, EditMode.MARKDOWN)
+    invalid = valid.replace("color:#112233", "color:wrong")
+    assert any(
+        issue.message_key == "@@@ の装飾指定が不正です"
+        for issue in window._lint_source_for_mode(invalid, EditMode.MARKDOWN)
+    )
+    window.close()
