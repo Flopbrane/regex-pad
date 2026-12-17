@@ -75,6 +75,15 @@ def test_indented_html_openers_do_not_hide_later_errors(opening: str) -> None:
     ]
 
 
+@pytest.mark.parametrize("wrapper", ["<pre>\nliteral\n    </pre>", "<!--\nliteral\n    -->"])
+def test_indented_html_closers_restore_marker_validation(wrapper: str) -> None:
+    source = f'{wrapper}\n\n@@@INFO(style="color:wrong")\n本文\n@@@END'
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (5, "marker_style_lint.invalid_style"),
+    ]
+
+
 def test_inserted_role_templates_offer_every_property_and_remain_valid() -> None:
     snippets = json.loads(
         (Path(__file__).parents[1] / "dictionaries" / "markdown_dict.json").read_text(
