@@ -355,7 +355,10 @@ def test_markdown_context_menu_groups_and_inserts_role_markers(app: QApplication
     cursor.select(QTextCursor.SelectionType.Document)
     window.editor.setTextCursor(cursor)
     next(action for action in markers.actions() if "（@@@INFO）" in action.text()).trigger()
-    assert window.editor.toPlainText() == "\n@@@INFO\nselected text\n@@@END\n"
+    inserted = window.editor.toPlainText()
+    assert inserted.startswith('\n@@@INFO(style="color:#24445C;')
+    assert 'border-style:solid;' in inserted
+    assert inserted.endswith('\nselected text\n@@@END\n')
 
 
 def test_editor_context_menu_has_tag_insert_actions(app: QApplication) -> None:
