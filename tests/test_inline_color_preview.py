@@ -16,10 +16,39 @@ from pytest import MonkeyPatch
 
 import editor.text_editor as text_editor_module
 from dialogs.inline_color_dialog import InlineColorDialog
+from editor.edit_mode import EditMode
 from editor.inline_color import ColorContext, find_colors
 from editor.text_editor import InlineColorData, TextEditor
 from main import MainWindow
 from settings.settings_manager import SettingsManager
+
+
+def test_markdown_marker_swatch_opens_picker_and_changes_one_color(tmp_path: Path) -> None:
+    """Markdown の囲み内の色見本から既存の色選択画面を開く。"""
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    window = MainWindow(
+        settings_path=tmp_path / "settings.json",
+        unsaved_backup_path=tmp_path / "backup.json",
+        restore_unsaved_backup=False,
+    )
+    window.inline_color_preview_enabled = True
+    window._set_edit_mode(EditMode.MARKDOWN)
+    editor = window.editor
+    source = '@@@INFO(style="color:#112233;background-color:#445566")\n本文\n@@@END'
+    editor.setPlainText(source)
+    window.resize(1100, 400)
+    window.show()
+    app.processEvents()
+    swatches = list(editor._visible_inline_colors(editor.viewport().rect()))
+    assert [code for _, _, code in swatches] == ["#112233", "#445566"]
+    QTest.mouseClick(editor.viewport(), Qt.MouseButton.LeftButton, pos=swatches[1][0].center())
+    dialog = next(item for item in window.findChildren(InlineColorDialog) if item.isVisible())
+    assert dialog.currentColor().name() == "#445566"
+    dialog.setCurrentColor(QColor("#abcdef"))
+    dialog.accept()
+    assert editor.toPlainText() == source.replace("#445566", "#ABCDEF")
+    window.close()
 
 
 def test_css_and_html_color_contexts() -> None:
