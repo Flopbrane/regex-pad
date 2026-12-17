@@ -1034,6 +1034,8 @@
   "editorial_policy.unclosed_marker": "{marker} を @@@END で閉じてから、次の役割を指定してください。",
   "editorial_policy.unexpected_end": "@@@END に対応する開始マーカーがありません。",
   "editorial_policy.unknown_marker": "{marker} は記事の編集方針で定義されていません。",
+  "marker_style_lint.invalid_style": "@@@ の装飾指定が不正です：{detail}",
+  "marker_style_lint.invalid_table_structure": "@@@TABLE の表構造が不正です：{detail}",
   "editorial_policy.color_pair": "編集方針の配色では {property} に {expected} を合わせます。現在の指定は {actual} です。",
   "tag.markdown.policy.enable": "編集方針チェックを有効化",
   "tag.hint.markdown.policy.enable": "有効化コメントを挿入します。文法チェック（F7）に編集方針の参考情報が加わります。",
