@@ -31,7 +31,9 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
             in_layout = not in_layout
         if in_layout:
             continue
-        if not stripped.startswith("@@@") or stripped == "@@@":
+        # Markdown の字下げコードは4スペース以上またはタブで始まる。
+        # 有効なマーカーは行頭から3スペース以内に限定する。
+        if not re.match(r" {0,3}@@@", line) or stripped == "@@@":
             continue
         try:
             parsed = parse_marker(stripped)
