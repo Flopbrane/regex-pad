@@ -124,21 +124,46 @@ class _PolicyHtmlScanner(HTMLParser):
             self.example_lines.update(range(self._example_starts[0][1], len(self.lines) + 1))
 
 
-def markdown_html_example_lines(lines: list[str]) -> set[int]:
-    """Markdown 内の HTML コメントとコード用タグの行番号を返す。"""
+def markdown_marker_lint_lines(lines: list[str]) -> list[str]:
+    """コードフェンス・字下げコード・HTML例文・レイアウトを行番号を保って隠す。"""
     scanner = _PolicyHtmlScanner(lines)
+    result: list[str] = []
+    fence: str | None = None
+    in_layout = False
     try:
         for line in lines:
-            # コード例の外の4スペース・タブはMarkdownの字下げコード。
-            # 内側では字下げした </pre> や --> も閉じ記号として読む。
             inside = bool(scanner._example_starts) or scanner.rawdata.lstrip().startswith("<!--")
-            if not inside and not re.match(r" {0,3}\S", line):
-                line = ""
-            scanner.feed(line + "\n")
+            match = _FENCE.fullmatch(line)
+            if fence is not None:
+                if match is not None and match[1].startswith(fence) and not match[2].strip():
+                    fence = None
+                result.append("")
+                scanner.feed("\n")
+                continue
+            if not inside and re.match(r" {0,3}:::", line):
+                in_layout = not in_layout
+                result.append("")
+                scanner.feed("\n")
+                continue
+            if in_layout or (not inside and not re.match(r" {0,3}\S", line)):
+                result.append("")
+                scanner.feed("\n")
+                continue
+            if not inside and match is not None:
+                fence = match[1]
+                result.append("")
+                scanner.feed("\n")
+                continue
+            visible = line if inside else _INLINE_CODE.sub(lambda item: " " * len(item[0]), line)
+            result.append(visible)
+            scanner.feed(visible + "\n")
         scanner.finish()
     except AssertionError:
         pass  # 壊れたHTMLでも、それまでに確定した範囲は除外する。
-    return scanner.example_lines
+    for number in scanner.example_lines:
+        if 1 <= number <= len(result):
+            result[number - 1] = ""
+    return result
 
 
 def lint_editorial_policy(source: str, *, markdown: bool) -> list[HtmlTypoLintMessage]:
