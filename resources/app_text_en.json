@@ -1034,6 +1034,8 @@
   "editorial_policy.unclosed_marker": "Close {marker} with @@@END before the next role block.",
   "editorial_policy.unexpected_end": "@@@END has no corresponding role marker.",
   "editorial_policy.unknown_marker": "{marker} is not defined by the article editing policy.",
+  "marker_style_lint.invalid_style": "Invalid @@@ style: {detail}",
+  "marker_style_lint.invalid_table_structure": "Invalid @@@TABLE structure: {detail}",
   "editorial_policy.color_pair": "The policy palette pairs this color with {expected} for {property}. The current value is {actual}.",
   "tag.markdown.policy.enable": "Enable article policy checks",
   "tag.hint.markdown.policy.enable": "Insert a comment that enables the editing-policy notes in Grammar Check (F7).",
