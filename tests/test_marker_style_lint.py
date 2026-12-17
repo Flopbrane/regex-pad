@@ -29,6 +29,20 @@ def test_invalid_style_reports_line_and_ignores_code() -> None:
     assert issues[0].severity == "error"
 
 
+def test_indented_markers_are_literal_code_examples() -> None:
+    source = (
+        '    @@@INFO(style="color:wrong")\n'
+        '\t@@@TABLE(style="tbody-stripe:wrong")\n'
+        '  \t@@@WARNING(style="padding:wrong")\n'
+        '   @@@INFO(style="color:#112233")\n本文\n@@@END\n'
+        '@@@INFO(style="color:wrong")\n本文\n@@@END'
+    )
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (7, "@@@ の装飾指定が不正です"),
+    ]
+
+
 def test_inserted_role_templates_offer_every_property_and_remain_valid() -> None:
     snippets = json.loads(
         (Path(__file__).parents[1] / "dictionaries" / "markdown_dict.json").read_text(
