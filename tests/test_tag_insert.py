@@ -335,7 +335,7 @@ def child_menus(menu: QMenu) -> list[QMenu]:
 
 
 def test_markdown_context_menu_groups_and_inserts_role_markers(app: QApplication, tmp_path: Path) -> None:
-    """Markdownの右クリックから9種類の目印を呼び出して本文へ挿入する。"""
+    """Markdownの右クリックから8種類の目印を呼び出して本文へ挿入する。"""
     _ = app
     window = MainWindow(
         settings_path=tmp_path / "config.json", unsaved_backup_path=tmp_path / "backup.json",
@@ -346,9 +346,9 @@ def test_markdown_context_menu_groups_and_inserts_role_markers(app: QApplication
     tag_menu = next(menu for menu in child_menus(context_menu) if menu.title() == window.insert_tag_menu.title())
     markdown_menu = next(menu for menu in child_menus(tag_menu) if menu.title() == "Markdown")
     markers = next(menu for menu in child_menus(markdown_menu) if menu.title() == "@@@マーカー")
-    assert len(markers.actions()) == 9
+    assert len(markers.actions()) == 8
     assert {action.text().rsplit("（", 1)[1].rstrip("）") for action in markers.actions()} == {
-        "@@@", "@@@IMPORTANT", "@@@INFO", "@@@ADVICE", "@@@CAUTION", "@@@WARNING", "@@@BOX", "@@@TOC", "@@@END",
+        "@@@", "@@@IMPORTANT", "@@@INFO", "@@@ADVICE", "@@@CAUTION", "@@@WARNING", "@@@BOX", "@@@END",
     }
     window.editor.setPlainText("selected text")
     cursor = window.editor.textCursor()
@@ -1157,7 +1157,8 @@ def test_markdown_snippets_are_loaded_from_json() -> None:
     markdown_group = tag_snippet_groups()[1]
 
     assert markdown_group.label_key == "tag.group.markdown"
-    assert len(markdown_group.snippets) == 52
+    assert len(markdown_group.snippets) == 51
+    assert all("@@@TOC" not in snippet.template for snippet in markdown_group.snippets)
     assert markdown_group.snippets[0].label_key == "tag.markdown.heading1"
     assert markdown_group.snippets[26].label_key == "tag.markdown.horizontal_rule"
     assert markdown_group.snippets[-1].label_key == "tag.markdown.policy.checklist"
