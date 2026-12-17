@@ -5,10 +5,7 @@ from __future__ import annotations
 import re
 
 from marker_style_spec import MarkerStyleError, parse_marker
-from search.editorial_policy_lint import (
-    _without_markdown_code,
-    markdown_html_example_lines,
-)
+from search.editorial_policy_lint import markdown_marker_lint_lines
 from search.html_typo_lint import HtmlTypoLintMessage
 
 
@@ -16,21 +13,12 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
     """入力中の誤りを行番号と共に返します。コード例は対象外です。"""
     lines = source.splitlines()
     issues: list[HtmlTypoLintMessage] = []
-    in_layout = False
     table_row = re.compile(r"[ \t]*\|.*\|[ \t]*\Z")
     table_divider = re.compile(
         r"[ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*\Z"
     )
-    masked_lines = _without_markdown_code(lines)
-    html_example_lines = markdown_html_example_lines(masked_lines)
-    for number, line in enumerate(masked_lines, 1):
-        if number in html_example_lines or not re.match(r" {0,3}\S", line):
-            continue
+    for number, line in enumerate(markdown_marker_lint_lines(lines), 1):
         stripped = line.strip()
-        if stripped.startswith(":::"):
-            in_layout = not in_layout
-        if in_layout:
-            continue
         # Markdown の字下げコードは4スペース以上またはタブで始まる。
         # 有効なマーカーは行頭から3スペース以内に限定する。
         if not re.match(r" {0,3}@@@", line) or stripped == "@@@":
