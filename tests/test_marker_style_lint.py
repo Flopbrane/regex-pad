@@ -64,10 +64,10 @@ def test_empty_and_valid_style_on_callout_are_not_errors(role: str) -> None:
         assert not lint_marker_styles(source)
 
 
-def test_empty_style_on_toc_and_end_is_valid() -> None:
-    assert parse_marker('@@@TOC(style="")') == ("TOC", {})
+def test_empty_style_on_end_is_valid_but_toc_is_disabled() -> None:
     assert parse_marker('@@@END(style="")') == ("END", {})
-    assert not lint_marker_styles('@@@INFO(style="")\n本文\n@@@END(style="")\n@@@TOC(style="")')
+    assert not lint_marker_styles('@@@INFO(style="")\n本文\n@@@END(style="")')
+    assert [issue.line_number for issue in lint_marker_styles('@@@TOC\n@@@TOC(style="")')] == [1, 2]
 
 
 def test_only_invalid_style_values_are_style_errors() -> None:
