@@ -1063,8 +1063,6 @@
   "tag.hint.markdown.policy.style_warning": "Insert a <strong> with foreground #A51D32 and background #FDE8EC.",
   "tag.markdown.policy.marker_box": "Box marker (@@@BOX)",
   "tag.hint.markdown.policy.marker_box": "Edit the values you need and delete unused properties; omitted properties keep their defaults. Border styles: solid / dashed / dotted / double.",
-  "tag.markdown.policy.marker_toc": "Contents position marker (@@@TOC)",
-  "tag.hint.markdown.policy.marker_toc": "Mark the position for the table of contents on its own line.",
   "tag.markdown.policy.frame_toc": "Table of contents frame",
   "tag.hint.markdown.policy.frame_toc": "Insert an HTML frame with the policy spacing, border, corner radius, and line height.",
   "tag.markdown.policy.frame_list": "General list frame",
