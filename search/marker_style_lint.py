@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 
 from marker_style_spec import MarkerStyleError, parse_marker
-from search.editorial_policy_lint import _without_markdown_code
+from search.editorial_policy_lint import (
+    _without_markdown_code,
+    markdown_html_example_lines,
+)
 from search.html_typo_lint import HtmlTypoLintMessage
 
 
@@ -19,7 +22,11 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
     table_divider = re.compile(
         r"[ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*\Z"
     )
-    for number, line in enumerate(_without_markdown_code(lines), 1):
+    masked_lines = _without_markdown_code(lines)
+    html_example_lines = markdown_html_example_lines(masked_lines)
+    for number, line in enumerate(masked_lines, 1):
+        if number in html_example_lines:
+            continue
         stripped = line.strip()
         if "<!--" in stripped:
             in_comment = True
