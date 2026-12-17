@@ -20,7 +20,7 @@ ROLE_PALETTE = {
 _FOREGROUND_TO_BACKGROUND = dict(ROLE_PALETTE.values())
 _BACKGROUND_TO_FOREGROUND = {background: foreground for foreground, background in ROLE_PALETTE.values()}
 _PAIRED_MARKERS = frozenset({"@@@IMPORTANT", "@@@INFO", "@@@ADVICE", "@@@CAUTION", "@@@WARNING", "@@@BOX"})
-_MARKER_LINE = re.compile(r" {0,3}(@@@[A-Za-z_][A-Za-z_0-9]*)[ \t]*$")
+_MARKER_LINE = re.compile(r' {0,3}(@@@[A-Za-z_][A-Za-z_0-9]*)(?:\(style="[^"]*"\))?[ \t]*$')
 _H3_LINE = re.compile(r" {0,3}###(?:[ \t]|$)")
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 _INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
@@ -156,7 +156,7 @@ def lint_editorial_policy(source: str, *, markdown: bool) -> list[HtmlTypoLintMe
             if opened is None:
                 scanner.issues.append(_note("unexpected_end", line_number))
             opened = None
-        elif marker != "@@@TOC":
+        elif marker not in {"@@@TOC", "@@@TABLE"}:
             scanner.issues.append(_note("unknown_marker", line_number, marker=marker))
     if opened is not None:
         scanner.issues.append(_note("unclosed_marker", opened[1], marker=opened[0]))
