@@ -14,7 +14,8 @@ SCHEMA_PATH = (
 MARKER = re.compile(r'^@@@([A-Z]+)(?:\(style="([^"]*)"\))?$')
 COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 LENGTH = re.compile(r"(?:0|(?:[0-9]+(?:\.[0-9]+)?)(?:px|em|rem|%))\Z")
-BORDER = re.compile(r"[0-9]+(?:\.[0-9]+)?px (?:solid|dashed|dotted) #[0-9a-fA-F]{6}\Z")
+BORDER = re.compile(r"[0-9]+(?:\.[0-9]+)?px (?:solid|dashed|dotted|double) #[0-9a-fA-F]{6}\Z")
+LINE_HEIGHT = re.compile(r"[0-9]+(?:\.[0-9]+)?\Z")
 COLUMN = re.compile(r"column-([1-9][0-9]*)-(background-color|font-weight)\Z")
 
 
@@ -85,8 +86,15 @@ def _valid_value(key: str, value: str) -> bool:
         )
     if key in {"width", "max-width"} and value == "fit-content":
         return True
+    if key == "font-size" and value == "inherit":
+        return True
+    if key == "border-style":
+        return value in {"solid", "dashed", "dotted", "double"}
+    if key == "line-height":
+        return bool(LINE_HEIGHT.fullmatch(value))
     if key in {
         "border-width",
+        "border-left-width",
         "border-radius",
         "font-size",
         "width",
