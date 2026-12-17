@@ -54,7 +54,7 @@ Keep the source copy when transferring content to a real WordPress site.
 ARTICLE MARKERS AND WP-CONV
 - In Markdown mode, right-click and choose Insert Tag > Markdown > @@@ markers.
 - Open the saved Markdown in a marker-aware version of wp-conv. A standalone
-  @@@ inserts a 25 px spacer, and @@@TOC generates the table of contents.
+  @@@ inserts a 25 px spacer. Use Regex-Pad's table of contents builder.
   Close a role marker such as @@@INFO or @@@WARNING with @@@END to make a
   styled frame. Code blocks keep their literal marker text.
 - Enter the post title in WordPress's title field. Use ## for body sections.
