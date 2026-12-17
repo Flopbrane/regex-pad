@@ -44,7 +44,9 @@ def parse_marker(line: str) -> tuple[str, dict[str, str]] | None:
     if value is None:
         return name, {}
     if name in {"TOC", "END"}:
-        raise MarkerStyleError(f"@@@{name} には style を指定できません。")
+        if value.strip():
+            raise MarkerStyleError(f"@@@{name} の style には装飾項目を指定できません。")
+        return name, {}
     allowed = set(
         rules["table_properties"] if name == "TABLE" else rules["role_properties"]
     )
