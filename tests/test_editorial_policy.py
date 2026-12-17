@@ -34,6 +34,7 @@ def test_editorial_policy_is_opt_in_and_ignores_code_examples() -> None:
     messages = lint_editorial_policy(document.replace("\n", "\r\n"), markdown=True)
     assert [(message.message_key, document.splitlines()[message.line_number - 1]) for message in messages] == [
         ("editorial_policy.heading3", "### Review"),
+        ("editorial_policy.unknown_marker", "@@@TOC"),
         ("editorial_policy.unknown_marker", "@@@MISSING"),
         ("editorial_policy.unexpected_end", "@@@END"),
         ("editorial_policy.unclosed_marker", "@@@WARNING"),
@@ -99,5 +100,6 @@ def test_markdown_policy_snippets_include_marker_and_checklist() -> None:
     forms = {snippet.label_key: snippet for snippet in tag_snippet_groups()[1].snippets}
     assert POLICY_DIRECTIVE in forms["tag.markdown.policy.enable"].template
     text, _ = forms["tag.markdown.policy.marker_warning"].render("warning text")
-    assert text == "\n@@@WARNING\nwarning text\n@@@END\n"
+    assert text.startswith('\n@@@WARNING(style="color:#A51D32;')
+    assert text.endswith('\nwarning text\n@@@END\n')
     assert forms["tag.markdown.policy.checklist"].template.count("- [ ]") == 10

@@ -182,6 +182,7 @@ from preview.wordpress_runtime import default_runtime_root
 from search.css_lint import CssLintIssue, lint_stylesheet, load_css_reference_extension
 from search.diagnostic_hover import HOVER_CONTEXT_UNITS, diagnostic_hints_at
 from search.editorial_policy_lint import lint_editorial_policy
+from search.marker_style_lint import lint_marker_styles
 from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
 from search.incremental_markers import IndexedSource
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
@@ -2831,6 +2832,8 @@ class MainWindow(QMainWindow):
                           if not self.link_settings_error else None)
                 messages.extend(lint_links(source_text, policy, warn_missing_target=self.link_warn_external_target))
             messages.extend(lint_editorial_policy(source_text, markdown=mode is EditMode.MARKDOWN))
+            if mode is EditMode.MARKDOWN:
+                messages.extend(lint_marker_styles(source_text))
             return messages
         return []
 

@@ -40,7 +40,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 
 from editor.edit_mode import HTML_MODES, EditMode
-from editor.inline_color import ColorContext, find_colors
+from editor.inline_color import ColorContext, find_colors, markdown_marker_colors
 from editor.javascript_syntax import JavaScriptState, javascript_spans
 from editor.json_syntax import JsonState, json_syntax_spans
 from editor.line_number_area import LineNumberArea
@@ -91,6 +91,7 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         self.enabled = True
         self.javascript = False
         self.inline_color_enabled = False
+        self.markdown = False
         self.stylesheet = False
         self.json_mode = False
         self.jsonl_mode = False
@@ -173,11 +174,22 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
             if self.currentBlockUserData() is not None:
                 self.setCurrentBlockUserData(None)  # pyright: ignore[reportArgumentType]
             return
-        colors, context, depth = find_colors(
-            text, ColorContext((previous >> 3) & 15), previous >> 7,
-            stylesheet=self.stylesheet,
+        markdown = self.markdown
+        marker_colors: list[tuple[int, str]] = []
+        fence_state = 0
+        if markdown:
+            marker_colors, fence_state = markdown_marker_colors(text, previous >> 20)
+        if markdown and (fence_state or previous >> 20):
+            colors, context, depth = [], ColorContext.HTML, 0
+        else:
+            colors, context, depth = find_colors(
+                text, ColorContext((previous >> 3) & 15), (previous >> 7) & 8191,
+                stylesheet=self.stylesheet,
+            )
+            colors = sorted([*colors, *marker_colors])
+        self.setCurrentBlockState(
+            self.currentBlockState() | (int(context) << 3) | (depth << 7) | (fence_state << 20)
         )
-        self.setCurrentBlockState(self.currentBlockState() | (int(context) << 3) | (depth << 7))
         offsets: list[tuple[int, str]] = []
         if colors:
             # 色コード間の文字だけを数え、Python位置をQtの位置へ変換する。
@@ -606,6 +618,7 @@ class TextEditor(QPlainTextEdit):
         if current == target and self.syntax_mode is mode:
             return
         highlighter.enabled, highlighter.javascript, highlighter.stylesheet, highlighter.inline_color_enabled, highlighter.json_mode = target
+        highlighter.markdown = mode is EditMode.MARKDOWN
         highlighter.jsonl_mode = mode is EditMode.JSONL
         self.syntax_mode = mode
         self._refresh_syntax_colors()
