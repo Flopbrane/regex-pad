@@ -44,6 +44,33 @@ RAW_END = {
     context: re.compile(rf"</{context.name.lower()}\s*>", re.IGNORECASE)
     for context in (ColorContext.SCRIPT, ColorContext.TEXTAREA, ColorContext.TITLE)
 }
+MARKDOWN_MARKER_STYLE = re.compile(
+    r'^\s{0,3}@@@(INFO|IMPORTANT|ADVICE|CAUTION|WARNING|BOX|TABLE)'
+    r'\s*\(\s*style\s*=\s*"([^"\n]*)', re.IGNORECASE,
+)
+MARKDOWN_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def markdown_marker_colors(
+    text: str, fence_state: int = 0,
+) -> tuple[list[tuple[int, str]], int]:
+    """Markdown の囲み・表の style 属性だけを調べ、コードフェンスを除外する。"""
+    fence = MARKDOWN_FENCE.match(text)
+    if fence_state:
+        delimiter = "`" if fence_state <= 32 else "~"
+        length = fence_state if fence_state <= 32 else fence_state - 32
+        if fence and fence.group(1)[0] == delimiter and len(fence.group(1)) >= length \
+                and not text[fence.end():].strip():
+            return [], 0
+        return [], fence_state
+    if fence:
+        delimiter = fence.group(1)[0]
+        return [], min(len(fence.group(1)), 32) + (32 if delimiter == "~" else 0)
+    marker = MARKDOWN_MARKER_STYLE.match(text)
+    if marker is None:
+        return [], 0
+    found, _, _ = css_colors(marker.group(2))
+    return [(marker.start(2) + start, code) for start, code in found], 0
 
 
 def css_colors(
