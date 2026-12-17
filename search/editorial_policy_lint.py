@@ -83,7 +83,7 @@ class _PolicyHtmlScanner(HTMLParser):
         self.enabled = False
         self.example_lines: set[int] = set()
         self.issues: list[HtmlTypoLintMessage] = []
-        self._example_start: int | None = None
+        self._example_starts: list[tuple[str, int]] = []
 
     def handle_comment(self, data: str) -> None:
         """独立行の有効化コメントを認識し、コメント内の例を除外する。"""
@@ -96,7 +96,7 @@ class _PolicyHtmlScanner(HTMLParser):
         """開始タグの見出しレベルと既定色の組み合わせを確認する。"""
         line_number, _ = self.getpos()
         if tag in self.CDATA_CONTENT_ELEMENTS:
-            self._example_start = line_number
+            self._example_starts.append((tag, line_number))
         if tag == "h3":
             self.issues.append(_note("heading3", line_number, current="<h3>", suggested="<h2>"))
         if tag in {"strong", "span", "u", "div"}:
@@ -108,16 +108,31 @@ class _PolicyHtmlScanner(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         """HTMLのコード例や生テキスト内の行をMarkdown診断から除く。"""
-        if tag in self.CDATA_CONTENT_ELEMENTS and self._example_start is not None:
-            line_number, _ = self.getpos()
-            self.example_lines.update(range(self._example_start, line_number + 1))
-            self._example_start = None
+        if tag in self.CDATA_CONTENT_ELEMENTS:
+            for index in range(len(self._example_starts) - 1, -1, -1):
+                opened_tag, start = self._example_starts[index]
+                if opened_tag == tag:
+                    line_number, _ = self.getpos()
+                    self.example_lines.update(range(start, line_number + 1))
+                    del self._example_starts[index:]
+                    break
 
     def finish(self) -> None:
         """解析を閉じ、終了タグのないコード例の残りを除く。"""
         self.close()
-        if self._example_start is not None:
-            self.example_lines.update(range(self._example_start, len(self.lines) + 1))
+        if self._example_starts:
+            self.example_lines.update(range(self._example_starts[0][1], len(self.lines) + 1))
+
+
+def markdown_html_example_lines(lines: list[str]) -> set[int]:
+    """Markdown 内の HTML コメントとコード用タグの行番号を返す。"""
+    scanner = _PolicyHtmlScanner(lines)
+    try:
+        scanner.feed("\n".join(lines))
+        scanner.finish()
+    except AssertionError:
+        pass  # 壊れたHTMLでも、それまでに確定した範囲は除外する。
+    return scanner.example_lines
 
 
 def lint_editorial_policy(source: str, *, markdown: bool) -> list[HtmlTypoLintMessage]:
