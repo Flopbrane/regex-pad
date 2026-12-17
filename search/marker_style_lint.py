@@ -35,16 +35,6 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
             continue
         try:
             parsed = parse_marker(stripped)
-            if parsed and parsed[0] == "TABLE":
-                next_lines = iter(lines[number:])
-                first = next((part for part in next_lines if part.strip()), "")
-                second = next(next_lines, "")
-                if not table_row.fullmatch(first) or not table_divider.fullmatch(
-                    second
-                ):
-                    raise MarkerStyleError(
-                        "@@@TABLE の直後に見出し行と区切り行が必要です。"
-                    )
         except MarkerStyleError as error:
             issues.append(
                 HtmlTypoLintMessage(
@@ -55,4 +45,19 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
                     "marker_style",
                 )
             )
+            continue
+        if parsed and parsed[0] == "TABLE":
+            next_lines = iter(lines[number:])
+            first = next((part for part in next_lines if part.strip()), "")
+            second = next(next_lines, "")
+            if not table_row.fullmatch(first) or not table_divider.fullmatch(second):
+                issues.append(
+                    HtmlTypoLintMessage(
+                        "error",
+                        "@@@TABLE の表構造が不正です",
+                        number,
+                        {"detail": "@@@TABLE の直後に見出し行と区切り行が必要です。"},
+                        "marker_table_structure",
+                    )
+                )
     return issues
