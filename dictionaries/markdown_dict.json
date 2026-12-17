@@ -205,11 +205,6 @@
     "template": "\n@@@BOX(style=\"color:#244B35;background-color:#EDF9ED;border-color:#244B35;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
-    "label_key": "tag.markdown.policy.marker_toc",
-    "hint_key": "tag.hint.markdown.policy.marker_toc",
-    "template": "\n@@@TOC\n{selection}{cursor}"
-  },
-  {
     "label_key": "tag.markdown.policy.marker_end",
     "hint_key": "tag.hint.markdown.policy.marker_end",
     "template": "\n@@@END\n{selection}{cursor}"
@@ -247,12 +242,12 @@
   {
     "label_key": "tag.markdown.policy.outline_detailed",
     "hint_key": "tag.hint.markdown.policy.outline_detailed",
-    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n@@@TOC\n\n## 概要\n\n## 詳しい解説\n\n## 比較表\n\n## まとめ\n\n## 参考資料\n"
+    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n## 概要\n\n## 詳しい解説\n\n## 比較表\n\n## まとめ\n\n## 参考資料\n"
   },
   {
     "label_key": "tag.markdown.policy.outline_feature",
     "hint_key": "tag.hint.markdown.policy.outline_feature",
-    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n@@@TOC\n\n## 記事の概要\n\n## 前編の解説\n\n## 前編の比較表\n\n## 後編の解説\n\n## 後編の比較表\n\n## まとめ\n\n## 参考資料\n"
+    "template": "\n<!-- regexpad:editing-policy -->\n\n# {selection}{cursor}\n\n## 記事の概要\n\n## 前編の解説\n\n## 前編の比較表\n\n## 後編の解説\n\n## 後編の比較表\n\n## まとめ\n\n## 参考資料\n"
   },
   {
     "label_key": "tag.markdown.policy.checklist",
