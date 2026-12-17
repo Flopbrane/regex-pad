@@ -50,6 +50,8 @@ def parse_marker(line: str) -> tuple[str, dict[str, str]] | None:
     allowed = set(
         rules["table_properties"] if name == "TABLE" else rules["role_properties"]
     )
+    if name == "TABLE":
+        allowed.difference_update({"column-N-background-color", "column-N-font-weight"})
     result: dict[str, str] = {}
     for item in value.split(";"):
         if not item.strip():
