@@ -34,6 +34,7 @@ def test_editorial_policy_is_opt_in_and_ignores_code_examples() -> None:
     messages = lint_editorial_policy(document.replace("\n", "\r\n"), markdown=True)
     assert [(message.message_key, document.splitlines()[message.line_number - 1]) for message in messages] == [
         ("editorial_policy.heading3", "### Review"),
+        ("editorial_policy.unknown_marker", "@@@TOC"),
         ("editorial_policy.unknown_marker", "@@@MISSING"),
         ("editorial_policy.unexpected_end", "@@@END"),
         ("editorial_policy.unclosed_marker", "@@@WARNING"),
