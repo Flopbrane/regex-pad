@@ -17,7 +17,6 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
     lines = source.splitlines()
     issues: list[HtmlTypoLintMessage] = []
     in_layout = False
-    in_comment = False
     table_row = re.compile(r"[ \t]*\|.*\|[ \t]*\Z")
     table_divider = re.compile(
         r"[ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*\Z"
@@ -25,15 +24,9 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
     masked_lines = _without_markdown_code(lines)
     html_example_lines = markdown_html_example_lines(masked_lines)
     for number, line in enumerate(masked_lines, 1):
-        if number in html_example_lines:
+        if number in html_example_lines or not re.match(r" {0,3}\S", line):
             continue
         stripped = line.strip()
-        if "<!--" in stripped:
-            in_comment = True
-        if in_comment:
-            if "-->" in stripped:
-                in_comment = False
-            continue
         if stripped.startswith(":::"):
             in_layout = not in_layout
         if in_layout:
@@ -48,7 +41,7 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
             issues.append(
                 HtmlTypoLintMessage(
                     "error",
-                    "@@@ の装飾指定が不正です",
+                    "marker_style_lint.invalid_style",
                     number,
                     {"detail": str(error)},
                     "marker_style",
@@ -63,7 +56,7 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
                 issues.append(
                     HtmlTypoLintMessage(
                         "error",
-                        "@@@TABLE の表構造が不正です",
+                        "marker_style_lint.invalid_table_structure",
                         number,
                         {"detail": "@@@TABLE の直後に見出し行と区切り行が必要です。"},
                         "marker_table_structure",
