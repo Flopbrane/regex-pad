@@ -22,11 +22,7 @@ def lint_marker_styles(source: str) -> list[HtmlTypoLintMessage]:
         r"[ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*\Z"
     )
     masked_lines = _without_markdown_code(lines)
-    html_lines = [
-        line if re.match(r" {0,3}\S", line) else ""
-        for line in masked_lines
-    ]
-    html_example_lines = markdown_html_example_lines(html_lines)
+    html_example_lines = markdown_html_example_lines(masked_lines)
     for number, line in enumerate(masked_lines, 1):
         if number in html_example_lines or not re.match(r" {0,3}\S", line):
             continue
