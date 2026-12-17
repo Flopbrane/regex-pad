@@ -1,6 +1,6 @@
 {
   "version": 1,
   "roles": ["IMPORTANT", "INFO", "ADVICE", "CAUTION", "WARNING", "BOX"],
-  "role_properties": ["color", "background-color", "border-color", "border-width", "border-radius", "padding", "margin", "font-size", "font-weight", "text-align", "width", "max-width"],
+  "role_properties": ["color", "background-color", "border-color", "border-width", "border-left-width", "border-style", "border-radius", "padding", "margin", "font-size", "font-weight", "line-height", "text-align", "width", "max-width"],
   "table_properties": ["out-border", "in-border", "header-border", "header-font-weight", "header-background-color", "tbody-stripe", "cell-padding", "column-N-background-color", "column-N-font-weight"]
 }
