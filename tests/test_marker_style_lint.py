@@ -39,7 +39,7 @@ def test_indented_markers_are_literal_code_examples() -> None:
     )
     issues = lint_marker_styles(source)
     assert [(issue.line_number, issue.message_key) for issue in issues] == [
-        (7, "@@@ の装飾指定が不正です"),
+        (7, "marker_style_lint.invalid_style"),
     ]
 
 
@@ -54,7 +54,15 @@ def test_html_code_examples_do_not_trigger_marker_errors() -> None:
     )
     issues = lint_marker_styles(source)
     assert [(issue.line_number, issue.message_key) for issue in issues] == [
-        (14, "@@@ の装飾指定が不正です"),
+        (14, "marker_style_lint.invalid_style"),
+    ]
+
+
+def test_indented_layout_example_does_not_hide_later_errors() -> None:
+    source = '    ::: example\n\n@@@INFO(style="color:wrong")\n本文\n@@@END'
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (3, "marker_style_lint.invalid_style"),
     ]
 
 
@@ -108,15 +116,15 @@ def test_only_invalid_style_values_are_style_errors() -> None:
     )
     issues = lint_marker_styles(source)
     assert [(issue.line_number, issue.message_key) for issue in issues] == [
-        (8, "@@@ の装飾指定が不正です"),
-        (11, "@@@ の装飾指定が不正です"),
+        (8, "marker_style_lint.invalid_style"),
+        (11, "marker_style_lint.invalid_style"),
     ]
 
 
 def test_table_structure_has_its_own_diagnostic() -> None:
     issues = lint_marker_styles('@@@TABLE(style="")\n本文')
     assert [(issue.line_number, issue.message_key) for issue in issues] == [
-        (1, "@@@TABLE の表構造が不正です"),
+        (1, "marker_style_lint.invalid_table_structure"),
     ]
 
 
@@ -136,8 +144,13 @@ def test_markdown_mode_uses_style_linter_without_flagging_valid_marker(tmp_path:
     valid = '@@@INFO(style="")\n本文\n@@@END\n@@@BOX(style="color:#112233")\n本文\n@@@END'
     assert not window._lint_source_for_mode(valid, EditMode.MARKDOWN)
     invalid = valid.replace("color:#112233", "color:wrong")
-    assert any(
-        issue.message_key == "@@@ の装飾指定が不正です"
-        for issue in window._lint_source_for_mode(invalid, EditMode.MARKDOWN)
+    issue = next(
+        issue for issue in window._lint_source_for_mode(invalid, EditMode.MARKDOWN)
+        if issue.message_key == "marker_style_lint.invalid_style"
     )
+    assert "color の値が不正" in window._html_typo_lint_message_text(issue)
+    table_issue, = lint_marker_styles('@@@TABLE(style="")\n本文')
+    assert "見出し行と区切り行" in window._html_typo_lint_message_text(table_issue)
+    window.translator.set_language("en")
+    assert window._html_typo_lint_message_text(issue).startswith("Invalid @@@ style:")
     window.close()
