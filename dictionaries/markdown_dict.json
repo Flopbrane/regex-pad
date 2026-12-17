@@ -205,6 +205,12 @@
     "template": "\n@@@BOX(style=\"color:#244B35;background-color:#EDF9ED;border-color:#244B35;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
+    "label_key": "tag.markdown.policy.marker_table",
+    "hint_key": "tag.hint.markdown.policy.marker_table",
+    "template": "\n@@@TABLE(style=\"out-border:2px solid #8097A5;in-border:1px solid #CCD8DF;header-border:1px solid #CCD8DF;header-font-weight:bold;header-background-color:#E8F4FC;tbody-stripe:#F8FFE6;cell-padding:5px 10px;column-1-background-color:#FFFFFF;column-1-font-weight:bold\")\n{selection}{cursor}\n",
+    "default_selection": "| 項目 | 内容 |\n| --- | --- |\n| 項目1 | 内容1 |"
+  },
+  {
     "label_key": "tag.markdown.policy.marker_end",
     "hint_key": "tag.hint.markdown.policy.marker_end",
     "template": "\n@@@END\n{selection}{cursor}"
