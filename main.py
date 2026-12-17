@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 64130)
-Total output lines: 5570
-
 # pylint: disable=C0302,C0301,C0411,C0413,C0415,C0116,W0201
 # ruff: noqa:E402,E501,I001,RUF100
 """Regex Padのメインウインドウを提供する。"""
@@ -2073,7 +2070,1168 @@ class MainWindow(QMainWindow):
             visible_only=options.visible_only,
         )
         if editor_was_open:
-            controller.append_captured_step(ste…14130 tokens truncated…f.editor.setFocus()
+            controller.append_captured_step(step)
+            return
+        if controller.confirm_discard():
+            controller.start_document(
+                MacroEditorDocumentData(format_version=2, steps=[step]), needs_save=True
+            )
+            self.macro_editor_window.macro_name.setFocus()  # type: ignore[union-attr]
+
+    def delete_search_preset(self) -> None:
+        """検証済みのプリセットを復元可能な場所へ移動し、選択一覧から外す。"""
+        folder = (
+            self.macro_editor_controller.session.macro_folder
+            if self.macro_editor_controller is not None
+            else Path(self.macro_folder) if self.macro_folder else default_macro_folder()
+        )
+        name, _ = QFileDialog.getOpenFileName(
+            self, self.translator.text("preset.delete"), str(folder), "JSON (*.json)"
+        )
+        if not name:
+            return
+        load_file_path = Path(name)
+        try:
+            MacroJsonLoader(folder).load(load_file_path)
+        except (MacroJsonLoadError, OSError) as error:
+            QMessageBox.warning(
+                self, self.translator.text("preset.delete"),
+                self.translator.text("preset.load_failed", error=str(error)),
+            )
+            return
+        if QMessageBox.question(
+            self, self.translator.text("preset.delete"),
+            self.translator.text("preset.confirm_delete", path=str(load_file_path)),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            deleted_folder = load_file_path.parent / ".deleted_presets"
+            deleted_folder.mkdir(exist_ok=True)
+            archived_name = (
+                f"{load_file_path.stem}.{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}."
+                f"{uuid.uuid4().hex[:8]}.json"
+            )
+            load_file_path.rename(deleted_folder / archived_name)
+        except OSError as error:
+            QMessageBox.critical(
+                self, self.translator.text("preset.delete"),
+                self.translator.text("preset.delete_failed", error=str(error)),
+            )
+            return
+        controller = self.macro_editor_controller
+        if controller is not None and controller.session.save_file_path == load_file_path:
+            controller.session.save_file_path = None
+            controller.session.load_file_path = None
+            controller.window.update_status(controller.session)
+
+    @staticmethod
+    def _preset_selected_scope(editor: TextEditor) -> tuple[int, int] | None:
+        """プリセット実行時に使う現在の選択範囲を取得する。"""
+        cursor = editor.textCursor()
+        if not cursor.hasSelection():
+            return None
+        return (
+            editor.cursor_position_to_text_position(cursor.selectionStart()),
+            editor.cursor_position_to_text_position(cursor.selectionEnd()),
+        )
+
+    def show_tag_insert_dialog(self) -> None:
+        """タグの定型項目を選んで挿入するダイアログを開く。"""
+        if self.tag_insert_dialog is None:
+            self.tag_insert_dialog = TagInsertDialog(self.translator, self)
+
+        self.tag_insert_dialog.set_hover_hints_enabled(self.hover_hints_enabled)
+        self.tag_insert_dialog.set_snippet_groups(
+            self._tag_groups_for_active_mode()
+        )
+        self.tag_insert_dialog.search_edit.clear()
+        self.tag_insert_dialog.selected_snippet = None
+        if self.tag_insert_dialog.exec() != TagInsertDialog.DialogCode.Accepted:
+            return
+        selected_snippet = self.tag_insert_dialog.selected_choice()
+        if selected_snippet is not None:
+            self.insert_tag_snippet(selected_snippet)
+
+    def show_shortcut_settings_dialog(self) -> None:
+        """ポータブルなショートカットとユーザー定義の定型文を編集する。"""
+        if self.shortcut_settings_error:
+            QMessageBox.warning(
+                self, self.translator.text("shortcut.title"),
+                self.translator.text("shortcut.load_error", error=self.shortcut_settings_error),
+            )
+            return
+        dialog = ShortcutSettingsDialog(
+            self.translator, self._shortcut_action_info, self.shortcut_settings, self
+        )
+        if dialog.exec() != ShortcutSettingsDialog.DialogCode.Accepted:
+            return
+        try:
+            save_shortcut_settings(self.shortcut_settings_path, dialog.settings)
+        except ShortcutSettingsError as error:
+            QMessageBox.warning(
+                self, self.translator.text("shortcut.title"),
+                self.translator.text("shortcut.save_error", error=str(error)),
+            )
+            return
+        self.shortcut_settings = dialog.settings
+        self._apply_shortcut_settings()
+
+    def run_jsonl_conversion(self) -> None:
+        if self._active_edit_mode() in {EditMode.JSON, EditMode.JSONL}:
+            review_jsonl_conversion(self.editor, self._current_editor, self.translator.text, self,
+                                    lambda: self._set_edit_mode(EditMode.JSONL))
+
+    def run_auto_indent(self) -> None:
+        """Apply a validated plan in one undo transaction; never run on save/typing."""
+        editor = self.editor
+        if not self.auto_indent_enabled or editor.isReadOnly():
+            return
+        source = editor.toPlainText()
+        original = QTextCursor(editor.textCursor())
+        selection = None
+        if original.hasSelection():
+            selection = (editor.cursor_position_to_text_position(original.selectionStart()),
+                         editor.cursor_position_to_text_position(original.selectionEnd()))
+        try:
+            edits = indentation_edits(source, self._active_edit_mode(), self.auto_indent_width, selection)
+        except (IndentError, RecursionError) as error:
+            if isinstance(error, IndentError):
+                position = min(len(source), error.position)
+                detail = self.translator.text(error.key, **error.values)
+            else:
+                position, detail = 0, self.translator.text('indent.limit')
+            cursor = editor.textCursor()
+            cursor.setPosition(editor.text_position_to_cursor_position(position))
+            editor.setTextCursor(cursor)
+            editor.centerCursor()
+            line = source.count('\n', 0, position) + 1
+            column = position - source.rfind('\n', 0, position)
+            QMessageBox.warning(self, self.translator.text('indent.error_title'),
+                                self.translator.text('indent.error', line=line, column=column, detail=detail))
+            return
+        if not edits:
+            self.statusBar().showMessage(self.translator.text('indent.unchanged'), 6000)
+            return
+        positions: dict[int, int] = {}
+        previous = qt_position = 0
+        for boundary in sorted({point for edit in edits for point in (edit.start, edit.end)}):
+            qt_position += len(source[previous:boundary].encode('utf-16-le', errors='surrogatepass')) // 2
+            positions[boundary] = qt_position
+            previous = boundary
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        try:
+            for edit in reversed(edits):
+                cursor.setPosition(positions[edit.start])
+                cursor.setPosition(positions[edit.end], QTextCursor.MoveMode.KeepAnchor)
+                cursor.insertText(edit.replacement)
+        finally:
+            cursor.endEditBlock()
+        editor.setTextCursor(original)
+        editor.setFocus()
+        self.statusBar().showMessage(self.translator.text('indent.done', count=len(edits)), 6000)
+
+    def show_options_dialog(self) -> None:
+        """エディターとアプリの設定を変更するオプション画面を開く。"""
+        settings = EditorSettings(
+            auto_indent_enabled=self.auto_indent_enabled,
+            auto_indent_width=self.auto_indent_width,
+            syntax_color_profiles=self.syntax_color_profiles,
+            wp_converter_executable=self.wp_converter_executable,
+            word_wrap_enabled=self.word_wrap_action.isChecked(),
+            line_numbers_enabled=self.line_numbers_action.isChecked(),
+            ruler_enabled=self.ruler_action.isChecked(),
+            visible_spaces_enabled=self.visible_spaces_enabled,
+            visible_tabs_enabled=self.visible_tabs_enabled,
+            visible_newlines_enabled=self.visible_newlines_enabled,
+            fixed_column_wrap_enabled=self.fixed_column_wrap_enabled,
+            fixed_column_wrap_column=self.fixed_column_wrap_column,
+            startup_restore_enabled=self.startup_restore_enabled,
+            show_full_path_in_title=self.show_full_path_in_title,
+            inline_color_preview_enabled=self.inline_color_preview_enabled,
+            language_code=self.translator.language_code,
+            default_encoding=self.default_encoding,
+            newline_code=self.newline_code,
+            window_width=self.width(),
+            window_height=self.height(),
+            wordpress_mode_label_key=self.wordpress_mode_label_key,
+            hover_hints_enabled=self.hover_hints_enabled,
+            user_dictionary_folder=self.user_dictionary_folder,
+            dictionary_check_enabled=self.dictionary_check_enabled,
+            backup_folder=self.backup_folder,
+            backup_retention_count=self.backup_retention_count,
+            backup_retention_days=self.backup_retention_days,
+            auto_backup_interval_minutes=self.auto_backup_interval_minutes,
+            font_family=self.font_family,
+            font_size=self.font_size,
+            tab_width=self.tab_width,
+            editor_theme=self.editor_theme,
+            editor_background_color=self.editor_background_color,
+            editor_text_color=self.editor_text_color,
+            html_tag_color=self.html_tag_color,
+            wordpress_core_block_color=self.wordpress_core_block_color,
+            search_marker_color=self.search_marker_color,
+            current_match_marker_color=self.current_match_marker_color,
+            visible_space_marker_color=self.visible_space_marker_color,
+            visible_tab_marker_color=self.visible_tab_marker_color,
+            visible_newline_marker_color=self.visible_newline_marker_color,
+            regex_lint_enabled=self.regex_lint_enabled,
+            html_typo_lint_enabled=self.html_typo_lint_enabled,
+            reduced_error_check_enabled=self.reduced_error_check_enabled,
+            frame_alignment=self.frame_alignment,
+            frame_display=self.frame_display,
+            frame_outer_spacing=self.frame_outer_spacing,
+            frame_background_color=self.frame_background_color,
+            frame_text_color=self.frame_text_color,
+        )
+        dialog = OptionsDialog(
+            self.translator,
+            settings,
+            self,
+            default_backup_folder_path=self._file_backup_folder_for_folder(""),
+            unsaved_backup_path=self._unsaved_backup_path(),
+        )
+        self.options_dialog = dialog
+        if dialog.exec() != OptionsDialog.DialogCode.Accepted:
+            return
+        values = dialog.values()
+        if not self._validate_user_dictionaries(
+            values.user_dictionary_folder,
+            values.dictionary_check_enabled,
+        ):
+            return
+        self.line_numbers_action.setChecked(values.line_numbers_enabled)
+        self.word_wrap_action.setChecked(values.word_wrap_enabled)
+        self.ruler_action.setChecked(values.ruler_enabled)
+        if values.language_code != self.translator.language_code:
+            self.set_language(values.language_code)
+        self.wp_converter_executable = values.wp_converter_executable
+        self.default_encoding = values.default_encoding
+        self.newline_code = values.newline_code
+        self.wordpress_mode_label_key = values.wordpress_mode_label_key
+        self.hover_hints_enabled = values.hover_hints_enabled
+        self.user_dictionary_folder = values.user_dictionary_folder
+        self._reload_css_dictionaries()
+        self.dictionary_check_enabled = values.dictionary_check_enabled
+        self.backup_folder = values.backup_folder
+        self.backup_retention_count = values.backup_retention_count
+        self.backup_retention_days = values.backup_retention_days
+        self.auto_backup_interval_minutes = values.auto_backup_interval_minutes
+        self._set_auto_save_timer_interval(self.auto_backup_interval_minutes)
+        self.font_family = values.font_family
+        self.font_size = values.font_size
+        self.editor_theme = values.editor_theme
+        self.syntax_color_profiles = values.syntax_color_profiles
+        self.editor_background_color = values.editor_background_color
+        self.editor_text_color = values.editor_text_color
+        self.html_tag_color = values.html_tag_color
+        self.wordpress_core_block_color = values.wordpress_core_block_color
+        self.search_marker_color = values.search_marker_color
+        self.current_match_marker_color = values.current_match_marker_color
+        self.visible_space_marker_color = values.visible_space_marker_color
+        self.visible_tab_marker_color = values.visible_tab_marker_color
+        self.visible_newline_marker_color = values.visible_newline_marker_color
+        self.regex_lint_enabled = values.regex_lint_enabled
+        self.html_typo_lint_enabled = values.html_typo_lint_enabled
+        self.reduced_error_check_enabled = values.reduced_error_check_enabled
+        self.frame_alignment = values.frame_alignment
+        self.frame_display = values.frame_display
+        self.frame_outer_spacing = values.frame_outer_spacing
+        self.frame_background_color = values.frame_background_color
+        self.frame_text_color = values.frame_text_color
+        self.visible_spaces_enabled = values.visible_spaces_enabled
+        self.visible_tabs_enabled = values.visible_tabs_enabled
+        self.visible_newlines_enabled = values.visible_newlines_enabled
+        self.fixed_column_wrap_enabled = values.fixed_column_wrap_enabled
+        self.fixed_column_wrap_column = values.fixed_column_wrap_column
+        self.startup_restore_enabled = values.startup_restore_enabled
+        self.show_full_path_in_title = values.show_full_path_in_title
+        self.inline_color_preview_enabled = values.inline_color_preview_enabled
+        self._update_window_title()
+        self.tab_width = values.tab_width
+        self.auto_indent_enabled = values.auto_indent_enabled
+        self.auto_indent_width = values.auto_indent_width
+        self._update_edit_mode_indicator()
+        self.unsaved_backup_manager = UnsavedBackupManager(
+            self._unsaved_backup_path()
+        )
+        self.file_backup_manager = FileBackupManager(
+            self._file_backup_folder_for_folder(self.backup_folder)
+        )
+        self._apply_editor_font_to_all_tabs()
+        self._apply_editor_colors_to_all_tabs()
+        self._apply_search_marker_colors_to_all_tabs()
+        self._apply_visible_whitespace_options_to_all_tabs()
+        self._apply_visible_whitespace_marker_colors_to_all_tabs()
+        self._apply_fixed_column_wrap_options_to_all_tabs()
+        self._apply_regex_lint_option_to_find_dialog()
+        self._rebuild_insert_tag_menu()
+        self._save_settings()
+
+    def launch_wp_converter(self) -> None:
+        try:
+            if launch_converter(self.wp_converter_executable, app_base_dir()):
+                return
+        except (OSError, ValueError):
+            pass
+        QMessageBox.warning(self, self.translator.text("wp_converter.launch"),
+                            self.translator.text("wp_converter.launch_failed"))
+
+    def _validate_user_dictionaries(
+        self,
+        user_dictionary_folder: str,
+        dictionary_check_enabled: bool,
+    ) -> bool:
+        """ユーザー辞書を検証し、問題があれば利用者に知らせる。"""
+        if not dictionary_check_enabled or not user_dictionary_folder:
+            return True
+        try:
+            dictionaries_path = self._resolve_user_dictionary_folder(user_dictionary_folder)
+            tag_snippet_groups(dictionaries_path)
+            javascript_snippet_group(dictionaries_path)
+            load_paragraph_insert_rule_book(dictionaries_path)
+            load_css_insert_snippets(dictionaries_path)
+            load_css_reference_extension(dictionaries_path)
+        except (OSError, TypeError, ValueError) as error:
+            LOGGER(
+                error,
+                "User dictionary validation failed",
+                level=LogLevel.WARNING,
+                action="validate_user_dictionaries",
+                context={"load_file_path": user_dictionary_folder},
+            )
+            QMessageBox.critical(
+                self,
+                self.translator.text("dialog.dictionary_check_failed.title"),
+                str(error),
+            )
+            return False
+        return True
+
+    def _reload_css_dictionaries(self) -> None:
+        """有効なCSS辞書を読み込み、壊れたユーザー辞書は同梱の内容で補う。"""
+        folder = self._tag_dictionaries_path()
+        try:
+            self.css_insert_snippets = load_css_insert_snippets(folder)
+        except (OSError, TypeError, ValueError) as error:
+            LOGGER(error, "CSS insertion dictionary could not be loaded", level=LogLevel.WARNING)
+            self.css_insert_snippets = load_css_insert_snippets()
+        try:
+            self.css_reference = load_css_reference_extension(folder)
+        except (OSError, TypeError, ValueError) as error:
+            LOGGER(error, "CSS reference extension could not be loaded", level=LogLevel.WARNING)
+            self.css_reference = None
+
+    def _tag_dictionaries_path(self) -> Path | None:
+        """タグ挿入に使う辞書の場所を返す。"""
+        if not self.user_dictionary_folder:
+            return None
+        return self._resolve_user_dictionary_folder(self.user_dictionary_folder)
+
+    @staticmethod
+    def _resolve_user_dictionary_folder(folder: str) -> Path:
+        """ユーザー辞書の相対パスをアプリのフォルダーを基準に解決する。"""
+        candidate = Path(folder)
+        return candidate if candidate.is_absolute() else app_base_dir() / candidate
+
+    def _internal_data_folder(self) -> Path:
+        """ポータブル実行データ用のアプリ内部フォルダーを返す。"""
+        return app_base_dir() / "_internal"
+
+    def _unsaved_backup_path(self) -> Path:
+        """未保存セッションを復元するファイルのパスを返す。"""
+        return self._internal_data_folder() / "autosave" / "unsaved_backup.json"
+
+    def _file_backup_folder_for_folder(self, backup_folder: str) -> Path:
+        """保存済みファイルの世代バックアップを置くフォルダーを返す。"""
+        if backup_folder:
+            return Path(backup_folder)
+        return self._internal_data_folder() / "backup"
+
+    def _set_auto_save_timer_interval(self, interval_minutes: int) -> None:
+        """復旧用履歴バックアップの実行間隔を設定する。"""
+        self.auto_save_timer.setInterval(max(1, interval_minutes) * 60 * 1000)
+
+    def _apply_editor_font_to_all_tabs(self) -> None:
+        """現在のフォント設定を全タブに適用する。"""
+        editor_font = QFont(self.font_family, self.font_size)
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is None:
+                continue
+            editor.setFont(editor_font)
+            self._set_editor_tab_width(editor)
+            editor.update_line_number_area_width()
+            editor_tab = self._editor_tab_at(tab_index)
+            if editor_tab is not None:
+                editor_tab.ruler.set_editor(editor)
+                editor_tab.ruler.update()
+
+    def _apply_editor_colors_to_all_tabs(self) -> None:
+        """現在のテーマの配色を全タブに適用する。"""
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is not None:
+                editor.set_editor_colors(
+                    background_color=self.editor_background_color,
+                    text_color=self.editor_text_color,
+                    html_tag_color=self.html_tag_color,
+                    wordpress_core_block_color=self.wordpress_core_block_color,
+                )
+                editor.set_syntax_profiles(self.syntax_color_profiles)
+        self.heading_outline.json_panel.refresh_colors()
+
+    def _set_editor_tab_width(self, editor: TextEditor) -> None:
+        """指定エディターに設定済みのタブ幅を適用する。"""
+        space_width = editor.fontMetrics().horizontalAdvance(" ")
+        editor.setTabStopDistance(space_width * self.tab_width)
+
+    def _apply_search_marker_colors_to_all_tabs(self) -> None:
+        """現在の検索マーカー色を全タブに適用する。"""
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is not None:
+                editor.set_search_marker_colors(
+                    self.search_marker_color,
+                    self.current_match_marker_color,
+                )
+
+    def _apply_visible_whitespace_options_to_all_tabs(self) -> None:
+        """空白類の表示設定を全タブに適用する。"""
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is not None:
+                self._apply_inline_color_preview(editor)
+                editor.set_visible_whitespace_options(
+                    spaces_enabled=self.visible_spaces_enabled,
+                    tabs_enabled=self.visible_tabs_enabled,
+                    newlines_enabled=self.visible_newlines_enabled,
+                )
+
+    def _apply_inline_color_preview(self, editor: TextEditor) -> None:
+        """指定エディターに色見本の設定とファイル種別を反映する。"""
+        editor.set_edit_mode(self._edit_mode_for(editor), self.inline_color_preview_enabled)
+
+    def _choose_inline_color(self, editor: TextEditor, start: int, code: str) -> None:
+        """選択パネルの確定時に、クリックした色だけを更新する。"""
+        document = editor.document()
+        revision = document.revision()
+        cursor = QTextCursor(document)
+        cursor.setPosition(start)
+        cursor.setPosition(start + len(code), QTextCursor.MoveMode.KeepAnchor)
+        if cursor.selectedText() != code:
+            return
+        dialog = InlineColorDialog(code, self.translator, self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+        def apply_color() -> None:
+            """対象文書と元の値を再照合して、選んだ色を適用する。"""
+            if (
+                editor not in self.tab_file_paths or self.editor is not editor
+                or editor.document() is not document or document.revision() != revision
+                or cursor.selectedText() != code
+            ):
+                self.statusBar().showMessage(self.translator.text("inline_color.stale"), 6000)
+                return
+            replacement = dialog.selectedColor().name(QColor.NameFormat.HexRgb)
+            if replacement.lower() != code.lower():
+                cursor.beginEditBlock()
+                cursor.insertText(replacement.upper())
+                cursor.endEditBlock()
+
+        dialog.accepted.connect(apply_color)
+        dialog.open()
+
+    def _apply_visible_whitespace_marker_colors_to_all_tabs(self) -> None:
+        """空白類のマーカー色を全タブに適用する。"""
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is not None:
+                editor.set_visible_whitespace_marker_colors(
+                    space_color=self.visible_space_marker_color,
+                    tab_color=self.visible_tab_marker_color,
+                    newline_color=self.visible_newline_marker_color,
+                )
+
+    def _apply_fixed_column_wrap_options_to_all_tabs(self) -> None:
+        """固定桁での折り返し設定を全タブに適用する。"""
+        for tab_index in range(self.tab_widget.count()):
+            editor = self._editor_at(tab_index)
+            if editor is None:
+                continue
+            editor.set_fixed_column_wrap_options(
+                enabled=self.fixed_column_wrap_enabled,
+                column=self.fixed_column_wrap_column,
+            )
+            editor_tab = self._editor_tab_at(tab_index)
+            if editor_tab is not None:
+                editor_tab.ruler.update()
+
+    def _apply_regex_lint_option_to_find_dialog(self) -> None:
+        """既存の検索・置換ダイアログに正規表現の診断表示設定を適用する。"""
+        if self.find_replace_dialog is not None:
+            self.find_replace_dialog.set_regex_lint_enabled(self.regex_lint_enabled)
+            self.find_replace_dialog.set_reduced_error_check_enabled(
+                self.reduced_error_check_enabled
+            )
+
+    def show_wordpress_preview(self) -> None:
+        """現在の原稿をレンダリングし、簡易表示用のページを書き出してWordPressを停止する。"""
+        self._ensure_simple_wordpress_preview()
+        assert self.wordpress_preview is not None
+        source_text = self.editor.toPlainText()
+        self.wordpress_preview_snapshot = (self.editor, self._source_hash(source_text))
+        title = (
+            self.current_save_file_path.stem if self.current_save_file_path
+            else self.translator.text("wordpress_preview.title")
+        )
+        self.stop_wordpress_preview_action.setEnabled(True)
+        self.wordpress_preview.show_preview(title, source_text)
+
+    def show_markdown_viewer(self) -> None:
+        """Preview the active Markdown tab without saving or starting a timer."""
+        if self._active_edit_mode() is not EditMode.MARKDOWN:
+            self.statusBar().showMessage(self.translator.text("markdown_viewer.markdown_only"), 6000)
+            return
+        if self.markdown_viewer_dialog is None:
+            viewer = MarkdownViewerDialog(self.translator.text("markdown_viewer.refresh"), self)
+            viewer.refresh_button.clicked.connect(self.refresh_markdown_viewer)
+            self.markdown_viewer_dialog = viewer
+        self.refresh_markdown_viewer()
+        self.markdown_viewer_dialog.show()
+        self.markdown_viewer_dialog.raise_()
+        self.markdown_viewer_dialog.activateWindow()
+
+    def refresh_markdown_viewer(self) -> None:
+        """Render the current editor text only when the user requests it."""
+        viewer = self.markdown_viewer_dialog
+        if viewer is None:
+            return
+        if self._active_edit_mode() is not EditMode.MARKDOWN:
+            self.statusBar().showMessage(self.translator.text("markdown_viewer.markdown_only"), 6000)
+            return
+        viewer.setWindowTitle(self.translator.text("action.markdown_viewer"))
+        viewer.render(self.editor.toPlainText(), self.current_save_file_path)
+
+    def _ensure_simple_wordpress_preview(self) -> None:
+        """簡易WordPressプレビューのコントローラーを用意する。"""
+        if self.wordpress_preview is None:
+            preview = WordPressPreview(
+                default_runtime_root(),
+                bundled_base_dir() / "resources" / "wordpress_preview" / "bridge.mjs",
+                self,
+                mode="simple",
+            )
+            preview.progress.connect(self._wordpress_preview_progress)
+            preview.failed.connect(self._wordpress_preview_failed)
+            preview.feedback.connect(self._wordpress_preview_feedback)
+            preview.rendered.connect(self._wordpress_preview_rendered)
+            preview.running_changed.connect(self._update_wordpress_stop_action)
+            preview.state_changed.connect(self._update_wordpress_status_label)
+            preview.stopped.connect(self._resume_close_after_preview_stop)
+            self.wordpress_preview = preview
+
+    def show_wordpress_theme_preview(self) -> None:
+        """Twenty Twenty-Fiveのプレビューを、停止操作が行われるまで維持する。"""
+        if self.wordpress_preview is not None and self.wordpress_preview.warming_up:
+            self.wordpress_preview.stop()
+        if self.wordpress_theme_preview is None:
+            preview = WordPressPreview(
+                default_runtime_root(),
+                bundled_base_dir() / "resources/wordpress_preview/bridge.mjs",
+                self, mode="theme",
+            )
+            preview.progress.connect(self._wordpress_preview_progress)
+            preview.failed.connect(self._wordpress_preview_failed)
+            preview.feedback.connect(self._wordpress_theme_preview_feedback)
+            preview.rendered.connect(self._wordpress_theme_preview_rendered)
+            preview.running_changed.connect(self._update_wordpress_stop_action)
+            preview.state_changed.connect(self._update_wordpress_status_label)
+            preview.stopped.connect(self._resume_close_after_preview_stop)
+            self.wordpress_theme_preview = preview
+        source_text = self.editor.toPlainText()
+        self.wordpress_theme_preview_snapshot = (self.editor, self._source_hash(source_text))
+        title = self.current_save_file_path.stem if self.current_save_file_path else self.translator.text("wordpress_preview.title")
+        self.stop_wordpress_preview_action.setEnabled(True)
+        self.wordpress_theme_preview.show_preview(title, source_text)
+
+    def _update_wordpress_stop_action(self, _running: bool) -> None:
+        """プレビューの状態に合わせて停止アクションを更新する。"""
+        self.stop_wordpress_preview_action.setEnabled(any(
+            preview is not None and preview.running
+            for preview in (self.wordpress_preview, self.wordpress_theme_preview)
+        ))
+
+    def _update_wordpress_status_label(self, _state: str = "") -> None:
+        """WordPressプレビューの状態をステータス欄に表示する。"""
+        entries: list[str] = []
+        details: list[str] = []
+        for preview in (self.wordpress_preview, self.wordpress_theme_preview):
+            if preview is None or preview.state == "stopped":
+                continue
+            mode = self.translator.text(f"wordpress_preview.mode.{preview.mode}")
+            state = self.translator.text(f"wordpress_preview.status.{preview.state}")
+            entries.append(self.translator.text("wordpress_preview.status.entry", mode=mode, state=state))
+            if preview.state == "failed" and preview.last_error:
+                details.append(f"{mode}: {preview.last_error}")
+        if not entries:
+            entries.append(self.translator.text("wordpress_preview.status.stopped"))
+        self.wordpress_status_label.setText(
+            self.translator.text("wordpress_preview.status.label", details=" / ".join(entries))
+        )
+        details.insert(0, self.translator.text("wordpress_preview.status.help"))
+        tooltip = escape("\n".join(details), quote=False).replace("\n", "<br>")
+        self.wordpress_status_label.setToolTip(f"<qt>{tooltip}</qt>")
+
+    def _wordpress_preview_progress(self, stage: str) -> None:
+        """WordPressプレビューの準備や描画の進捗を表示する。"""
+        self.statusBar().showMessage(self.translator.text(f"wordpress_preview.stage.{stage}"))
+
+    def _wordpress_preview_failed(self, message: str) -> None:
+        """プレビューの失敗を利用者へ知らせる。"""
+        self.statusBar().showMessage(self.translator.text("wordpress_preview.failed"))
+        QMessageBox.warning(self, self.translator.text("wordpress_preview.title"), message)
+
+    def _wordpress_preview_rendered(self, version: str, _url: str) -> None:
+        """簡易プレビューの描画完了を画面に反映する。"""
+        self.statusBar().showMessage(self.translator.text("wordpress_preview.rendered", version=version))
+
+    def _wordpress_theme_preview_rendered(self, version: str, _url: str) -> None:
+        """テーマ付きプレビューの描画完了を画面に反映する。"""
+        self.statusBar().showMessage(self.translator.text("wordpress_preview.theme_rendered", version=version))
+
+    def _wordpress_preview_feedback(self, _request_id: int, status: int, warnings: str) -> None:
+        """簡易プレビューの実行結果を受け取る。"""
+        self._apply_wordpress_preview_feedback(self.wordpress_preview_snapshot, status, warnings)
+
+    def _wordpress_theme_preview_feedback(self, _request_id: int, status: int, warnings: str) -> None:
+        """テーマ付きプレビューの実行結果を受け取る。"""
+        self._apply_wordpress_preview_feedback(self.wordpress_theme_preview_snapshot, status, warnings)
+
+    def _apply_wordpress_preview_feedback(self, snapshot: tuple[TextEditor, str] | None, status: int, warnings: str) -> None:
+        """元原稿との対応を確認し、プレビューの実行結果を表示する。"""
+        if snapshot is None or snapshot[0] is not self.editor:
+            return
+        if snapshot[1] != self._source_hash(self.editor.toPlainText()):
+            return
+        # Runtime messages refer to PHP internals, not source article lines.
+        # Keep them separate from the existing line-aware structural diagnostics.
+        self.run_grammar_check()
+        assert self.grammar_check_dialog is not None
+        text = self.translator.text(
+            "wordpress_preview.feedback", status=status,
+            details=warnings.strip() or self.translator.text("wordpress_preview.no_runtime_warnings"),
+        )
+        self.grammar_check_dialog.set_runtime_feedback(text)
+
+    def stop_wordpress_preview(self) -> None:
+        """このウインドウのWordPressプレビューを停止する。"""
+        if self.wordpress_preview is not None:
+            self.wordpress_preview.stop()
+        if self.wordpress_theme_preview is not None:
+            self.wordpress_theme_preview.stop()
+        self.wordpress_preview_snapshot = None
+        self.wordpress_theme_preview_snapshot = None
+        self.stop_wordpress_preview_action.setEnabled(False)
+        self._update_wordpress_status_label()
+
+    def _resume_close_after_preview_stop(self) -> None:
+        """終了待ちのプレビューが全て停止してから画面を閉じ直す。"""
+        if not getattr(self, "_close_after_preview_stop", False):
+            return
+        if any(
+            preview is not None and preview.stopping
+            for preview in (self.wordpress_preview, self.wordpress_theme_preview)
+        ):
+            return
+        self._close_after_preview_stop = False
+        self.close()
+
+    def show_core_block_repair(self) -> None:
+        """元タブのWordPress修復候補を確認する。"""
+        repair_core_blocks(
+            self.editor, lambda: self._editor_at(self.tab_widget.currentIndex()),
+            str(self.current_save_file_path or self._draft_title(self.editor)), self.translator, self,
+            self.tab_widget,
+        )
+
+    def run_grammar_check(self) -> None:
+        """現在の文書についてCSSまたはHTML・WordPressの文法を検査する。"""
+        if self._active_edit_mode() not in CHECKABLE_MODES:
+            message = self.translator.text("edit_mode.lint_unavailable")
+            self.statusBar().showMessage(message)
+            self._show_grammar_check_dialog_for_editor(self.editor, message, [])
+            return
+        source_text = self.editor.toPlainText()
+        messages = self._lint_document(source_text)
+        if not messages:
+            self.editor.clear_grammar_issue_lines()
+            status_message = self.translator.text("grammar_check.no_issues")
+            self.statusBar().showMessage(status_message)
+            self._save_grammar_lint_result(
+                self.editor,
+                source_text=source_text,
+                summary=status_message,
+                rows=[],
+                issue_lines=[],
+            )
+            self._show_grammar_check_dialog_for_editor(
+                self.editor,
+                status_message,
+                [],
+            )
+            return
+
+        sorted_messages = self._sort_grammar_messages(messages)
+        self._set_grammar_issue_highlights(sorted_messages)
+        self._set_cursor_to_line(sorted_messages[0].line_number)
+        status_message = self.translator.text(
+            "grammar_check.issues_found_with_severity",
+            count=len(sorted_messages),
+            details=self._grammar_severity_count_text(sorted_messages),
+        )
+        self.statusBar().showMessage(status_message)
+        rows = [
+            (message.line_number, self._grammar_lint_message_text(message))
+            for message in sorted_messages
+        ]
+        self._save_grammar_lint_result(
+            self.editor,
+            source_text=source_text,
+            summary=status_message,
+            rows=rows,
+            issue_lines=self.editor.grammar_issue_lines,
+        )
+        self._show_grammar_check_dialog_for_editor(
+            self.editor,
+            status_message,
+            rows,
+        )
+
+    def _source_hash(self, source_text: str) -> str:
+        """文書の現時点の内容を識別するハッシュを返す。"""
+        return sha256(source_text.encode("utf-8")).hexdigest()
+
+    def _lint_document(self, source_text: str) -> list[GrammarLintMessage]:
+        """文書の形式に応じて文法チェッカーを実行する。"""
+        return self._lint_source_for_mode(source_text, self._active_edit_mode())
+
+    def _lint_source_for_mode(self, source_text: str, mode: EditMode) -> list[GrammarLintMessage]:
+        """編集モードに対応する文法チェッカーを呼び出す。"""
+        if mode is EditMode.CSS:
+            return list(lint_stylesheet(source_text, css_reference=self.css_reference))
+        if mode in HTML_MODES:
+            messages: list[GrammarLintMessage] = list(
+                lint_html_typos(source_text, css_reference=self.css_reference)
+            )
+            if (mode in {EditMode.HTML, EditMode.WORDPRESS}
+                    and not any(message.message_key in LINK_BOUNDARY_ERRORS for message in messages)):
+                policy = (SiteDomainPolicy(self.link_site_domains, self.link_include_subdomains)
+                          if not self.link_settings_error else None)
+                messages.extend(lint_links(source_text, policy, warn_missing_target=self.link_warn_external_target))
+            messages.extend(lint_editorial_policy(source_text, markdown=mode is EditMode.MARKDOWN))
+            if mode is EditMode.MARKDOWN:
+                messages.extend(lint_marker_styles(source_text))
+            return messages
+        return []
+
+    def _sort_grammar_messages(
+        self,
+        messages: list[GrammarLintMessage],
+    ) -> list[GrammarLintMessage]:
+        """診断を重大度の高い順に並べ、同じ重大度では行順に並べる。"""
+        return sorted(
+            messages,
+            key=lambda message: (
+                GRAMMAR_SEVERITY_ORDER.get(message.severity, 99),
+                message.line_number,
+                message.message_key,
+            ),
+        )
+
+    def _grammar_result_path_for_editor(self, editor: TextEditor) -> Path:
+        """文書に対応する文法チェック結果の保存先を取得する。"""
+        result_path = self.tab_grammar_result_paths.get(editor)
+        if result_path is None:
+            result_path = self.grammar_lint_result_store.create_result_path(
+                self.window_id,
+                uuid.uuid4().hex,
+            )
+            self.tab_grammar_result_paths[editor] = result_path
+        return result_path
+
+    def _save_grammar_lint_result(
+        self,
+        editor: TextEditor,
+        *,
+        source_text: str,
+        summary: str,
+        rows: list[tuple[int, str]],
+        issue_lines: list[int],
+    ) -> None:
+        """本文と対応付けて文法チェックの結果を保存する。"""
+        result_path = self._grammar_result_path_for_editor(editor)
+        self.grammar_lint_result_store.save(
+            result_path,
+            GrammarLintResult(
+                summary=summary,
+                rows=rows,
+                issue_lines=issue_lines,
+                source_hash=self._source_hash(source_text),
+                document_label=self._grammar_document_label(editor),
+                save_file_path=self.tab_file_paths.get(editor),
+                checked_at=datetime.now(timezone.utc),
+            ),
+        )
+
+    def _load_current_grammar_lint_result(self) -> GrammarLintResult | None:
+        """現在の文書と一致する文法チェック結果を読み込む。"""
+        editor = self._current_editor()
+        if editor is None:
+            return None
+        result_path = self.tab_grammar_result_paths.get(editor)
+        if result_path is None:
+            return None
+        result = self.grammar_lint_result_store.load(result_path)
+        if result is None:
+            return None
+        if result.source_hash != self._source_hash(editor.toPlainText()):
+            return None
+        return result
+
+    def _invalidate_grammar_lint_result(self, editor: TextEditor) -> None:
+        """本文が変更された文書の文法チェック結果を無効にする。"""
+        editor.clear_grammar_issue_lines()
+        self._delete_grammar_lint_result(editor)
+        if editor is self._current_editor() and self.grammar_check_dialog is not None:
+            self._set_grammar_check_dialog_document_label(editor)
+            self.grammar_check_dialog.set_result(
+                self.translator.text("grammar_check.not_checked"),
+                [],
+            )
+
+    def _delete_grammar_lint_result(self, editor: TextEditor) -> None:
+        """指定文書の文法チェック結果を削除する。"""
+        result_path = self.tab_grammar_result_paths.get(editor)
+        if result_path is not None:
+            self.grammar_lint_result_store.delete(result_path)
+
+    def _clear_grammar_lint_results_on_window_close(self) -> None:
+        """ウインドウの終了時に一時的な文法チェック結果を片付ける。"""
+        for result_path in list(self.tab_grammar_result_paths.values()):
+            self.grammar_lint_result_store.delete(result_path)
+        self.tab_grammar_result_paths.clear()
+
+        if not self._other_main_windows_are_open():
+            self.grammar_lint_result_store.clear_result_folder()
+
+    def _other_main_windows_are_open(self) -> bool:
+        """ほかに開いているメインウインドウがあるか確認する。"""
+        application = QApplication.instance()
+        if not isinstance(application, QApplication):
+            return False
+        return any(
+            isinstance(widget, MainWindow) and widget is not self and widget.isVisible()
+            for widget in application.topLevelWidgets()
+        )
+
+    def _refresh_grammar_dialog_for_current_tab(self) -> None:
+        """現在のタブに合わせて診断結果の表示を更新する。"""
+        if self.grammar_check_dialog is None or not self.grammar_check_dialog.isVisible():
+            return
+
+        current_editor = self._current_editor()
+        if current_editor is not None and self._active_edit_mode() not in CHECKABLE_MODES:
+            self._set_grammar_check_dialog_document_label(current_editor)
+            self.grammar_check_dialog.set_result(self.translator.text("edit_mode.lint_unavailable"), [])
+            return
+        result = self._load_current_grammar_lint_result()
+        if result is None or current_editor is None:
+            if current_editor is not None:
+                current_editor.clear_grammar_issue_lines()
+                self._set_grammar_check_dialog_document_label(current_editor)
+            self.grammar_check_dialog.set_result(
+                self.translator.text("grammar_check.not_checked"),
+                [],
+            )
+            return
+
+        current_editor.set_grammar_issue_lines(result.issue_lines)
+        self._set_grammar_check_dialog_document_label(current_editor)
+        self.grammar_check_dialog.set_result(result.summary, result.rows)
+
+    def _grammar_document_label(self, editor: TextEditor) -> str:
+        """文法チェックの対象となる文書の表示名を返す。"""
+        save_file_path = self.tab_file_paths.get(editor)
+        if save_file_path is not None:
+            return save_file_path.name
+        return self._draft_title(editor)
+
+    def _set_grammar_check_dialog_document_label(self, editor: TextEditor) -> None:
+        """文法チェック画面に対象文書の名前を表示する。"""
+        if self.grammar_check_dialog is not None:
+            self.grammar_check_dialog.set_document_label(
+                self._grammar_document_label(editor)
+            )
+
+    def _show_grammar_check_dialog_for_editor(
+        self,
+        editor: TextEditor,
+        summary: str,
+        rows: list[tuple[int, str]],
+    ) -> None:
+        """指定エディターの結果を文法チェック画面に表示する。"""
+        self._show_grammar_check_dialog(summary, rows)
+        self._set_grammar_check_dialog_document_label(editor)
+
+    def _show_grammar_check_dialog(
+        self,
+        summary: str,
+        rows: list[tuple[int, str]],
+    ) -> None:
+        """文法チェック画面を開き、要約と結果の一覧を表示する。"""
+        if self.grammar_check_dialog is None:
+            self.grammar_check_dialog = GrammarCheckDialog(self.translator, self)
+            self.grammar_check_dialog.line_selected.connect(self._set_cursor_to_line)
+            self.grammar_check_dialog.refresh_requested.connect(self.run_grammar_check)
+            self.grammar_check_dialog.dismissed.connect(
+                self._clear_grammar_issue_highlights
+            )
+        self.grammar_check_dialog.set_result(summary, rows)
+        self.grammar_check_dialog.show()
+        self.grammar_check_dialog.raise_()
+        self.grammar_check_dialog.activateWindow()
+
+    def _confirm_save_after_grammar_check(self, save_data: str, save_file_path: Path | None = None) -> bool:
+        """保存前の文法診断を確認し、保存を続けるか決める。"""
+        if not self.html_typo_lint_enabled:
+            return True
+
+        mode = self._active_edit_mode()
+        destination_mode = resolve_edit_mode(self.editor.edit_mode_override, save_file_path) if save_file_path is not None else mode
+        messages = (
+            self._lint_document(save_data) if destination_mode is mode
+            else self._lint_source_for_mode(save_data, destination_mode)
+        )
+        if not messages or all(message.severity == "info" for message in messages):
+            self.editor.clear_grammar_issue_lines()
+            return True
+
+        sorted_messages = self._sort_grammar_messages(messages)
+        self._set_grammar_issue_highlights(sorted_messages)
+        self._set_cursor_to_line(sorted_messages[0].line_number)
+        summary = self._grammar_check_summary(sorted_messages)
+        try:
+            result = QMessageBox.question(
+                self,
+                self.translator.text("grammar_check.save_warning.title"),
+                "\n\n".join(
+                    (
+                        self.translator.text("grammar_check.save_warning.message"),
+                        summary,
+                    )
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+        finally:
+            self.editor.clear_grammar_issue_lines()
+        return result == QMessageBox.StandardButton.Yes
+
+    def _set_grammar_issue_highlights(
+        self,
+        messages: list[GrammarLintMessage],
+    ) -> None:
+        """文法上の指摘がある行にマーカーを付ける。"""
+        self.editor.set_grammar_issue_lines(
+            [
+                message.line_number for message in messages
+                if not isinstance(message, HtmlTypoLintMessage) or message.diagnostic_kind != "editorial_policy"
+            ]
+        )
+
+    def _clear_grammar_issue_highlights(self) -> None:
+        """文法チェックによる行マーカーを消す。"""
+        self.editor.clear_grammar_issue_lines()
+
+    def _grammar_check_summary(
+        self,
+        messages: list[GrammarLintMessage],
+        limit: int = 20,
+    ) -> str:
+        """文法チェック結果の要約を表示用にまとめる。"""
+        shown_messages = messages[:limit]
+        rows = [
+            self.translator.text(
+                "grammar_check.issues_found_with_severity",
+                count=len(messages),
+                details=self._grammar_severity_count_text(messages),
+            ),
+            "",
+        ]
+        rows.extend(
+            self.translator.text(
+                "grammar_check.issue_row",
+                line=message.line_number,
+                message=self._grammar_lint_message_text(message),
+            )
+            for message in shown_messages
+        )
+        if len(messages) > limit:
+            rows.append("")
+            rows.append(
+                self.translator.text(
+                    "grammar_check.more_issues",
+                    count=len(messages) - limit,
+                )
+            )
+        return "\n".join(rows)
+
+    def _grammar_lint_message_text(self, message: GrammarLintMessage) -> str:
+        """文法診断の重大度と内容を表示用に整える。"""
+        severity_label = self.translator.text(
+            f"grammar_check.severity.{message.severity}"
+        )
+        kind_label = (
+            self.translator.text(f"grammar_check.kind.{message.diagnostic_kind}") + " "
+            if isinstance(message, HtmlTypoLintMessage) and message.diagnostic_kind
+            else ""
+        )
+        return (
+            f"{severity_label} {kind_label}"
+            f"{self._html_typo_lint_message_text(message)}"
+        )
+
+    def _grammar_severity_count_text(
+        self,
+        messages: list[GrammarLintMessage],
+    ) -> str:
+        """文法診断を重大度ごとに数えて表示文字列にする。"""
+        counts = {"error": 0, "warning": 0, "info": 0}
+        for message in messages:
+            if message.severity in counts:
+                counts[message.severity] += 1
+        return self.translator.text(
+            "grammar_check.severity_counts",
+            error=counts["error"],
+            warning=counts["warning"],
+            info=counts["info"],
+        )
+
+    def _show_diagnostic_hover(self, editor: TextEditor, point: QPoint, global_point: QPoint) -> None:
+        """通常モードのHTML系タブで、マウス周辺の診断を吹き出しに表示する。"""
+        if (
+            self.reduced_error_check_enabled
+            or not self.hover_hints_enabled
+            or self._edit_mode_for(editor) not in HTML_MODES
+        ):
+            QToolTip.hideText()
+            return
+        cursor = editor.cursorForPosition(point)
+        position = cursor.position()
+        cursor_rect = editor.cursorRect(cursor)
+        character_width = editor.fontMetrics().maxWidth()
+        if not cursor_rect.adjusted(-character_width, 0, character_width, 0).contains(point):
+            QToolTip.hideText()
+            return
+        cursor.setPosition(max(0, position - HOVER_CONTEXT_UNITS))
+        cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+        relative_position = len(cursor.selectedText())
+        cursor.setPosition(
+            min(editor.document().characterCount() - 1, position + HOVER_CONTEXT_UNITS),
+            QTextCursor.MoveMode.KeepAnchor,
+        )
+        fragment = cursor.selectedText().replace("\u2029", "\n")
+        hints = diagnostic_hints_at(fragment, relative_position, css_reference=self.css_reference)
+        if hints:
+            rows = [escape(self._html_typo_lint_message_text(hint)) for hint in hints[:3]]
+            hover_area = QRect(point - QPoint(4, 4), point + QPoint(4, 4))
+            QToolTip.showText(global_point, "<qt>" + "<br><br>".join(rows) + "</qt>", editor.viewport(), hover_area)
+        else:
+            QToolTip.hideText()
+
+    def _html_typo_lint_message_text(self, message: GrammarLintMessage) -> str:
+        """HTMLやWordPressの診断を翻訳し、詳細を埋め込む。"""
+        values = message.values or {}
+        if message.message_key == "html_typo_lint.unknown_wordpress_block":
+            suggestion = values.get("suggestion")
+            if suggestion:
+                return self.translator.text(
+                    "html_typo_lint.unknown_wordpress_block_with_suggestion",
+                    block=values.get("block", ""),
+                    suggestion=suggestion,
+                )
+            return self.translator.text(
+                "html_typo_lint.unknown_wordpress_block",
+                block=values.get("block", ""),
+            )
+        if message.message_key == "html_typo_lint.unknown_html_tag":
+            suggestion = values.get("suggestion")
+            if suggestion:
+                return self.translator.text(
+                    "html_typo_lint.unknown_html_tag_with_suggestion",
+                    tag=values.get("tag", ""),
+                    suggestion=suggestion,
+                )
+            return self.translator.text(
+                "html_typo_lint.unknown_html_tag",
+                tag=values.get("tag", ""),
+            )
+        if message.message_key == "html_typo_lint.unknown_html_attribute":
+            suggestion = values.get("suggestion")
+            if suggestion:
+                return self.translator.text(
+                    "html_typo_lint.unknown_html_attribute_with_suggestion",
+                    tag=values.get("tag", ""),
+                    attribute=values.get("attribute", ""),
+                    suggestion=suggestion,
+                )
+            return self.translator.text(
+                "html_typo_lint.unknown_html_attribute",
+                tag=values.get("tag", ""),
+                attribute=values.get("attribute", ""),
+            )
+        if message.message_key == "html_typo_lint.unknown_wordpress_block_attribute":
+            suggestion = values.get("suggestion")
+            if suggestion:
+                return self.translator.text(
+                    "html_typo_lint.unknown_wordpress_block_attribute_with_suggestion",
+                    block=values.get("block", ""),
+                    attribute=values.get("attribute", ""),
+                    suggestion=suggestion,
+                )
+            return self.translator.text(
+                "html_typo_lint.unknown_wordpress_block_attribute",
+                block=values.get("block", ""),
+                attribute=values.get("attribute", ""),
+            )
+        if (
+            message.message_key
+            == "html_typo_lint.invalid_wordpress_block_attribute_value"
+        ):
+            suggestion = values.get("suggestion")
+            if suggestion:
+                return self.translator.text(
+                    "html_typo_lint.invalid_wordpress_block_attribute_value_with_suggestion",
+                    block=values.get("block", ""),
+                    attribute=values.get("attribute", ""),
+                    allowed_values=values.get("allowed_values", ""),
+                    actual_value=values.get("actual_value", ""),
+                    suggestion=suggestion,
+                )
+        return self.translator.text(message.message_key, **values)
+
+    def _set_cursor_to_line(self, line_number: int) -> None:
+        """1始まりで指定された行の先頭にカーソルを移動する。"""
+        block = self.editor.document().findBlockByNumber(max(0, line_number - 1))
+        if not block.isValid():
+            return
+        cursor = self.editor.textCursor()
+        cursor.setPosition(block.position())
+        self.editor.setTextCursor(cursor)
+        self.editor.setFocus()
 
     def insert_tag_snippet(self, snippet: TagSnippet) -> None:
         """指定されたタグ定型文を現在のエディターのカーソル位置に挿入する。"""
