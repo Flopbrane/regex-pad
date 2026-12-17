@@ -43,6 +43,21 @@ def test_indented_markers_are_literal_code_examples() -> None:
     ]
 
 
+def test_html_code_examples_do_not_trigger_marker_errors() -> None:
+    source = (
+        '<pre>\n@@@INFO(style="color:wrong")\n'
+        '<code>\n@@@TABLE(style="tbody-stripe:wrong")\n</code>\n'
+        '@@@WARNING(style="padding:wrong")\n</pre>\n'
+        '<code>\n@@@BOX(style="color:wrong")\n</code>\n'
+        '<!--\n@@@CAUTION(style="color:wrong")\n-->\n'
+        '@@@INFO(style="color:wrong")\n本文\n@@@END'
+    )
+    issues = lint_marker_styles(source)
+    assert [(issue.line_number, issue.message_key) for issue in issues] == [
+        (14, "@@@ の装飾指定が不正です"),
+    ]
+
+
 def test_inserted_role_templates_offer_every_property_and_remain_valid() -> None:
     snippets = json.loads(
         (Path(__file__).parents[1] / "dictionaries" / "markdown_dict.json").read_text(
