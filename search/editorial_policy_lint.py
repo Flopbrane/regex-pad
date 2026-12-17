@@ -128,7 +128,13 @@ def markdown_html_example_lines(lines: list[str]) -> set[int]:
     """Markdown 内の HTML コメントとコード用タグの行番号を返す。"""
     scanner = _PolicyHtmlScanner(lines)
     try:
-        scanner.feed("\n".join(lines))
+        for line in lines:
+            # コード例の外の4スペース・タブはMarkdownの字下げコード。
+            # 内側では字下げした </pre> や --> も閉じ記号として読む。
+            inside = bool(scanner._example_starts) or scanner.rawdata.lstrip().startswith("<!--")
+            if not inside and not re.match(r" {0,3}\S", line):
+                line = ""
+            scanner.feed(line + "\n")
         scanner.finish()
     except AssertionError:
         pass  # 壊れたHTMLでも、それまでに確定した範囲は除外する。
