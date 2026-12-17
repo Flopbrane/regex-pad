@@ -39,11 +39,11 @@ def parse_marker(line: str) -> tuple[str, dict[str, str]] | None:
     name, value = match.groups()
     rules = schema()
     roles = rules["roles"]
-    if name not in roles and name not in {"TABLE", "TOC", "END"}:
+    if name not in roles and name not in {"TABLE", "END"}:
         raise MarkerStyleError(f"未対応のマーカーです: @@@{name}")
     if value is None:
         return name, {}
-    if name in {"TOC", "END"}:
+    if name == "END":
         if value.strip():
             raise MarkerStyleError(f"@@@{name} の style には装飾項目を指定できません。")
         return name, {}
