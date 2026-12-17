@@ -152,7 +152,7 @@
   {
     "label_key": "tag.markdown.policy.marker_important",
     "hint_key": "tag.hint.markdown.policy.marker_important",
-    "template": "\n@@@IMPORTANT\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@IMPORTANT(style=\"color:#705000;background-color:#FFF3B0;border-color:#705000;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:20px;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.style_important",
@@ -162,7 +162,7 @@
   {
     "label_key": "tag.markdown.policy.marker_info",
     "hint_key": "tag.hint.markdown.policy.marker_info",
-    "template": "\n@@@INFO\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@INFO(style=\"color:#24445C;background-color:#E8F4FC;border-color:#24445C;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.style_info",
@@ -172,7 +172,7 @@
   {
     "label_key": "tag.markdown.policy.marker_advice",
     "hint_key": "tag.hint.markdown.policy.marker_advice",
-    "template": "\n@@@ADVICE\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@ADVICE(style=\"color:#165C59;background-color:#DEF5F2;border-color:#165C59;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.style_advice",
@@ -182,7 +182,7 @@
   {
     "label_key": "tag.markdown.policy.marker_caution",
     "hint_key": "tag.hint.markdown.policy.marker_caution",
-    "template": "\n@@@CAUTION\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@CAUTION(style=\"color:#8A4B08;background-color:#FFF0DB;border-color:#8A4B08;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.style_caution",
@@ -192,7 +192,7 @@
   {
     "label_key": "tag.markdown.policy.marker_warning",
     "hint_key": "tag.hint.markdown.policy.marker_warning",
-    "template": "\n@@@WARNING\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@WARNING(style=\"color:#A51D32;background-color:#FDE8EC;border-color:#A51D32;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:20px;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.style_warning",
@@ -202,7 +202,7 @@
   {
     "label_key": "tag.markdown.policy.marker_box",
     "hint_key": "tag.hint.markdown.policy.marker_box",
-    "template": "\n@@@BOX\n{selection}{cursor}\n@@@END\n"
+    "template": "\n@@@BOX(style=\"color:#244B35;background-color:#EDF9ED;border-color:#244B35;border-width:1px;border-left-width:4px;border-style:solid;border-radius:10px;padding:14px 16px;margin:1.5em auto;font-size:inherit;font-weight:bold;line-height:1.8;text-align:left;width:fit-content;max-width:100%\")\n{selection}{cursor}\n@@@END\n"
   },
   {
     "label_key": "tag.markdown.policy.marker_toc",
