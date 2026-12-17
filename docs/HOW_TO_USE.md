@@ -263,8 +263,8 @@ copies the current find text into the template. Check the Preview before
 applying, or capture the settings as a search/replace preset.
 
 Open the saved Markdown in a marker-aware version of **wp-conv** to expand
-the cues. Standalone `@@@` becomes a 25 px spacer, `@@@TOC` becomes an
-automatic table of contents, and paired role markers become styled frames.
+the cues. Standalone `@@@` becomes a 25 px spacer, and paired role markers
+become styled frames. Use Regex-Pad's table of contents builder for the contents.
 Keep the post title in WordPress's title field and use `##` for body sections.
 When replacing spacer markers manually in Regex Pad, use the exact-line
 pattern `^@@@[ \t]*$`.
