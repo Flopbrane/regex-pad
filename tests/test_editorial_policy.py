@@ -99,5 +99,6 @@ def test_markdown_policy_snippets_include_marker_and_checklist() -> None:
     forms = {snippet.label_key: snippet for snippet in tag_snippet_groups()[1].snippets}
     assert POLICY_DIRECTIVE in forms["tag.markdown.policy.enable"].template
     text, _ = forms["tag.markdown.policy.marker_warning"].render("warning text")
-    assert text == "\n@@@WARNING\nwarning text\n@@@END\n"
+    assert text.startswith('\n@@@WARNING(style="color:#A51D32;')
+    assert text.endswith('\nwarning text\n@@@END\n')
     assert forms["tag.markdown.policy.checklist"].template.count("- [ ]") == 10
