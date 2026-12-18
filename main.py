@@ -1038,6 +1038,9 @@ class MainWindow(QMainWindow):
             lambda editor=editor: self._invalidate_grammar_lint_result(editor)
         )
         editor.cursorPositionChanged.connect(self._update_status_bar)
+        editor.selectionChanged.connect(
+            lambda editor=editor: self._search_selection_changed(editor)
+        )
         editor.document().modificationChanged.connect(
             lambda _modified, editor=editor: self._update_tab_title(editor)
         )
@@ -4576,17 +4579,41 @@ class MainWindow(QMainWindow):
         """プレビューの行を消すときに、元文書への参照も破棄する。"""
         self._preview_source = None
 
+    def _search_selection_changed(self, editor: TextEditor) -> None:
+        """利用者が選択を変更したら、以前の自動選択の除外参照を解除する。"""
+        ignored = self._scope_selection_to_ignore
+        if ignored is None or ignored[0] is not editor:
+            return
+        cursor = editor.textCursor()
+        if not cursor.hasSelection() or ignored[1:] != (
+            editor.cursor_position_to_text_position(cursor.selectionStart()),
+            editor.cursor_position_to_text_position(cursor.selectionEnd()),
+        ):
+            self._scope_selection_to_ignore = None
+
     def reset_search_scope_reference(self) -> None:
         """古い検索範囲を破棄し、エディターの現在の選択範囲を取り直す。"""
         self.search_scope = None
-        self._scope_selection_to_ignore = None
         self._search_highlights_suspended = False
-        if self.find_replace_dialog is None:
+        self._preview_source = None
+        self._marked_source = None
+        self._marked_editor = None
+        self.editor.clear_search_matches()
+        dialog = self.find_replace_dialog
+        if dialog is None:
             return
-        self.update_search_highlights(
-            self.find_replace_dialog.find_text_edit.text(),
-            self.find_replace_dialog.current_search_options(),
-        )
+        dialog.clear_preview_rows()
+        options = dialog.current_search_options()
+        if not options.selected_only:
+            return
+        bounds = self._selected_search_bounds(len(self.editor.toPlainText()))
+        if bounds is None:
+            self._set_search_error(
+                self.translator.text("search.select_before_find"), clear_results=False
+            )
+            return
+        dialog.clear_error()
+        self.update_search_highlights(dialog.find_text_edit.text(), options)
 
     def find_next(self, search_text: str, options: SearchOptions) -> None:
         """指定された検索条件で次の一致箇所を探す。"""
@@ -4693,14 +4720,6 @@ class MainWindow(QMainWindow):
             cursor.selectedText().replace("\u2029", "\n"),
         )
         scope_text, scope_offset = self._search_scope_text(options)
-        selected_reference = (self.editor, selected_match.start, selected_match.end)
-        if (
-            options.selected_only
-            and scope_text is None
-            and cursor.hasSelection()
-            and selected_reference == self._scope_selection_to_ignore
-        ):
-            scope_text, scope_offset = selected_match.text, selected_match.start
         if options.selected_only and scope_text is None:
             self._set_search_error(self.translator.text("search.select_before_replace"))
             return
@@ -4739,6 +4758,7 @@ class MainWindow(QMainWindow):
         self._replace_document_text(result_text)
         replaced_end = len(result_text) - (len(source_text) - selected_match.end)
         self._set_cursor_position(replaced_end)
+        self._adjust_fixed_scope_after_replace(options, len(source_text), len(result_text))
         self._clear_search_results_after_operation()
         self._set_search_status(self.translator.text("search.replaced_one"))
         self._focus_find_text_after_replace_all()
@@ -4812,6 +4832,7 @@ class MainWindow(QMainWindow):
             result_text = result.text
 
         self._replace_document_text(result_text)
+        self._adjust_fixed_scope_after_replace(options, len(source_text), len(result_text))
         self._clear_search_results_after_operation()
         self._set_search_status(
             self.translator.text("search.replaced_many", count=result.count)
@@ -4918,6 +4939,7 @@ class MainWindow(QMainWindow):
             return
 
         self._replace_document_text(result_text)
+        self._adjust_fixed_scope_after_replace(options, len(original_text), len(result_text))
         self._clear_search_results_after_operation()
         self._set_search_status(
             self.translator.text("search.replaced_many", count=replacement_count)
@@ -4950,6 +4972,7 @@ class MainWindow(QMainWindow):
             result_text = result.text
 
         self._replace_document_text(result_text)
+        self._adjust_fixed_scope_after_replace(options, len(source_text), len(result_text))
         self._clear_search_results_after_operation()
         self._set_search_status(
             self.translator.text("normalise.applied", count=result.count)
@@ -4965,21 +4988,23 @@ class MainWindow(QMainWindow):
         self._search_highlights_suspended = False
         self.refresh_search_highlights(search_text, options)
 
+    def _adjust_fixed_scope_after_replace(
+        self, options: SearchOptions, old_length: int, new_length: int
+    ) -> None:
+        """固定範囲内の置換による文字数の増減を反映する。"""
+        if options.selected_only and self.search_scope is not None:
+            start, end = self.search_scope
+            self.search_scope = (start, end + new_length - old_length)
+        else:
+            self.search_scope = None
+        self._scope_selection_to_ignore = None
+
     def _clear_search_results_after_operation(self) -> None:
-        """古い結果マーカー、プレビュー、選択範囲の参照を破棄する。"""
+        """古い結果マーカーとプレビューを破棄し、固定検索範囲は保持する。"""
         self._search_highlights_suspended = True
         self._marked_source = None
         self._marked_editor = None
-        self.search_scope = None
         self._preview_source = None
-        cursor = self.editor.textCursor()
-        self._scope_selection_to_ignore = (
-            (
-                self.editor,
-                self.editor.cursor_position_to_text_position(cursor.selectionStart()),
-                self.editor.cursor_position_to_text_position(cursor.selectionEnd()),
-            ) if cursor.hasSelection() else None
-        )
         if self.find_replace_dialog is not None:
             self.find_replace_dialog.clear_preview_rows()
         self.editor.clear_search_matches()
@@ -5034,6 +5059,8 @@ class MainWindow(QMainWindow):
         if options.selected_only and scope_text is None:
             self.editor.clear_search_matches()
             return
+        if options.selected_only and self.find_replace_dialog is not None:
+            self.find_replace_dialog.clear_error()
 
         source_text = scope_text if scope_text is not None else self.editor.toPlainText()
         try:
@@ -5518,6 +5545,7 @@ class MainWindow(QMainWindow):
         self.editor.setTextCursor(cursor)
         self.editor.setFocus()
         self.editor.centerCursor()
+        self._scope_selection_to_ignore = (self.editor, match.start, match.end)
         self._clear_search_results_after_operation()
         self.editor.mark_current_search_match()
 
