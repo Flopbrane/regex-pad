@@ -1295,7 +1295,7 @@ def test_scope_reset_replaces_new_paragraph_without_revisiting_old_one(
     dialog.replace_all_button.click()
     assert window.editor.toPlainText().count(replacement) == 1
     assert window.editor.toPlainText().count("<strong >") == 2
-    assert window.search_scope is None
+    assert window.search_scope == (0, len('A ' + replacement + ' end'))
     assert window.editor.search_matches == []
     assert window.editor.search_scope_bounds is None
 
@@ -1338,7 +1338,7 @@ def test_find_clears_old_scope_markers_and_preview_but_keeps_conditions(
     dialog.find_button.click()
 
     assert window.editor.textCursor().selectedText() == "target"
-    assert window.search_scope is None
+    assert window.search_scope == (0, len('A target'))
     assert window.editor.search_matches == []
     assert window.editor.current_search_match_bounds == (2, 8)
     assert window.editor.search_scope_bounds is None
@@ -1348,16 +1348,17 @@ def test_find_clears_old_scope_markers_and_preview_but_keeps_conditions(
     assert dialog.replace_text_edit.text() == "done"
     assert dialog.selected_only_check_box.isChecked()
     dialog.find_button.click()
-    assert window.search_scope is None
-    assert window.editor.current_search_match_bounds is None
+    assert window.search_scope == (0, len('A target'))
+    assert window.editor.current_search_match_bounds == (2, 8)
 
     cursor = window.editor.textCursor()
     cursor.setPosition(len("A target\n"))
     cursor.setPosition(len("A target\nB target"), QTextCursor.MoveMode.KeepAnchor)
     window.editor.setTextCursor(cursor)
+    dialog.reset_selection_scope_button.click()
     dialog.find_button.click()
     assert window.editor.textCursor().selectedText() == "target"
-    assert window.search_scope is None
+    assert window.search_scope == (len('A target\n'), len('A target\nB target'))
 
 
 @pytest.mark.parametrize("backward", [False, True])
@@ -1445,12 +1446,12 @@ def test_selected_only_find_then_replace_uses_current_match_not_old_scope(
     dialog.replace_text_edit.setText("done")
     dialog.selected_only_check_box.setChecked(True)
     dialog.find_button.click()
-    assert window.search_scope is None
+    assert window.search_scope == (0, len('A target'))
 
     dialog.replace_button.click()
 
     assert window.editor.toPlainText() == "A done\nB target"
-    assert window.search_scope is None
+    assert window.search_scope == (0, len('A done'))
     assert window.editor.search_matches == []
     assert dialog.find_text_edit.text() == "target"
     assert dialog.selected_only_check_box.isChecked()
@@ -2098,3 +2099,84 @@ def test_save_file_runs_pre_save_grammar_check_and_can_cancel(
     assert save_file_path.read_text(encoding="utf-8") == "original"
     assert captured["title"] == "保存前の文法チェック"
     assert "段落ブロック内に `<p>` 開始タグが見つかりません" in captured["text"]
+
+
+def test_scope_reacquire_without_selection_and_empty_query(app: QApplication, tmp_path: Path) -> None:
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    window.editor.setPlainText("A target\nB target")
+    window.show_find_replace_dialog()
+    dialog = window.find_replace_dialog
+    assert dialog is not None
+    dialog.selected_only_check_box.setChecked(True)
+    dialog.find_text_edit.setText("")
+    cursor = window.editor.textCursor()
+    cursor.setPosition(0)
+    window.editor.setTextCursor(cursor)
+    dialog.reset_selection_scope_button.click()
+    assert window.search_scope is None
+    assert dialog.selected_only_check_box.isChecked()
+    cursor.setPosition(9)
+    cursor.setPosition(17, QTextCursor.MoveMode.KeepAnchor)
+    window.editor.setTextCursor(cursor)
+    dialog.reset_selection_scope_button.click()
+    assert window.search_scope == (9, 17)
+    assert dialog.selected_only_check_box.isChecked()
+    window.replace_all("target", "longer", SearchOptions(selected_only=True))
+    assert window.editor.toPlainText() == "A target\nB longer"
+    window.replace_all("longer", "done", SearchOptions(selected_only=True))
+    assert window.editor.toPlainText() == "A target\nB done"
+
+
+@pytest.mark.parametrize("backward", [False, True])
+@pytest.mark.parametrize("action", ["find", "replace_all"])
+def test_scope_acquisition_waits_until_explicit_action(
+    app: QApplication, tmp_path: Path, backward: bool, action: str,
+) -> None:
+    """選択の拡大・縮小中に固定せず、明示操作で最後の範囲を取得する。"""
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    source = "A target\nB target target\nC target"
+    window.editor.setPlainText(source)
+    window.show_find_replace_dialog()
+    dialog = window.find_replace_dialog
+    assert dialog is not None
+    dialog.find_text_edit.setText("target")
+    dialog.replace_text_edit.setText("done")
+    dialog.selected_only_check_box.setChecked(True)
+    dialog.reset_selection_scope_button.click()
+    assert window.search_scope is None
+
+    start = len("A target\n")
+    end = start + len("B target target")
+    anchor = end if backward else start
+    cursor = window.editor.textCursor()
+    cursor.setPosition(anchor)
+    window.editor.setTextCursor(cursor)
+    # マウスドラッグや Shift+矢印に相当する複数の selectionChanged を発生させる。
+    for length in (1, 8, 0, 3, end - start):
+        position = anchor - length if backward else anchor + length
+        cursor.setPosition(position, QTextCursor.MoveMode.KeepAnchor)
+        window.editor.setTextCursor(cursor)
+        assert window.search_scope is None
+        if length == 0:
+            assert window.editor.search_matches == []
+            assert window.editor.search_scope_bounds is None
+        else:
+            assert window.editor.search_scope_bounds == (
+                min(anchor, position), max(anchor, position)
+            )
+
+    # 検索欄の変更による自動ハイライトも範囲を固定しない。
+    dialog.find_text_edit.setText("targe")
+    dialog.find_text_edit.setText("target")
+    assert window.search_scope is None
+    assert len(window.editor.search_matches) == 2
+
+    if action == "find":
+        dialog.find_button.click()
+        assert window.search_scope == (start, end)
+        assert window.editor.textCursor().selectedText() == "target"
+
+    dialog.replace_all_button.click()
+    assert window.editor.toPlainText() == "A target\nB done done\nC target"
+    assert window.search_scope == (start, start + len("B done done"))
+    assert dialog.selected_only_check_box.isChecked()

@@ -658,7 +658,7 @@
   "find.regex": "Regular expression",
   "find.whole_word": "Whole word",
   "find.selected_only": "Search/replace only selected text",
-  "find.reset_selection_scope": "Reset selection reference",
+  "find.reset_selection_scope": "Clear and reacquire selection",
   "find.clear_text_fields": "Clear",
   "find.visible_only": "Search only visible text",
   "find.unicode_normalize": "Unicode normalization replacement",
