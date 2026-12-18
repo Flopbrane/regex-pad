@@ -114,7 +114,7 @@ class FindReplaceDialog(QDialog):
         self.preset_separator.setFrameShadow(QFrame.Shadow.Sunken)
         self.preset_button = QPushButton(self)
         self.reset_selection_scope_button = QPushButton(
-            "Reset selection reference",
+            "Clear and reacquire selection",
             self,
         )
         self.reset_selection_scope_button.setEnabled(False)
