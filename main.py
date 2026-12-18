@@ -4580,7 +4580,7 @@ class MainWindow(QMainWindow):
         self._preview_source = None
 
     def _search_selection_changed(self, editor: TextEditor) -> None:
-        """利用者が選択を変更したら、以前の自動選択の除外参照を解除する。"""
+        """未確定の選択範囲は追従し、以前の自動選択の除外参照を解除する。"""
         ignored = self._scope_selection_to_ignore
         if ignored is not None and ignored[0] is editor:
             cursor = editor.textCursor()
@@ -4596,15 +4596,22 @@ class MainWindow(QMainWindow):
             or dialog is None
             or not dialog.isVisible()
             or editor is not self._find_replace_target
+            or editor is not self.editor
             or not dialog.current_search_options().selected_only
         ):
             return
-        if self._selected_search_bounds(len(editor.toPlainText())) is not None:
-            dialog.clear_error()
-            self._search_highlights_suspended = False
-            self.update_search_highlights(
-                dialog.find_text_edit.text(), dialog.current_search_options()
+        # selectionChanged はドラッグや Shift+矢印の途中でも発火する。
+        # 自動ハイライトは現在の選択に追従するだけで固定範囲を取得しない。
+        if self._selected_search_bounds(len(editor.toPlainText()), freeze=False) is None:
+            self._set_search_error(
+                self.translator.text("search.select_before_find"), clear_results=False
             )
+        else:
+            dialog.clear_error()
+        self._search_highlights_suspended = False
+        self.refresh_search_highlights(
+            dialog.find_text_edit.text(), dialog.current_search_options()
+        )
 
     def reset_search_scope_reference(self) -> None:
         """古い検索範囲を破棄し、エディターの現在の選択範囲を取り直す。"""
@@ -5070,7 +5077,7 @@ class MainWindow(QMainWindow):
             self.editor.clear_search_matches()
             return
 
-        scope_text, scope_offset = self._search_scope_text(options)
+        scope_text, scope_offset = self._search_scope_text(options, freeze=False)
         if options.selected_only and scope_text is None:
             self.editor.clear_search_matches()
             return
@@ -5374,8 +5381,10 @@ class MainWindow(QMainWindow):
         if self.find_replace_dialog is not None:
             self.find_replace_dialog.insert_find_text(pattern)
 
-    def _search_scope_text(self, options: SearchOptions) -> tuple[str | None, int]:
-        """検索条件から現在の対象範囲の文字列と文書内の開始位置を求める。"""
+    def _search_scope_text(
+        self, options: SearchOptions, *, freeze: bool = True
+    ) -> tuple[str | None, int]:
+        """対象範囲の文字列と開始位置を求め、明示操作の場合だけ固定する。"""
         if not options.selected_only and not options.visible_only:
             return None, 0
 
@@ -5383,7 +5392,7 @@ class MainWindow(QMainWindow):
         scope_bounds: tuple[int, int] | None = None
 
         if options.selected_only:
-            selected_bounds = self._selected_search_bounds(len(source_text))
+            selected_bounds = self._selected_search_bounds(len(source_text), freeze=freeze)
             if selected_bounds is None:
                 return None, 0
             scope_bounds = selected_bounds
@@ -5409,9 +5418,12 @@ class MainWindow(QMainWindow):
             return "", scope_start
         return source_text[scope_start:scope_end], scope_start
 
-    def _selected_search_bounds(self, source_length: int) -> tuple[int, int] | None:
-        """検索対象となる選択範囲の両端を求め、有効な選択がなければNoneを返す。"""
-        if self.search_scope is None:
+    def _selected_search_bounds(
+        self, source_length: int, *, freeze: bool = True
+    ) -> tuple[int, int] | None:
+        """有効な固定範囲または現在の選択を返し、freeze=False なら固定しない。"""
+        bounds = self.search_scope
+        if bounds is None:
             cursor = self.editor.textCursor()
             if not cursor.hasSelection():
                 return None
@@ -5422,11 +5434,13 @@ class MainWindow(QMainWindow):
             )
             if selection == self._scope_selection_to_ignore:
                 return None
-            self.search_scope = selection[1:]
+            bounds = selection[1:]
 
-        scope_start, scope_end = self.search_scope
+        scope_start, scope_end = bounds
         if scope_start >= scope_end or scope_end > source_length:
             return None
+        if freeze:
+            self.search_scope = bounds
         return scope_start, scope_end
 
     def _visible_search_bounds(self, source_length: int) -> tuple[int, int] | None:
