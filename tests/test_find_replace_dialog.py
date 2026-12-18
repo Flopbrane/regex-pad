@@ -84,7 +84,7 @@ def test_selection_scope_reset_button_emits_only_when_enabled(
     assert not dialog.reset_selection_scope_button.isEnabled()
     dialog.selected_only_check_box.setChecked(True)
     assert dialog.reset_selection_scope_button.isEnabled()
-    assert dialog.reset_selection_scope_button.text() == "選択範囲参照をリセット"
+    assert dialog.reset_selection_scope_button.text() == "選択範囲解除・再取得"
 
     dialog.reset_selection_scope_button.click()
 
