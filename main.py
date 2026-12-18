@@ -4582,14 +4582,29 @@ class MainWindow(QMainWindow):
     def _search_selection_changed(self, editor: TextEditor) -> None:
         """利用者が選択を変更したら、以前の自動選択の除外参照を解除する。"""
         ignored = self._scope_selection_to_ignore
-        if ignored is None or ignored[0] is not editor:
-            return
-        cursor = editor.textCursor()
-        if not cursor.hasSelection() or ignored[1:] != (
-            editor.cursor_position_to_text_position(cursor.selectionStart()),
-            editor.cursor_position_to_text_position(cursor.selectionEnd()),
+        if ignored is not None and ignored[0] is editor:
+            cursor = editor.textCursor()
+            if not cursor.hasSelection() or ignored[1:] != (
+                editor.cursor_position_to_text_position(cursor.selectionStart()),
+                editor.cursor_position_to_text_position(cursor.selectionEnd()),
+            ):
+                self._scope_selection_to_ignore = None
+        dialog = self.find_replace_dialog
+        if (
+            self._search_internal_text_change
+            or self.search_scope is not None
+            or dialog is None
+            or not dialog.isVisible()
+            or editor is not self._find_replace_target
+            or not dialog.current_search_options().selected_only
         ):
-            self._scope_selection_to_ignore = None
+            return
+        if self._selected_search_bounds(len(editor.toPlainText())) is not None:
+            dialog.clear_error()
+            self._search_highlights_suspended = False
+            self.update_search_highlights(
+                dialog.find_text_edit.text(), dialog.current_search_options()
+            )
 
     def reset_search_scope_reference(self) -> None:
         """古い検索範囲を破棄し、エディターの現在の選択範囲を取り直す。"""
@@ -5542,10 +5557,10 @@ class MainWindow(QMainWindow):
             self.editor.text_position_to_cursor_position(match.start),
             QTextCursor.MoveMode.KeepAnchor,
         )
+        self._scope_selection_to_ignore = (self.editor, match.start, match.end)
         self.editor.setTextCursor(cursor)
         self.editor.setFocus()
         self.editor.centerCursor()
-        self._scope_selection_to_ignore = (self.editor, match.start, match.end)
         self._clear_search_results_after_operation()
         self.editor.mark_current_search_match()
 
