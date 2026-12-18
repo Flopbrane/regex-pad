@@ -1003,3 +1003,22 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - 方針：外側text-alignは枠の配置（左/中央/右）、内側text-align:leftは本文の左寄せ。上下の外側余白は外側で1回だけ指定。色・罫線・角丸・padding・表示方式・幅は内側で管理し、現在の2層構造を維持する。1つのdivへの統合やFlexboxへの変更は今回採用しない。
 - README.md、README_jp.md、readme.txt、readme_jp.txtと本記録に、日英で同じ方針を追記。製品ルートの説明書が対象で、補助ツール・辞書・ヘルプリソースの専用README、バックアップやビルド済み成果物は変更しない。
 - 今回は文書のみの更新。既存のコード・生成テンプレート・設定・記事・ユーザー辞書は変更しない。既存の記録と説明書の内容を保持し、追記内容のUTF-8読込とgit diff --checkを確認。コードテスト・ビルド・commit/push・公開は実施していない。
+
+
+### 2026-12-18 JST 検索範囲再取得の検証と Markdown 表構造診断の実機確認
+
+- PR #3（`fix/search-scope-reacquire`、マージコミット `c3eb071`）を `main` にマージ。Windows 正本で `git pull --ff-only origin main` による fast-forward を確認。既存ファイルの削除なし。選択範囲の再取得時に選択限定チェックを維持し、未確定の選択には自動ハイライトが追従する。検索・置換・明示的な再取得で範囲を固定し、連続置換では範囲を保持する。Codex の最終レビュー（`706fe02`）は新規指摘なし。
+- Windows 正本（Python 3.12.10、`venv_txt_edit312`）で `python -m pytest tests/test_main_window_search.py tests/test_find_replace_dialog.py -v` は **133 passed（7.90秒）**。新規の順方向・逆方向の検索および全置換の4ケースも成功。検索・置換全操作の実画面での受け入れ確認と配布EXEの再ビルドは未確認。
+- 全体の `python -m pytest tests` は **1755 passed / 3 failed / 2 warnings（40.11秒）**。バックアップを含む無指定の `python -m pytest` では旧バックアップ内の8件も失敗したため、以後は原則として `tests` を明示する。残る3件は今回の検索テストとは別に切り分ける。過去の版から存在したかは未確認。
+  - `tests/test_build_packaging.py::test_powershell_json_verification_agrees_with_spec_selection[missing]` および `[corrupted]`：PowerShellの標準エラー読み取りで UTF-8 の UnicodeDecodeError、その結果 `stderr` が None となる。出力の文字コードと取得処理を調査する。
+  - `tests/test_inline_color_preview.py::test_markdown_marker_swatch_opens_picker_and_changes_one_color`：期待する2個の色見本のうち、1個しか可視範囲から取得できなかった。表示幅・折り返し・可視範囲・実行環境を切り分ける。
+- Markdown モードの異常系テスト：`@@@TABLE(style="...")` の直後に通常の文章 `s / t / u` を置き、文法チェックで59行目に次のエラーを実機確認した。
+
+  ```text
+  59行目: [エラー] grammar_check.kind.marker_table_structure @@@TABLE の表構造が不正です：@@@TABLE の直後に見出し行と区切り行が必要です。
+  ```
+
+- **正常確認済み**：表マーカーの挿入、不正な表構造のエラー検出、行番号と具体的な理由の表示。仕様上、`@@@TABLE` は直後のMarkdown表1つに適用され、`@@@END` は不要。囲みマーカーの終了規則は変更しない。
+- **次回修正候補（表示・軽微）**：エラー分類の内部翻訳キー `grammar_check.kind.marker_table_structure` がそのまま表示される。日英の `resources/app_text_ja.json`、`resources/app_text_en.json` に当該キーがないことを確認。日本語は「表構造」、英語は「Table structure」を候補とする。併せて `grammar_check.kind.marker_style` 等、他の分類キーの不足も確認する。診断コード・重大度・行番号・判定ロジックは変更せず、日英の翻訳表示を検証する回帰テストを追加する。
+- 今後の開発候補：単語完全一致の動作不良を独立して調査。CSS文字装飾機能と Frame Designer は別仕様書に基づき、段階的に実装する。Frame Designerの仕様書は利用者のローカルにあり、本記録では未実装として扱う。
+- 本追記は文書のみ。コード、辞書、テスト、バージョン番号、配布物は変更しない。
