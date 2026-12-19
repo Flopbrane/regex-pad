@@ -44,7 +44,7 @@ class TagInsertDialog(QDialog):
     def __init__(self, translator: Translator, parent: QWidget | None = None) -> None:
         """タグ一覧、分類、ヒント欄を組み立てる。"""
         super().__init__(parent)
-        self.translator = translator
+        self.translator: Translator = translator
         self.choices: list[TagSnippetChoice] = []
         self.selected_snippet: TagSnippet | None = None
         self.hover_hints_enabled = True
