@@ -117,6 +117,7 @@ from dialogs.jsonl_conversion_dialog import review_jsonl_conversion
 from editor.editor_tab import EditorTab
 from editor.heading_outline import parse_headings
 from editor.frame_layout import CONTENT_FRAME_OPEN, wrap_frame_html
+from dialogs.frame_design_dialog import FrameDesignDialog
 from editor.paragraph_insert_rules import (
     ParagraphInsertDictionaryError,
     load_paragraph_insert_rule_book,
@@ -875,6 +876,8 @@ class MainWindow(QMainWindow):
         self.edit_menu.addSeparator()
         self.edit_menu.addAction(self.insert_tag_picker_action)
         self.edit_menu.addMenu(self.insert_tag_menu)
+        self.frame_designer_action = self.edit_menu.addAction("")
+        self.frame_designer_action.triggered.connect(self.show_frame_designer)
         menu_bar.addMenu(self.edit_menu)
 
         self.links_controller = LinkController(self)
@@ -1639,6 +1642,7 @@ class MainWindow(QMainWindow):
         self.links_controller.retranslate()
         self.wp_converter_action.setText(self.translator.text("wp_converter.launch"))
         self.edit_menu.setTitle(self.translator.text("menu.edit"))
+        self.frame_designer_action.setText(self.translator.text("frame_designer.title"))
         self.search_menu.setTitle(self.translator.text("menu.search"))
         self.view_menu.setTitle(self.translator.text("menu.view"))
         self.heading_outline.apply_language(self.translator.text)
@@ -1943,6 +1947,7 @@ class MainWindow(QMainWindow):
         self._populate_css_insert_menu(css_insert_menu)
         context_menu.addMenu(css_insert_menu)
         context_menu.addAction(self.insert_tag_picker_action)
+        context_menu.addAction(self.frame_designer_action)
         html_transform_menu = QMenu(
             self.translator.text("action.html_transform"),
             context_menu,
@@ -3715,6 +3720,54 @@ class MainWindow(QMainWindow):
             cursor.endEditBlock()
             editor.setTextCursor(cursor)
             editor.setFocus()
+        finally:
+            dialog.deleteLater()
+
+    def show_frame_designer(self) -> None:
+        """Design a frame for the opening editor and apply in one undo step."""
+        mode = self._active_edit_mode()
+        if mode not in HTML_MODES:
+            self.statusBar().showMessage(self.translator.text("frame_designer.mode"))
+            return
+        editor = self.editor
+        cursor = editor.textCursor()
+        document = editor.document()
+        revision = document.revision()
+        start = editor.cursor_position_to_text_position(cursor.selectionStart())
+        end = editor.cursor_position_to_text_position(cursor.selectionEnd())
+        dialog = FrameDesignDialog(editor.toPlainText(), start, end, mode, self.translator, self)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            if dialog.replacement is None and not dialog.existing_edits:
+                return
+            if (self.editor is not editor or editor.document() is not document
+                    or document.revision() != revision or self._active_edit_mode() != mode):
+                self.statusBar().showMessage(self.translator.text("frame_designer.stale"))
+                return
+            current = editor.textCursor()
+            if (current.selectionStart(), current.selectionEnd()) != (cursor.selectionStart(), cursor.selectionEnd()):
+                self.statusBar().showMessage(self.translator.text("frame_designer.stale"))
+                return
+            if dialog.existing_edits:
+                # Resolve Python offsets to UTF-16 before any earlier text shifts.
+                updates = [
+                    (editor.text_position_to_cursor_position(edit.start),
+                     editor.text_position_to_cursor_position(edit.end), edit.text)
+                    for edit in dialog.existing_edits
+                ]
+                transaction = QTextCursor(document)
+                transaction.beginEditBlock()
+                for edit_start, edit_end, text in reversed(updates):
+                    transaction.setPosition(edit_start)
+                    transaction.setPosition(edit_end, QTextCursor.MoveMode.KeepAnchor)
+                    transaction.insertText(text)
+                transaction.endEditBlock()
+            elif dialog.replacement is not None:
+                current.beginEditBlock()
+                current.insertText(dialog.replacement)
+                current.endEditBlock()
+                editor.setTextCursor(current)
         finally:
             dialog.deleteLater()
 

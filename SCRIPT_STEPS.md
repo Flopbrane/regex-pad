@@ -1067,3 +1067,27 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS　指定の Python 3.12.10（`venv_txt_edit312`）で関連202件。PowerShellから日本語と空白のあるMarkdownパスを渡して `main()` から開くことをQtオフスクリーンで確認した。全体Ruff、変更ファイルのPyright、`git diff --check` も通過。
 - FAIL（既知）　全体pytestは1778件通過・1件失敗。失敗は既存のMarkdown色見本テスト。全体Pyrightには既存の `tests/test_tag_insert.py:388` の型エラー1件が残る。
 - UNVERIFIED　修正を含む配布EXEとWindows実画面。今回の反映範囲はソース・テスト・作業記録。Windowsのファイル関連付けとレジストリの変更はなし。
+
+
+### 枠囲みデザイナーの初期実装（2026-12-20 JST）
+
+- 正本 `D:/PC/Python/regex_pad_project` の `main`（開始時 `082365c`、差分なし）で実装。添付仕様書、枠組み検証チェッカー、画面案を参照した。今回は新規枠の設計・出力・選択範囲への適用が対象。
+- `編集 → 枠囲みデザイナー…` に、リサイズ可能な別ダイアログを追加。4辺の枠線、一括変更、太さスライダー、HEX入力と色選択、角丸・余白・寸法・配置・文字設定を用意した。設定からCSS・HTML・WP_HTMLを生成し、バージョン付きJSONのプリセットを保存・読み込みできる。プレビューは入力文とCSSを用いたQtの簡易表示で、ブラウザーやWordPressテーマとは表示が異なることがある。
+- HTML/WP_HTMLは外側を配置、内側を装飾とする2重divを生成。既存 `wp:html` 内ではブロックコメントを追加せず、構造の境界をまたぐ選択は適用を止める。Markdownは既存の独自枠マーカー `@@@BOX`、`@@@INFO`、`@@@WARNING`、`@@@IMPORTANT`、`@@@ADVICE`、`@@@CAUTION` に対応する。本文のMarkdownを保持し、既存の共通マーカー文法で表せない設定は適用せず案内する。変換はwp-conv側で行う。
+- 適用は元の文書・選択範囲を検査し、1回のUndo/Redoにまとめる。キャンセルとプレビュー用テキストの編集は元文書に影響しない。既存枠の直接編集・CSSの取り込みと宣言保全・ブラウザー相当のプレビューは後続範囲。
+- 更新したファイルは `editor/frame_designer.py`、`dialogs/frame_design_dialog.py`、`main.py`、日英の `resources/app_text_*.json`、`tests/test_frame_designer.py`、本記録。
+- PASS　指定のRegex-Pad環境で関連299件、全体Ruff、変更ファイルのPyright、`git diff --check`。wp-convの既存環境で生成した6種のマーカーを実際に変換し、左枠線の太さとMarkdownの太字が変換結果に反映されることを確認した。wp-convのソース変更なし。
+- FAIL（既知）　全体pytestは1787件通過・既存のMarkdown色見本テスト1件失敗。全体Pyrightには `tests/test_tag_insert.py:388` の既知の型エラー1件が残る。
+- UNVERIFIED　Windowsの実画面での受け入れ、配布EXE、実際のWordPressテーマ上の表示。ソースとテストへの反映まで。
+
+
+### 枠囲みデザイナーで既存タグとMarkdown枠を編集（2026-12-20 JST）
+
+- 正本 `D:/PC/Python/regex_pad_project` の `main` で作業。開始時のHEADは `082365c`。先行する新規枠作成の未コミット変更を保持し、同じデザイナーに既存枠の編集を追加した。
+- `main.py` と `dialogs/frame_design_dialog.py` を更新。右クリックと「編集」メニューから、カーソル位置の既存枠を開ける。開始タグだけ、または開始から終了までの全体を選択して対象を指定できる。適用前に文書・リビジョン・選択位置を検証し、1回のUndoで戻せる。
+- `editor/existing_frame.py` はHTMLをタグ単位で走査し、`nav`、`div`、`pre`、`section`、`article`、`aside`、`figure`、`blockquote` のインラインCSSを取り込む。外側の配置用divと内側の装飾用divを識別する。WordPressのコアブロックは保存形式を保護するため編集対象から外し、カスタムHTML内のタグに対応する。
+- `editor/frame_style_edit.py` はCSSの優先度と宣言順を確認し、変更した値の置換か、必要な個別指定の追加を行う。本文、タグ名、属性、コメント、未知のCSS、および対象外の重複宣言を保持する。HTMLの文字参照と、CSSの引用符・関数内の区切りも考慮した。`editor/frame_designer.py` に横・縦スクロール、Flexの配置・折り返し、間隔、タブ幅を追加した。
+- Markdownでは対応済みの独自 `@@@` 枠の開始行のstyleだけを編集する。枠の種類・本文・終了マーカーは保持する。コードフェンス内のサンプルを編集対象から除外し、更新後の開始行を既存の共通マーカー文法で検証する。編集した既存マーカーをwp-convで変換し、変更したpaddingと元の文字色・左枠線・本文が反映されることを確認した。
+- 回帰テストは `tests/test_existing_frame.py`。対象の選び分け、`!important` と短縮形、属性・本文の保持、右クリックからの適用とUndoを確認。指定のPython環境で関連311件が通過。Ruff、変更ファイルのPyright、`git diff --check` も通過した。
+- FAIL（既知）　全体pytestは1799件通過・既存のMarkdown色見本テスト1件失敗。全体Pyrightには `tests/test_tag_insert.py:388` の既知の型エラーが残った。
+- UNVERIFIED　変更後のWindows実画面、配布EXE、実WordPressテーマ。プレビューはQtでの簡易表示。

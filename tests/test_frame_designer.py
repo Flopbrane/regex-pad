@@ -1,0 +1,144 @@
+"""Frame generation and the separate editor dialog's apply boundary."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PySide6.QtGui import QTextCursor
+from PySide6.QtWidgets import QApplication, QDialog
+
+from dialogs.frame_design_dialog import FrameDesignDialog
+from editor.edit_mode import EditMode
+from editor.frame_designer import (
+    FrameDesign,
+    FrameError,
+    frame_preset,
+    frame_target,
+    valid_field,
+)
+from localization.translator import Translator
+from main import MainWindow
+from marker_style_spec import parse_marker
+
+
+@pytest.fixture
+def app() -> QApplication:
+    application = QApplication.instance() or QApplication([])
+    assert isinstance(application, QApplication)
+    return application
+
+
+def test_border_color_override_preserves_individual_width_and_style() -> None:
+    design = frame_preset().update_borders(1, width=7, style="double")
+    design = design.update_borders(None, color="#123456")
+    assert (design.borders[1].width, design.borders[1].style) == (7, "double")
+    assert design.borders[0].width == 1
+    assert all(border.color == "#123456" for border in design.borders)
+    assert design.css()[1].index("border:") < design.css()[1].index("border-right:")
+    assert FrameDesign.from_json(design.to_json()) == design
+
+
+def test_property_validation_and_corrupt_presets() -> None:
+    assert valid_field("margin", "-1em auto 0 5%")
+    assert valid_field("border-radius", "0 2px 3rem 4%")
+    assert not valid_field("padding", "-1px")
+    assert not valid_field("background-color", "red; background: url(https://example.invalid)")
+    for value in ("{", "[]", '{"schema_version":true}', '{"schema_version":2}'):
+        with pytest.raises(FrameError, match="preset"):
+            FrameDesign.from_json(value)
+
+
+def test_wp_html_retains_selected_markup_and_does_not_nest_comments() -> None:
+    body = '<p id="keep">日本語 <em>markup</em></p>'
+    design = frame_preset()
+    fresh = frame_target(body, 0, len(body), EditMode.WORDPRESS).render(design)
+    assert fresh.startswith("<!-- wp:html -->\n<div ")
+    assert fresh.count("<!-- wp:html -->") == 1
+    assert body in fresh
+    source = "<!-- wp:html -->\n" + body + "\n<!-- /wp:html -->"
+    start = source.index(body)
+    inside = frame_target(source, start, start + len(body), EditMode.WORDPRESS).render(design)
+    assert "<!-- wp:" not in inside and body in inside
+    for invalid, start, end in (
+        (source, 0, len(source)),
+        ("<div>a</div><div>b</div>", 5, 18),
+        ('<p id="x">text</p>', 4, 4),
+        ("<!-- wp:paragraph --><p>text</p><!-- /wp:paragraph -->", 23, 23),
+        ("plain text", 4, 4),
+    ):
+        with pytest.raises(FrameError, match="boundary"):
+            frame_target(invalid, start, end, EditMode.WORDPRESS)
+    insert = frame_target("next block", 0, 0, EditMode.WORDPRESS).render(design)
+    assert insert.endswith("<!-- /wp:html -->\n")
+
+
+def test_markdown_uses_existing_role_syntax_and_preserves_body() -> None:
+    body = "日本語 **太字**\n次の行\n"
+    target = frame_target(body, 0, len(body), EditMode.MARKDOWN)
+    result = target.render(frame_preset("accent", markdown=True), "INFO")
+    opening = result.split("\n", 1)[0]
+    parsed = parse_marker(opening)
+    assert parsed is not None
+    assert parsed[0] == "INFO"
+    assert parsed[1]["border-left-width"] == "5px"
+    assert result == opening + "\n" + body + "@@@END\n"
+    with pytest.raises(FrameError, match="markdown_style"):
+        target.render(frame_preset("lines", markdown=True))
+    for source in ("@@@INFO\n本文", "```text\n本文", ":::html\n本文"):
+        with pytest.raises(FrameError, match="boundary"):
+            frame_target(source, source.index("本文"), len(source), EditMode.MARKDOWN)
+
+
+def test_dialog_updates_code_and_preview_through_edge_controls(app: QApplication) -> None:
+    dialog = FrameDesignDialog("body", 0, 4, EditMode.HTML, Translator(Path("resources"), "en"))
+    _, _, shared_color = dialog.border_controls[0]
+    right_width, right_style, _ = dialog.border_controls[2]
+    right_width.setValue(7)
+    right_style.setCurrentText("double")
+    shared_color.setText("#123456")
+    assert "border-right: 7px double #123456;" in dialog.outputs["CSS"].toPlainText()
+    assert "#123456" in dialog.outputs["WP_HTML"].toPlainText()
+    dialog.sample.setPlainText("preview only <img src=x>")
+    assert "preview only <img src=x>" in dialog.preview.toPlainText()
+    assert dialog.replacement is not None and "preview only" not in dialog.replacement
+    shared_color.setText("#1")
+    assert not dialog.apply_button.isEnabled()
+    assert dialog.replacement is None
+
+
+@pytest.mark.parametrize("action", ["apply", "cancel", "stale", "edited"])
+def test_editor_action_applies_in_one_undo_only_to_original_selection(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, action: str,
+) -> None:
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    window._set_edit_mode(EditMode.MARKDOWN)
+    source = "🙂 **本文**"
+    window.editor.setPlainText(source)
+    window.editor.selectAll()
+
+    def run(dialog: FrameDesignDialog) -> QDialog.DialogCode:
+        assert dialog.apply_button.isEnabled()
+        if action == "stale":
+            cursor = window.editor.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            window.editor.setTextCursor(cursor)
+        if action == "edited":
+            window.editor.setPlainText("edited after opening")
+        return QDialog.DialogCode.Rejected if action == "cancel" else QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(FrameDesignDialog, "exec", run)
+    window.frame_designer_action.trigger()
+    if action == "apply":
+        assert window.editor.toPlainText().startswith("@@@BOX(")
+        assert source in window.editor.toPlainText()
+        result = window.editor.toPlainText()
+        window.editor.undo()
+        assert window.editor.toPlainText() == source
+        window.editor.redo()
+        assert window.editor.toPlainText() == result
+        window.editor.undo()
+    assert window.editor.toPlainText() == ("edited after opening" if action == "edited" else source)
