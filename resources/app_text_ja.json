@@ -371,6 +371,7 @@
   "dialog.unsaved_save.message": "このタブに保存していない変更があります。閉じる前に保存しますか？",
   "dialog.open.title": "ファイルを開く",
   "dialog.open_failed.title": "ファイルを開けませんでした",
+  "dialog.open_failed.message": "「{path}」を読み込めませんでした。\n\n{error}",
   "dialog.reload_no_file": "読み直す前にファイルを開いてください。",
   "dialog.reload_confirm.title": "読み直しの確認",
   "dialog.reload_confirm.message": "現在の編集内容は復元用バックアップに保存しましたが、読み直すと画面の本文は最後に保存したファイル内容へ戻ります。読み直しますか？",

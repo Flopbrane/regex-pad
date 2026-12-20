@@ -213,3 +213,23 @@ def test_edit_on_later_block_updates_the_opening_quote_color(app: QApplication) 
     assert not underlined_positions(first)
     assert not underlined_positions(second)
     assert color_at(second.next(), 0) is None
+
+
+def test_code_style_quote_recovery_keeps_quoted_commands_as_body(app: QApplication) -> None:
+    opening = '<pre style="margin:0;"><code style="padding:0;>'
+    source = (
+        f'{opening}git config --local user.name "おかラボ"\n\n'
+        'git config --local user.email "okalab-local@example.invalid"</code></pre>'
+    )
+    editor = make_editor(app, source)
+    [issue] = lint_html_typos(source)
+    assert issue.values is not None
+    first = editor.document().firstBlock()
+    start = int(issue.values["column"]) - 1
+    assert underlined_positions(first) == list(range(start, len(opening)))
+    assert color_at(first, len(opening)) is None
+    third = first.next().next()
+    assert color_at(third, 0) is None
+    assert color_at(third, third.text().index("</code>")) == editor.html_tag_color
+    assert editor.toPlainText() == source
+    assert not editor.document().isModified()

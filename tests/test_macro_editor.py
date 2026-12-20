@@ -1,10 +1,19 @@
 """構造化マクロエディターの操作について回帰を確認する。"""
 
+import json
+import shutil
 from pathlib import Path
 from typing import cast
 
 import pytest
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFrame, QMessageBox
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QMessageBox,
+)
 
 from app_logging import AppLogger
 from dialogs.macro_editor_controller import MacroEditorController
@@ -343,4 +352,74 @@ def test_macro_editor_preferences_survive_main_window_restart(tmp_path):
     assert reopened.macro_editor_controller is not None
     assert reopened.macro_editor_controller.session.macro_folder == tmp_path
     reopened.close()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("open_editor", [False, True])
+def test_default_preset_folder_follows_distribution_after_saving_and_copying(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, open_editor: bool,
+) -> None:
+    from main import MainWindow
+    from settings.release_defaults import write_release_settings
+    from settings.settings_manager import SettingsManager
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "dist" / "Regex-Pad"
+    relocated = tmp_path / "Tools" / "Regex-Pad"
+    preset_directory = Path("macro/preset_json_files")
+    source_config = source / "config.json"
+    write_release_settings(source_config)
+    original_preset = source / preset_directory / "example.json"
+    original_preset.parent.mkdir(parents=True)
+    preset_contents = Path("macro/macro_format_v1.json").read_bytes()
+    original_preset.write_bytes(preset_contents)
+    monkeypatch.setattr("macro.json_paths.app_base_dir", lambda: source)
+
+    original = MainWindow(settings_path=source_config, restore_unsaved_backup=False)
+    if open_editor:
+        original.show_macro_editor()
+    original.close()
+    assert SettingsManager(source_config).load().macro_folder == ""
+
+    shutil.copytree(source, relocated)
+    monkeypatch.setattr("macro.json_paths.app_base_dir", lambda: relocated)
+    copied = MainWindow(settings_path=relocated / "config.json", restore_unsaved_backup=False)
+    copied.show_macro_editor()
+    controller = copied.macro_editor_controller
+    assert controller is not None
+
+    def select_preset(_parent, _title, directory: str, _filter: str) -> tuple[str, str]:
+        assert Path(directory) == relocated / preset_directory
+        return str(Path(directory) / "example.json"), "JSON"
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", select_preset)
+    assert controller.open_document()
+    assert controller.session.load_file_path == relocated / preset_directory / "example.json"
+    copied.close()
+    assert SettingsManager(relocated / "config.json").load().macro_folder == ""
+    assert original_preset.read_bytes() == preset_contents
+    assert (relocated / preset_directory / "example.json").read_bytes() == preset_contents
+    app.processEvents()
+
+
+@pytest.mark.parametrize("local_default", [False, True])
+def test_explicit_preset_folder_is_preserved_even_if_it_matches_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_default: bool,
+) -> None:
+    from main import MainWindow
+    from settings.settings_manager import SettingsManager
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr("macro.json_paths.app_base_dir", lambda: tmp_path)
+    selected = tmp_path / ("macro/preset_json_files" if local_default else "custom presets")
+    settings_path = tmp_path / "config.json"
+    settings_path.write_text(json.dumps({"macro_folder": str(selected)}), encoding="utf-8")
+
+    window = MainWindow(settings_path=settings_path, restore_unsaved_backup=False)
+    window.show_macro_editor()
+    assert window.macro_editor_controller is not None
+    assert window.macro_editor_controller.session.macro_folder == selected
+    window.close()
+
+    assert SettingsManager(settings_path).load().macro_folder == str(selected)
     app.processEvents()

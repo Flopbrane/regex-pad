@@ -1044,3 +1044,26 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS　指定の Python 3.12.10（`venv_txt_edit312`）で関連9ファイルは **540件通過**。全体Ruff、変更したPythonファイルのPyright、`git diff --check` は通過。
 - FAIL（改修前から再現）　全体pytestは **1764件通過、1件失敗**。Markdownの色見本テストで2個のうち1個しか取得できない。改修前は1757件通過、同じ1件が失敗。全体Pyrightは `tests/test_tag_insert.py:388` の `None` の反復に関する型エラー1件。HEADのソースでも同じ型エラーを確認した。
 - UNVERIFIED　Windowsの実画面での操作、実際のWordPress/Gutenbergでの表示、配布EXEでの動作。作業範囲はソース・テスト・作業記録への反映まで。
+
+
+### Linter：引用符付きのコード本文を属性に取り込むケースの追加修正（2026-12-20 JST）
+
+- 本体 `D:/PC/Python/regex_pad_project` の `main` を直接修正。開始時のHEADは `09a63a4`、作業ツリーに差分なし。
+- Ver.1.11.4で報告された `<code style="…padding:0;>git … "名前"` を再現した。従来の復帰処理は、次のタグより先に本文の開き引用符が現れると、属性を閉じる引用符として読んでいた。
+- `html_attribute_quotes.py` の共通検出で、開始タグ全体の解析に失敗し、タグ終端候補の後ろに引用符で囲まれた本文が見つかった場合に復帰する。正常に閉じる開始タグは従来どおり優先する。提示例では119行目222列目の `style` の開き引用符を起点とし、368列目の `>` の直前に `"` を挿入する診断1件を確認した。
+- `tests/test_html_typo_lint.py`、`tests/test_html_syntax_highlighter.py` に、後続のコードタグ、引用符付きコマンド本文、修正済みの入力、属性値内の `>` を含む対照例の回帰テストを追加した。
+- PASS　指定の Python 3.12.10（`venv_txt_edit312`）で関連543件、全体Ruff、変更ファイルのPyright、`git diff --check` が通過。
+- FAIL（既知）　全体pytestは1767件通過・1件失敗。既存のMarkdown色見本テストで2個中1個しか取得できない。全体Pyrightは既存の `tests/test_tag_insert.py:388` の型エラー1件。
+- UNVERIFIED　修正後のWindows実画面、WordPress/Gutenberg、配布EXE。作業範囲はソース・テスト・作業記録への反映まで。
+
+
+### 起動引数からファイルを開く処理とプリセット既定パスの可搬性（2026-12-20 JST）
+
+- 正本 `D:/PC/Python/regex_pad_project` の `main` で作業。開始時のHEADは `09a63a4`。先行するLinter修正の未コミット差分と、既存の配布フォルダー・設定・プリセットを保持した。
+- `main.py` は初期化と未保存文書の復元のあと、起動引数のパスを「ファイル → 開く」と共通の読み込み処理へ渡す。複数のファイルはタブで開き、同じパスは復元済みタブを優先する。ファイルが開けたときに初期の空タブを片付ける。存在しないファイル、ディレクトリ、読み込み・デコードの失敗は日英リソースを使ってパスと原因を表示し、次の引数を処理する。相対パスは起動時の作業ディレクトリ基準。PowerShellでは例として `& '.\regex-pad.exe' 'D:\記事\作業 メモ.md'` と渡す。
+- `macro_folder` の既定値は空文字列。実行時にEXEの隣の `macro/preset_json_files` として解決する。従来は設定の読み込み時に絶対パスへ変換し、設定保存時にその値を書き戻していた。`dist` のVer.1.11.3/1.11.4の展開済みフォルダーでは各自の絶対パスを確認し、同じ版のZIPでは既定値の空文字列を確認した。
+- 設定に保存する値と、ダイアログに渡すフォルダーを分けた。既定で運用していれば設定保存後も空文字列を保持する。コピー先でその場所にあるプリセットを参照する。すでに明示された絶対パスは、現在の既定フォルダーと一致する場合も保存値を保持する。既存の設定は移行・書き換えの対象にしていない。
+- `build.ps1` は `settings.release_defaults` で新しい配布用config.jsonを生成・検証する。既存配布用フォルダーとZIPには所定のプリセットディレクトリがあることも確認した。ビルド設定と仕様ファイルは変更なし。
+- PASS　指定の Python 3.12.10（`venv_txt_edit312`）で関連202件。PowerShellから日本語と空白のあるMarkdownパスを渡して `main()` から開くことをQtオフスクリーンで確認した。全体Ruff、変更ファイルのPyright、`git diff --check` も通過。
+- FAIL（既知）　全体pytestは1778件通過・1件失敗。失敗は既存のMarkdown色見本テスト。全体Pyrightには既存の `tests/test_tag_insert.py:388` の型エラー1件が残る。
+- UNVERIFIED　修正を含む配布EXEとWindows実画面。今回の反映範囲はソース・テスト・作業記録。Windowsのファイル関連付けとレジストリの変更はなし。

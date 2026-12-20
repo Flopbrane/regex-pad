@@ -2086,3 +2086,34 @@ def test_valid_multiline_quotes_can_contain_delimiters_and_markup() -> None:
         '<pre style="margin:0;"><code>&lt;div title="unclosed&gt;</code></pre>\n</div>'
     )
     assert not lint_html_typos(source)
+
+
+def test_unclosed_code_style_does_not_absorb_quoted_commands() -> None:
+    opening = (
+        '<pre style="margin:0;"><code class="language-powershell" '
+        'style="font-family:inherit;padding:0;>'
+    )
+    source = (
+        '<!-- wp:html -->\n<div style="text-align: left;">\n'
+        f'{opening}git config --local user.name "おかラボ"\n\n'
+        'git config --local user.email "okalab-local@example.invalid"</code>\n'
+        '</pre>\n</div>\n<!-- /wp:html -->\n'
+        '<!-- wp:html --><p><code>separate code span</code></p><!-- /wp:html -->'
+    )
+
+    [issue] = lint_html_typos(source)
+    assert (issue.line_number, issue.message_key) == (3, "html_typo_lint.unclosed_attribute_quote")
+    assert issue.values == {
+        "tag": "code", "attribute": "style", "quote": '"',
+        "column": str(opening.rindex('"') + 1),
+        "insert_line": "3", "insert_column": str(len(opening)), "missing_text": '"',
+    }
+    assert not lint_html_typos(source.replace('padding:0;>', 'padding:0;">', 1))
+
+
+def test_a_closed_attribute_with_angle_bracket_is_not_an_unclosed_quote() -> None:
+    source = '<div title="a > b"data-example="value">Body</div>'
+    assert all(
+        item.message_key != "html_typo_lint.unclosed_attribute_quote"
+        for item in lint_html_typos(source)
+    )

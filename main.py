@@ -323,7 +323,7 @@ class MainWindow(QMainWindow):
         self.macro_editor_window: MacroEditorWindow | None = None
         self.macro_editor_controller: MacroEditorController | None = None
         self.macro_execution_controller: MacroExecutionController | None = None
-        self.macro_folder = str(configured_macro_folder(settings.macro_folder))
+        self.macro_folder = settings.macro_folder
         self.macro_editor_geometry: str = settings.macro_editor_geometry
         self.macro_editor_splitter_state: str = settings.macro_editor_splitter_state
         self.grammar_check_dialog: GrammarCheckDialog | None = None
@@ -1551,7 +1551,10 @@ class MainWindow(QMainWindow):
     def _save_settings(self) -> None:
         """メインウインドウとエディターの現在の設定を保存する。"""
         if self.macro_editor_window is not None and self.macro_editor_controller is not None:
-            self.macro_folder = str(self.macro_editor_controller.session.macro_folder)
+            selected_folder = self.macro_editor_controller.session.macro_folder
+            # Keep the saved choice when the session is using its resolved folder.
+            if selected_folder != configured_macro_folder(self.macro_folder):
+                self.macro_folder = "" if selected_folder == default_macro_folder() else str(selected_folder)
             self.macro_editor_geometry = bytes(self.macro_editor_window.saveGeometry().toBase64().data()).decode("ascii")
             self.macro_editor_splitter_state = bytes(self.macro_editor_window.splitter.saveState().toBase64().data()).decode("ascii")
         self.settings_manager.save(
@@ -1990,8 +1993,7 @@ class MainWindow(QMainWindow):
                 lambda target: self._visible_search_bounds(len(target.toPlainText())),
             )
             self.macro_editor_controller.execution_requested.connect(self.macro_execution_controller.preview_and_apply)
-            if self.macro_folder:
-                self.macro_editor_controller.session.macro_folder = Path(self.macro_folder)
+            self.macro_editor_controller.session.macro_folder = configured_macro_folder(self.macro_folder)
             if self.macro_editor_geometry:
                 self.macro_editor_window.restoreGeometry(QByteArray.fromBase64(self.macro_editor_geometry.encode("ascii", errors="ignore")))
             if self.macro_editor_splitter_state:
@@ -2086,7 +2088,7 @@ class MainWindow(QMainWindow):
         folder = (
             self.macro_editor_controller.session.macro_folder
             if self.macro_editor_controller is not None
-            else Path(self.macro_folder) if self.macro_folder else default_macro_folder()
+            else configured_macro_folder(self.macro_folder)
         )
         name, _ = QFileDialog.getOpenFileName(
             self, self.translator.text("preset.delete"), str(folder), "JSON (*.json)"
@@ -3940,7 +3942,34 @@ class MainWindow(QMainWindow):
         if not selected_path:
             return
 
-        load_file_path = Path(selected_path)
+        if self._open_file_path(Path(selected_path), encoding):
+            self._save_unsaved_backup()
+
+    def open_startup_files(self, arguments: list[str]) -> None:
+        """Open file arguments after restoring any unsaved tabs."""
+        discard_initial_tab = (
+            self.tab_widget.count() == 1
+            and self.current_save_file_path is None
+            and self.editor.document().isEmpty()
+            and not self.editor.document().isModified()
+        )
+        open_editors = {
+            Path(os.path.abspath(path)): editor
+            for editor, path in self.tab_file_paths.items()
+            if path is not None
+        }
+        for argument in arguments:
+            load_file_path = Path(os.path.abspath(argument))
+            existing_editor = open_editors.get(load_file_path)
+            if existing_editor is not None and (tab := existing_editor.parentWidget()) is not None:
+                self.tab_widget.setCurrentWidget(tab)
+            elif self._open_file_path(load_file_path):
+                open_editors[load_file_path] = self.editor
+        if discard_initial_tab and self.tab_widget.count() > 1:
+            self._remove_tab(0)
+
+    def _open_file_path(self, load_file_path: Path, encoding: str | None = None) -> bool:
+        """Read a file into a new tab and report failures without creating a tab."""
         selected_encoding = encoding or self.default_encoding
         try:
             load_data = self.file_manager.load_text(load_file_path, selected_encoding)
@@ -3957,9 +3986,13 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(
                 self,
                 self.translator.text("dialog.open_failed.title"),
-                str(error),
+                self.translator.text(
+                    "dialog.open_failed.message",
+                    path=str(load_file_path),
+                    error=error.strerror if isinstance(error, OSError) and error.strerror else str(error),
+                ),
             )
-            return
+            return False
 
         editor = self._create_editor_tab(
             text=load_data,
@@ -3969,9 +4002,9 @@ class MainWindow(QMainWindow):
         )
         editor.moveCursor(QTextCursor.MoveOperation.Start)
         self._set_current_file_state(load_file_path, selected_encoding)
-        self._save_unsaved_backup()
         self._update_window_title()
         self._set_encoding_status()
+        return True
 
     def reload_file(self, encoding: str | None = None) -> None:
         """必要に応じて文字コードを指定し、現在のファイルをディスクから読み直す。"""
@@ -5618,6 +5651,9 @@ def main() -> int:
     window = MainWindow()
     window.setWindowIcon(QIcon(str(ICON_PATH)))
     window.show()
+    file_arguments = app.arguments()[1:]
+    if file_arguments:
+        window.open_startup_files(file_arguments)
     exit_code = app.exec()
     LOGGER.info(
         "Regex Pad stopped",

@@ -15,6 +15,10 @@ _TAG_TAIL = rf"(?:{_ATTRIBUTE})*+\s*/?>"
 _ATTRIBUTE_START = re.compile(rf"\s+({_NAME})(?:{_ASSIGNMENT})?")
 _BARE_VALUE = re.compile(_BARE)
 _LINE_END_DELIMITER = re.compile(r">(?=[ \t\r]*(?:\n|$))")
+_QUOTED_BODY_TEXT = {
+    quote: re.compile(rf"{quote}(?![\s/>]|{_NAME}{_ASSIGNMENT})[^{quote}<>\r\n]+{quote}(?=[\s<]|$)")
+    for quote in ('"', "'")
+}
 _RAW_END = {
     name: re.compile(rf"</{name}\s*>", re.IGNORECASE)
     for name in ("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes")
@@ -60,17 +64,25 @@ def _recover_tag(source: str, tag: str, position: int) -> UnclosedAttributeQuote
             continue
         closing = source.find(quote, position + 1)
         next_markup = _MARKUP.search(source, position + 1, closing if closing >= 0 else len(source))
-        if closing < 0 or next_markup is not None:
-            boundary = next_markup.start() if next_markup is not None else len(source)
-            # Keep following markup outside the attribute. Prefer a trailing '>'
-            # over comparison operators earlier in a multiline value.
-            value = source[position + 1:boundary].rstrip()
-            tag_end = value.find(">")
-            for delimiter in _LINE_END_DELIMITER.finditer(value):
-                tag_end = delimiter.start()
-            insertion = position + 1 + (tag_end if tag_end >= 0 else len(value))
-            return UnclosedAttributeQuote(tag, attribute[1].lower(), quote, position, insertion, tag_end >= 0)
-        position = closing + 1
+        if next_markup is not None:
+            boundary = next_markup.start()
+        elif closing < 0:
+            boundary = len(source)
+        elif (source.find(">", position + 1, closing) >= 0
+              and _QUOTED_BODY_TEXT[quote].match(source, closing)):
+            # The complete start tag failed to parse. A quoted body argument
+            # after a possible tag delimiter can supply a misleading quote.
+            boundary = closing
+        else:
+            position = closing + 1
+            continue
+        # Prefer a trailing '>' over comparison operators earlier in a multiline value.
+        value = source[position + 1:boundary].rstrip()
+        tag_end = value.find(">")
+        for delimiter in _LINE_END_DELIMITER.finditer(value):
+            tag_end = delimiter.start()
+        insertion = position + 1 + (tag_end if tag_end >= 0 else len(value))
+        return UnclosedAttributeQuote(tag, attribute[1].lower(), quote, position, insertion, tag_end >= 0)
     return None
 
 

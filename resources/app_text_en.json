@@ -371,6 +371,7 @@
   "dialog.unsaved_save.message": "This tab has unsaved changes. Save before closing?",
   "dialog.open.title": "Open File",
   "dialog.open_failed.title": "Open Failed",
+  "dialog.open_failed.message": "Could not read “{path}”.\n\n{error}",
   "dialog.reload_no_file": "Open a file before reloading.",
   "dialog.reload_confirm.title": "Reload File?",
   "dialog.reload_confirm.message": "The current edits were saved to the recovery backup, but reloading will replace the editor text with the last saved file content. Reload now?",

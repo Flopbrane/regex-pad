@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -15,6 +17,12 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QMessageBox
 
 import main as main_module
+from editor.edit_mode import EditMode
+from fileio.unsaved_backup_manager import (
+    UnsavedBackup,
+    UnsavedBackupManager,
+    UnsavedBackupSession,
+)
 from main import MainWindow
 from settings.settings_manager import SettingsManager
 
@@ -27,6 +35,126 @@ def app() -> QApplication:
         application = QApplication(sys.argv)
     assert isinstance(application, QApplication)
     return application
+
+
+@pytest.mark.parametrize("with_files", [False, True])
+def test_main_opens_startup_arguments_in_a_new_process(tmp_path: Path, with_files: bool) -> None:
+    project = Path(__file__).resolve().parents[1]
+    folder = tmp_path / "日本語 フォルダー"
+    folder.mkdir()
+    markdown = folder / "作業 メモ.md"
+    markdown.write_text("# 起動時に開く", encoding="utf-8")
+    text = tmp_path / "second.txt"
+    text.write_text("second document", encoding="utf-8")
+    probe = """
+import json
+from pathlib import Path
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+import main
+from app_logging import AppLogger
+
+main.LOGGER = AppLogger(Path("logs").absolute())
+
+class StartupProbe(main.MainWindow):
+    def __init__(self):
+        super().__init__(settings_path=Path("test-settings.json"), restore_unsaved_backup=False)
+        QTimer.singleShot(0, self.report)
+
+    def report(self):
+        editors = [self._editor_at(index) for index in range(self.tab_widget.count())]
+        print(json.dumps([
+            [str(self.tab_file_paths[editor]) if self.tab_file_paths[editor] else None,
+             editor.toPlainText(), self._edit_mode_for(editor).value, editor.document().isModified()]
+            for editor in editors
+        ]))
+        QApplication.exit()
+
+main.MainWindow = StartupProbe
+raise SystemExit(main.main())
+"""
+    arguments = [str(markdown.relative_to(tmp_path)), str(text), str(markdown)] if with_files else []
+    result = subprocess.run(
+        [sys.executable, "-c", probe, "-platform", "offscreen", *arguments],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(project), "QT_QPA_PLATFORM": "offscreen"},
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == (
+        [[str(markdown), "# 起動時に開く", "markdown", False],
+         [str(text), "second document", "text", False]]
+        if with_files else [[None, "", "wordpress", False]]
+    )
+
+
+@pytest.mark.parametrize("failure", ["missing", "invalid_encoding", "directory"])
+def test_startup_reports_file_errors_and_opens_later_files(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    window = MainWindow(settings_path=tmp_path / "settings.json")
+    unreadable = tmp_path / "読めない ファイル.md"
+    if failure == "invalid_encoding":
+        unreadable.write_bytes(b"\xff")
+    elif failure == "directory":
+        unreadable.mkdir()
+    good = tmp_path / "本文.md"
+    good.write_text("# 本文", encoding="utf-8")
+    errors: list[str] = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda _parent, _title, message: errors.append(message))
+
+    window.open_startup_files([str(unreadable)])
+    assert window.tab_widget.count() == 1
+    assert window.current_save_file_path is None
+    assert len(errors) == 1 and str(unreadable) in errors[0]
+
+    errors.clear()
+    window.open_startup_files([str(unreadable), str(good)])
+    assert len(errors) == 1 and str(unreadable) in errors[0]
+    assert window.tab_widget.count() == 1
+    assert window.current_save_file_path == good
+    assert window.editor.toPlainText() == "# 本文"
+
+
+def test_startup_uses_restored_tab_for_same_file(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    saved = tmp_path / "復元された メモ.md"
+    saved.write_text("disk copy", encoding="utf-8")
+    backup = tmp_path / "backup.json"
+    assert UnsavedBackupManager(backup).save_session(
+        UnsavedBackupSession(tabs=[UnsavedBackup("recovered edits", "utf-8", saved)])
+    )
+    monkeypatch.setattr(QMessageBox, "question", lambda *_args: QMessageBox.StandardButton.Yes)
+    window = MainWindow(settings_path=tmp_path / "settings.json", unsaved_backup_path=backup)
+    restored = window.editor
+    other = tmp_path / "その他.md"
+    other.write_text("other document", encoding="utf-8")
+
+    window.open_startup_files([str(other), str(saved)])
+
+    assert window.tab_widget.count() == 2
+    assert window.editor is restored
+    assert window.editor.toPlainText() == "recovered edits"
+    assert window.editor.document().isModified()
+    assert window._active_edit_mode() is EditMode.MARKDOWN
+
+
+def test_open_menu_loads_file_with_the_selected_encoding(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    window = MainWindow(settings_path=tmp_path / "settings.json")
+    load_file_path = tmp_path / "開く メモ.md"
+    load_file_path.write_text("# メモ", encoding="cp932")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_args: (str(load_file_path), ""))
+
+    window.open_file("cp932")
+
+    assert window.tab_widget.count() == 2
+    assert window.current_save_file_path == load_file_path
+    assert window.current_encoding == "cp932"
+    assert window.editor.toPlainText() == "# メモ"
+    assert window._active_edit_mode() is EditMode.MARKDOWN
 
 
 def test_new_file_adds_tab_without_clearing_current_text(
