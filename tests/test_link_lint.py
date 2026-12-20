@@ -169,6 +169,33 @@ def test_wordpress_boundary_diagnostics_take_priority_over_link_recommendations(
     window.close()
 
 
+def test_main_lint_recovers_links_after_an_unclosed_attribute_quote(
+    app: QApplication, tmp_path: Path,
+) -> None:
+    window = MainWindow(settings_path=tmp_path / "settings.json")
+    source = (
+        '<div style="color: red;>\n'
+        '<a href="#missing">link</a>\n'
+        '<a href="/" target="_blank" target="_self">duplicate</a>\n'
+        '</div>'
+    )
+    window.editor.setPlainText(source)
+    window.editor.document().setModified(False)
+
+    messages = window._lint_source_for_mode(source, EditMode.HTML)
+    assert [(message.line_number, message.message_key) for message in messages] == [
+        (1, "html_typo_lint.unclosed_attribute_quote"),
+        (3, "html_typo_lint.duplicate_html_attribute"),
+        (2, "link_lint.missing_anchor"),
+    ]
+    for language, position in (("ja", "1行目の24列目"), ("en", "line 1, column 24")):
+        window.translator = Translator(Path("resources"), language)
+        assert position in window._grammar_lint_message_text(messages[0])
+    assert window.editor.toPlainText() == source
+    assert not window.editor.document().isModified()
+    window.close()
+
+
 @pytest.mark.parametrize("language", ["ja", "en"])
 def test_link_messages_format_in_both_languages(language: str) -> None:
     translator = Translator(Path("resources"), language)

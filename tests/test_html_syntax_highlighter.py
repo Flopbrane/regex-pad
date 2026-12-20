@@ -8,10 +8,11 @@ import sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtGui import QTextBlock, QTextCursor
+from PySide6.QtGui import QTextBlock, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QApplication
 
 from editor.text_editor import TextEditor
+from search.html_typo_lint import lint_html_typos
 
 
 @pytest.fixture(scope="session")
@@ -163,3 +164,52 @@ def test_non_bmp_text_before_tag_uses_qt_utf16_positions(app: QApplication) -> N
     third = second.next()
     assert color_at(third, 1) is None
     assert color_at(third, 3) == editor.html_tag_color
+
+
+def underlined_positions(block: QTextBlock) -> list[int]:
+    return [
+        position
+        for span in block.layout().formats()
+        if span.format.underlineStyle() == QTextCharFormat.UnderlineStyle.WaveUnderline
+        for position in range(span.start, span.start + span.length)
+    ]
+
+
+def test_unclosed_quote_color_starts_at_lint_position_and_recovers(app: QApplication) -> None:
+    source = (
+        '😀<div style="background-color:#f2f2f2; text-align: left;>\n'
+        '<pre style="margin:0;overflow-x:auto;"><code>git status</code></pre>\n</div>'
+    )
+    editor = make_editor(app, source)
+    [issue] = lint_html_typos(source)
+    assert issue.values is not None
+    first = editor.document().findBlockByNumber(issue.line_number - 1)
+    opening = int(issue.values["column"]) - 1
+    assert underlined_positions(first) == list(range(opening + 1, first.length() - 1))
+    second = first.next()
+    assert not underlined_positions(second)
+    assert color_at(second, 0) == editor.html_tag_color
+    assert color_at(second, second.text().index("git status")) is None
+    assert editor.toPlainText() == source
+    assert not editor.document().isModified()
+
+
+def test_edit_on_later_block_updates_the_opening_quote_color(app: QApplication) -> None:
+    editor = make_editor(app, '<div title="first >\nsecond">\nBODY\n</div>')
+    first = editor.document().firstBlock()
+    second = first.next()
+    assert not underlined_positions(first)
+    cursor = QTextCursor(second)
+    cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)
+    cursor.movePosition(QTextCursor.MoveOperation.Left, n=2)
+    cursor.deleteChar()
+    app.processEvents()
+    assert underlined_positions(first)[0] == len('<div title=')
+    assert underlined_positions(second) == list(range(len("second>")))
+    assert color_at(second.next(), 0) is None
+
+    editor.undo()
+    app.processEvents()
+    assert not underlined_positions(first)
+    assert not underlined_positions(second)
+    assert color_at(second.next(), 0) is None

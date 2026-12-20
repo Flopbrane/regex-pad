@@ -183,7 +183,7 @@ from search.css_lint import CssLintIssue, lint_stylesheet, load_css_reference_ex
 from search.diagnostic_hover import HOVER_CONTEXT_UNITS, diagnostic_hints_at
 from search.editorial_policy_lint import lint_editorial_policy
 from search.marker_style_lint import lint_marker_styles
-from search.html_typo_lint import HtmlTypoLintMessage, lint_html_typos
+from search.html_typo_lint import HtmlTypoLintMessage, lint_html_with_recovery
 from search.incremental_markers import IndexedSource
 from search.search_engine import SearchEngine, SearchMatch, SearchOptions
 from settings.color_presets import (
@@ -2826,15 +2826,19 @@ class MainWindow(QMainWindow):
         if mode is EditMode.CSS:
             return list(lint_stylesheet(source_text, css_reference=self.css_reference))
         if mode in HTML_MODES:
-            messages: list[GrammarLintMessage] = list(
-                lint_html_typos(source_text, css_reference=self.css_reference)
-            )
+            html_messages, recovered_html = lint_html_with_recovery(source_text, css_reference=self.css_reference)
+            messages: list[GrammarLintMessage] = list(html_messages)
             if (mode in {EditMode.HTML, EditMode.WORDPRESS}
                     and not any(message.message_key in LINK_BOUNDARY_ERRORS for message in messages)):
                 policy = (SiteDomainPolicy(self.link_site_domains, self.link_include_subdomains)
                           if not self.link_settings_error else None)
-                messages.extend(lint_links(source_text, policy, warn_missing_target=self.link_warn_external_target))
-            messages.extend(lint_editorial_policy(source_text, markdown=mode is EditMode.MARKDOWN))
+                messages.extend(
+                    message for message in lint_links(
+                        recovered_html, policy, warn_missing_target=self.link_warn_external_target,
+                    )
+                    if message.message_key != "link_lint.duplicate_attribute"
+                )
+            messages.extend(lint_editorial_policy(recovered_html, markdown=mode is EditMode.MARKDOWN))
             if mode is EditMode.MARKDOWN:
                 messages.extend(lint_marker_styles(source_text))
             return messages

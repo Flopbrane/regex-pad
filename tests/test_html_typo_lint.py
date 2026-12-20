@@ -2027,3 +2027,62 @@ def test_lint_registers_group_layout_as_an_object_attribute() -> None:
         and message.values.get("expected_type") == "object"
         for message in messages
     )
+def test_unclosed_style_quote_reports_only_the_cause_inside_wordpress_html() -> None:
+    opening = '<div style="background-color:#f2f2f2; text-align: left;>'
+    source = (
+        f'<!-- wp:html -->\n{opening}\n'
+        '<pre style="margin:0;overflow-x:auto;"><code>git status</code></pre>\n'
+        '</div>\n<!-- /wp:html -->'
+    )
+
+    [issue] = lint_html_typos(source)
+    assert (issue.message_key, issue.severity, issue.diagnostic_kind, issue.line_number) == (
+        "html_typo_lint.unclosed_attribute_quote", "error", "html_syntax", 2,
+    )
+    assert issue.values == {
+        "tag": "div", "attribute": "style", "quote": '"', "column": str(opening.index('"') + 1),
+        "insert_line": "2", "insert_column": str(len(opening)), "missing_text": '"',
+    }
+    assert not lint_html_typos(source.replace(opening, opening[:-1] + '">'))
+
+
+def test_unclosed_attribute_quote_keeps_independent_diagnostics() -> None:
+    source = (
+        "<div title='first >\nsecond>\n"
+        "<pre style='broken;'><code>escaped &lt;span title=&quot;x&gt;</code></pre>\n"
+        '</div>\n<p bogus="attribute">body</p>\n</div>'
+    )
+
+    issues = lint_html_typos(source)
+    assert [(item.line_number, item.message_key) for item in issues] == [
+        (1, "html_typo_lint.unclosed_attribute_quote"),
+        (3, "css_lint.missing_colon"),
+        (5, "html_typo_lint.unknown_html_attribute"),
+        (6, "html_typo_lint.unexpected_html_closing_tag"),
+    ]
+    assert issues[0].values is not None
+    assert issues[0].values["insert_line"] == "2"
+    assert issues[0].values["insert_column"] == "7"
+    assert issues[0].values["quote"] == "'"
+
+
+def test_duplicate_html_attributes_are_case_insensitive_and_local_to_the_tag() -> None:
+    source = (
+        '<div style="color: red;"\n STYLE="color: blue;" style="color: green;">\n'
+        '<pre style="margin:0;"><code>git status</code></pre>\n</div>\n'
+        '<div style="color: red;">separate tag</div>'
+    )
+
+    [issue] = lint_html_typos(source)
+    assert issue.message_key == "html_typo_lint.duplicate_html_attribute"
+    assert issue.values == {"tag": "div", "attribute": "style"}
+
+
+def test_valid_multiline_quotes_can_contain_delimiters_and_markup() -> None:
+    source = (
+        '<!-- comment with <div title="unclosed> -->\n'
+        '<div title="first >\n<pre data-test=\'example\'> >\nlast"\n'
+        ' style="background-color: #f2f2f2;\n text-align: left;">\n'
+        '<pre style="margin:0;"><code>&lt;div title="unclosed&gt;</code></pre>\n</div>'
+    )
+    assert not lint_html_typos(source)

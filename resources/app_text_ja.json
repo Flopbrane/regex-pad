@@ -874,6 +874,8 @@
   "html_typo_lint.unknown_html_tag": "HTMLタグ `<{tag}>` は未登録です。",
   "html_typo_lint.unknown_html_tag_with_suggestion": "HTMLタグ `<{tag}>` は未登録です。候補: `<{suggestion}>`",
   "html_typo_lint.unknown_html_attribute": "`<{tag}>` の属性 `{attribute}` は未登録です。",
+  "html_typo_lint.unclosed_attribute_quote": "`<{tag}>` の属性 `{attribute}`（{column}列目）を閉じる `{quote}` がありません。{insert_line}行目の{insert_column}列目に `{missing_text}` を挿入してください。",
+  "html_typo_lint.duplicate_html_attribute": "`<{tag}>` の同じ開始タグ内で `{attribute}` 属性が二重定義されています。値を確認して1つにまとめてください。",
   "html_typo_lint.unknown_html_attribute_with_suggestion": "`<{tag}>` の属性 `{attribute}` は未登録です。候補: `{suggestion}`",
   "html_typo_lint.unexpected_html_attribute_for_tag": "`<{tag}>` に `{attribute}` 属性があります。この属性を別のタグに付ける必要がないか確認してください。",
   "html_typo_lint.wordpress_class_tag_mismatch": "WordPressクラス `{class_name}` は {allowed_tags} 用として登録されており、`<{tag}>` との組み合わせではありません。クラス名とHTMLタグを確認してください。",

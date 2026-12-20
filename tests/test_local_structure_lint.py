@@ -150,7 +150,7 @@ def test_spacer_lint_runs_only_at_manual_or_pre_save_check(tmp_path: Path, monke
             """本文の編集中に診断が走った場合は失敗させる。"""
             raise AssertionError("automatic WordPress check while editing")
 
-        patch.setattr(main_module, "lint_html_typos", fail_automatic_check)
+        patch.setattr(main_module, "lint_html_with_recovery", fail_automatic_check)
         window.editor.setPlainText(source)
         start = source.index("25px")
         _replace_range(window, start, start + 2, "30")

@@ -874,6 +874,8 @@
   "html_typo_lint.unknown_html_tag": "HTML tag `<{tag}>` is not registered.",
   "html_typo_lint.unknown_html_tag_with_suggestion": "HTML tag `<{tag}>` is not registered. Suggestion: `<{suggestion}>`",
   "html_typo_lint.unknown_html_attribute": "Attribute `{attribute}` on `<{tag}>` is not registered.",
+  "html_typo_lint.unclosed_attribute_quote": "Attribute `{attribute}` on `<{tag}>` (column {column}) is missing its closing `{quote}`. Insert `{missing_text}` at line {insert_line}, column {insert_column}.",
+  "html_typo_lint.duplicate_html_attribute": "Attribute `{attribute}` is defined more than once in the same `<{tag}>` opening tag. Review the values and keep one attribute.",
   "html_typo_lint.unknown_html_attribute_with_suggestion": "Attribute `{attribute}` on `<{tag}>` is not registered. Suggestion: `{suggestion}`",
   "html_typo_lint.unexpected_html_attribute_for_tag": "Attribute `{attribute}` is unusual on `<{tag}>`. Check whether the attribute belongs on a different tag.",
   "html_typo_lint.wordpress_class_tag_mismatch": "WordPress class `{class_name}` is registered for {allowed_tags}, not `<{tag}>`. Check the class and HTML tag combination.",

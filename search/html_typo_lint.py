@@ -13,6 +13,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Literal, LiteralString
 
+from html_attribute_quotes import (
+    find_unclosed_attribute_quotes,
+    with_closed_attribute_quotes,
+)
 from json_lint import JsonFragmentIssue, lint_json_fragment
 from search.css_lint import (
     CssLintIssue,
@@ -525,8 +529,37 @@ _ParsedWordPressBlockAttributes = tuple[dict[str, Any], bool, int | None]
 
 
 def lint_html_typos(load_data: str, *, css_reference: dict[str, Any] | None = None) -> list[HtmlTypoLintMessage]:
+    """Return the HTML diagnostics for the original document."""
+    messages, _ = lint_html_with_recovery(load_data, css_reference=css_reference)
+    return messages
+
+
+def lint_html_with_recovery(
+    load_data: str, *, css_reference: dict[str, Any] | None = None,
+) -> tuple[list[HtmlTypoLintMessage], str]:
+    """Return diagnostics and the line-preserving HTML for other lint passes."""
     """HTMLタグのタイプミスや構造上の問題を検出する。"""
     suppressed_ranges: list[tuple[int, int]] = _contaminated_wordpress_separator_body_ranges(load_data)
+    quote_issues = find_unclosed_attribute_quotes(_mask_ranges(load_data, suppressed_ranges))
+    messages: list[HtmlTypoLintMessage] = []
+    if quote_issues:
+        line_starts = _line_start_positions(load_data)
+        for issue in quote_issues:
+            opening_line = _line_number_at(issue.opening, line_starts)
+            insertion_line = _line_number_at(issue.insertion, line_starts)
+            messages.append(HtmlTypoLintMessage(
+                "error", "html_typo_lint.unclosed_attribute_quote", opening_line,
+                {
+                    "tag": issue.tag, "attribute": issue.attribute, "quote": issue.quote,
+                    "column": str(issue.opening - line_starts[opening_line - 1] + 1),
+                    "insert_line": str(insertion_line),
+                    "insert_column": str(issue.insertion - line_starts[insertion_line - 1] + 1),
+                    "missing_text": issue.missing_text,
+                },
+                "html_syntax",
+            ))
+        load_data = with_closed_attribute_quotes(load_data, quote_issues)
+        suppressed_ranges = _contaminated_wordpress_separator_body_ranges(load_data)
     html_lint_data: str = _mask_ranges(
         load_data,
         suppressed_ranges,
@@ -536,7 +569,7 @@ def lint_html_typos(load_data: str, *, css_reference: dict[str, Any] | None = No
     wordpress_tokens: list[_LintToken] = _wordpress_block_tokens(load_data)
     # まず、同じ行内でWP診断を囲む処理を行う（例えば、壊れた区切り文字など）。
     # 最終的な結果は、ソースコード上の行順に並んだままとなる。
-    messages: list[HtmlTypoLintMessage] = _lint_token_inventories(html_lint_data, html_tokens, wordpress_tokens)
+    messages.extend(_lint_token_inventories(html_lint_data, html_tokens, wordpress_tokens))
     messages.extend(_lint_wordpress_block_typos(load_data))
     messages.extend(_lint_wordpress_block_structure(load_data, html_tokens))
     messages.extend(_lint_known_fragile_typos(load_data))
@@ -572,7 +605,7 @@ def lint_html_typos(load_data: str, *, css_reference: dict[str, Any] | None = No
                  and (message.line_number, (message.values or {}).get("tag")) in crossing_tags)),
         key=lambda message: (message.line_number, message.message_key not in boundary_keys,
                              message.severity != "error"),
-    )
+    ), load_data
 
 
 def _lint_token_inventories(
@@ -2780,6 +2813,16 @@ class HtmlTypoLintParser(HTMLParser):
         clean_tag: str = tag.lower()
         line_number: int = self.getpos()[0]
         self._lint_unknown_html_tag(clean_tag, line_number)
+        seen: set[str] = set()
+        duplicates: set[str] = set()
+        for name, _ in attrs:
+            if name in seen and name not in duplicates:
+                self.messages.append(HtmlTypoLintMessage(
+                    "error", "html_typo_lint.duplicate_html_attribute", line_number,
+                    {"tag": clean_tag, "attribute": name}, "html_syntax",
+                ))
+                duplicates.add(name)
+            seen.add(name)
         attrs_dict: dict[str, str] = {name.lower(): value or "" for name, value in attrs}
         self._lint_restricted_html_tag(clean_tag, attrs_dict, line_number)
         self._lint_unknown_html_attrs(clean_tag, attrs_dict, line_number)

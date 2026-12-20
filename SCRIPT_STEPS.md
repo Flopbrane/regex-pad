@@ -1032,3 +1032,15 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - エディターの色分けも引用符の状態を次行へ伝え、未閉じの開始位置と影響範囲を視覚的に示す。Linterの診断位置と表示色の起点を一致させる。
 - 検証：実例の118～121行で主診断1件と修正後の連鎖警告解消を確認。同一タグ内の重複属性、別タグの同名属性、正常な複数行属性、引用符内の `>`、WordPressコメント、`pre/code` 内の文字列、独立した後続エラーを回帰確認する。
 - 現状：改修方針の記録のみ。Linter・色分けのコード変更と実機確認は未実施。
+
+
+### Linter：未閉じ引用符による連鎖誤診の改修結果（2026-12-20 JST）
+
+- 本体 `D:/PC/Python/regex_pad_project` を直接改修。開始時は `main`、HEAD `67835e1`、作業ツリーに差分なし。
+- `html_attribute_quotes.py` に、Linterと構文色分けが共用する引用符の検出を追加。完全に閉じる開始タグを優先し、引用符内の `>` や正常な複数行属性を保持する。閉じ引用符が欠けて後続タグまで巻き込む場合は、次のマークアップを境界として挿入位置を推定する。
+- `search/html_typo_lint.py` と `main.py` は、診断用の文字列だけに不足する区切りを補って解析を続ける。再現例では `div` の `style` を閉じる引用符の診断1件となり、後続の `pre` に起因する見かけ上のCSS・属性・タグ不整合は解消。独立したCSS・属性・タグ・リンクの診断は維持した。属性の二重定義は、同一開始タグ内で大文字・小文字を区別せず検出する。
+- `editor/text_editor.py` は、診断の起点と同じ開き引用符から波線を表示し、後続タグで通常の色分けへ復帰する。`resources/app_text_ja.json` と `resources/app_text_en.json` に、対象タグ、属性、引用符と挿入位置を示すメッセージを追加した。
+- `tests/test_html_typo_lint.py`、`tests/test_html_syntax_highlighter.py`、`tests/test_link_lint.py` に再現例、正常例、編集・Undo、日英表示、独立した診断の回帰テストを追加。`tests/test_local_structure_lint.py` の監視先を新しいLinterの入口へ追従させ、手動・保存前に実行する条件を検証した。
+- PASS　指定の Python 3.12.10（`venv_txt_edit312`）で関連9ファイルは **540件通過**。全体Ruff、変更したPythonファイルのPyright、`git diff --check` は通過。
+- FAIL（改修前から再現）　全体pytestは **1764件通過、1件失敗**。Markdownの色見本テストで2個のうち1個しか取得できない。改修前は1757件通過、同じ1件が失敗。全体Pyrightは `tests/test_tag_insert.py:388` の `None` の反復に関する型エラー1件。HEADのソースでも同じ型エラーを確認した。
+- UNVERIFIED　Windowsの実画面での操作、実際のWordPress/Gutenbergでの表示、配布EXEでの動作。作業範囲はソース・テスト・作業記録への反映まで。

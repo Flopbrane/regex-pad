@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_right
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import cast
@@ -46,6 +47,7 @@ from editor.json_syntax import JsonState, json_syntax_spans
 from editor.line_number_area import LineNumberArea
 from editor.search_marker_area import SearchMarkerArea
 from editor.syntax_colors import normalize_syntax_profiles, syntax_palette
+from html_attribute_quotes import find_unclosed_attribute_quotes
 from search.search_engine import SearchMatch
 
 
@@ -100,11 +102,48 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         self._json_generation = 0
         self.tag_format = QTextCharFormat()
         self.tag_format.setForeground(QColor("#0b5cad"))
+        self._quote_spans: dict[int, list[tuple[int, int, bool]]] = {}
         self.comment_format = QTextCharFormat()
         self.comment_format.setForeground(QColor("#667085"))
         self.string_format = QTextCharFormat()
         self.number_format = QTextCharFormat()
         self.set_script_background("#ffffff")
+        document.contentsChange.connect(self._update_attribute_quotes)
+
+    def _attribute_quote_spans(self) -> dict[int, list[tuple[int, int, bool]]]:
+        """Map shared HTML recovery offsets to the affected Qt text blocks."""
+        if not self.enabled or self.json_mode or self.javascript:
+            return {}
+        source = self.document().toPlainText()
+        issues = find_unclosed_attribute_quotes(source)
+        if not issues:
+            return {}
+        line_starts = [0, *(match.end() for match in re.finditer("\n", source))]
+        spans: dict[int, list[tuple[int, int, bool]]] = {}
+        for issue in issues:
+            first = bisect_right(line_starts, issue.opening) - 1
+            last = bisect_right(line_starts, issue.insertion) - 1
+            for line in range(first, last + 1):
+                start = issue.opening - line_starts[line] if line == first else 0
+                end = (issue.insertion - line_starts[line] + int(issue.has_tag_end)
+                       if line == last else line_starts[line + 1] - line_starts[line] - 1)
+                spans.setdefault(line, []).append((start, end, line == last))
+        return spans
+
+    def _update_attribute_quotes(self, _position: int, removed: int, added: int) -> None:
+        if not (removed or added):
+            return
+        previous = self._quote_spans
+        self._quote_spans = self._attribute_quote_spans()
+        for line in sorted(previous.keys() | self._quote_spans.keys()):
+            if previous.get(line) != self._quote_spans.get(line):
+                block = self.document().findBlockByNumber(line)
+                if block.isValid():
+                    self.rehighlightBlock(block)
+
+    def rehighlight(self) -> None:
+        self._quote_spans = self._attribute_quote_spans()
+        super().rehighlight()
 
     def set_script_background(self, color_code: str) -> None:
         """現在の背景色に合わせてJavaScriptの補助色を設定する。"""
@@ -239,10 +278,20 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
         offsets: list[int] = [0]
         for character in text:
             offsets.append(offsets[-1] + (2 if ord(character) > 0xFFFF else 1))
+        # An edit may move blocks before the quote map is refreshed.
+        spans = [span for span in self._quote_spans.get(self.currentBlock().blockNumber(), [])
+                 if span[1] <= len(text)]
+        recovery_ends = iter(end for _, end, closes in spans if closes)
+        recovery_end = next(recovery_ends, None)
         position: int = 0
         while position < len(text):
             if state in {self.TAG, self.SINGLE_QUOTED_ATTRIBUTE, self.DOUBLE_QUOTED_ATTRIBUTE}:
-                end, state = self._tag_end(text, position, state)
+                while recovery_end is not None and recovery_end <= position:
+                    recovery_end = next(recovery_ends, None)
+                limit = recovery_end if recovery_end is not None else len(text)
+                end, state = self._tag_end(text, position, state, limit)
+                if end == recovery_end:
+                    state = self.NORMAL
                 self.setFormat(offsets[position], offsets[end] - offsets[position], self.tag_format)
                 position = end
                 continue
@@ -267,11 +316,17 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
                 state = self.TAG
             else:
                 position += 1
+        if spans:
+            error_format = QTextCharFormat(self.tag_format)
+            error_format.setUnderlineStyle(QTextCharFormat.UnderlineStyle.WaveUnderline)
+            error_format.setUnderlineColor(QColor("#d64545"))
+            for start, end, _ in spans:
+                self.setFormat(offsets[start], offsets[end] - offsets[start], error_format)
         self.setCurrentBlockState(state)
 
-    def _tag_end(self, text: str, start: int, state: int) -> tuple[int, int]:
+    def _tag_end(self, text: str, start: int, state: int, limit: int) -> tuple[int, int]:
         """固有タグの終了位置を見つけるためのヘルパーメソッド"""
-        for position in range(start, len(text)):
+        for position in range(start, limit):
             character: str = text[position]
             if state == self.SINGLE_QUOTED_ATTRIBUTE:
                 if character == "'":
@@ -285,7 +340,7 @@ class HtmlSyntaxHighlighter(QSyntaxHighlighter):
                 state = self.DOUBLE_QUOTED_ATTRIBUTE
             elif character == ">":
                 return position + 1, self.NORMAL
-        return len(text), state
+        return limit, state
 
 
 class TextEditor(QPlainTextEdit):
