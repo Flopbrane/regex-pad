@@ -1110,3 +1110,11 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - `tests/test_inline_color_preview.py` は色見本2個の同時表示を要求せず、表示中の色見本を1個クリックして、選んだ色だけが確定後に変わることを確認する。
 - `tests/test_tag_insert.py` は、挿入した `@@@TABLE` を解析できたことを明示的に確認してから戻り値を分解する。`parse_marker()` は通常行に `None`、有効なマーカーに名前と属性を返す従来の仕様を保持する。
 - PASS　指定のPython環境で関連90件、全体pytest 1804件、全体Ruff、全体Pyright（エラー・警告0件）、`git diff --check`。Windows実画面と配布EXEは未確認。
+
+
+### HTMLタグ挿入にキー入力と意味付きインライン要素を追加（2026-12-21 JST）
+
+- `dictionaries/html_dict.json`、`editor/tag_insert.py`、日英の `resources/app_text_*.json` を更新。「タグ挿入 → HTML → コード」に `kbd`、`samp`、`var`、「テキスト」に `abbr`、`sub`、`sup` を追加した。既存のHTMLグループはWP_HTML編集時にも使用できる。
+- 選択文字をタグで囲み、未選択時はタグ内に入力できる。`abbr` は正式名称を入力する `title` 属性へカーソルを置く。
+- `tests/test_tag_insert.py` で6タグのテンプレート・分類・カーソル位置と、WP_HTML段落で右クリックから `kbd` を適用し、1回のUndoで戻せることを確認した。6タグを含むカスタムHTMLのLinter診断は0件。
+- PASS　指定のPython環境で関連380件、全体pytest 1811件、全体Ruff、全体Pyright（エラー・警告0件）、`git diff --check`。配布EXEと実WordPressでの表示は未確認。

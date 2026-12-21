@@ -40,6 +40,21 @@
     "template": "<small>{selection}{cursor}</small>"
   },
   {
+    "label_key": "tag.html.abbr",
+    "hint_key": "tag.hint.html.abbr",
+    "template": "<abbr title=\"{cursor}\">{selection}</abbr>"
+  },
+  {
+    "label_key": "tag.html.sub",
+    "hint_key": "tag.hint.html.sub",
+    "template": "<sub>{selection}{cursor}</sub>"
+  },
+  {
+    "label_key": "tag.html.sup",
+    "hint_key": "tag.hint.html.sup",
+    "template": "<sup>{selection}{cursor}</sup>"
+  },
+  {
     "label_key": "tag.html.mark",
     "hint_key": "tag.hint.html.mark",
     "template": "<mark style=\"{cursor}\">{selection}</mark>"
@@ -133,6 +148,21 @@
     "label_key": "tag.html.code",
     "hint_key": "tag.hint.html.code",
     "template": "<code>{selection}{cursor}</code>"
+  },
+  {
+    "label_key": "tag.html.kbd",
+    "hint_key": "tag.hint.html.kbd",
+    "template": "<kbd style=\"display:inline-block; border: 1px solid currentColor; border-radius: 3px; background:transparent; color:inherit; padding: 0 .3em; letter-spacing:-.04em;\">{selection}{cursor}</kbd>"
+  },
+  {
+    "label_key": "tag.html.samp",
+    "hint_key": "tag.hint.html.samp",
+    "template": "<samp>{selection}{cursor}</samp>"
+  },
+  {
+    "label_key": "tag.html.var",
+    "hint_key": "tag.hint.html.var",
+    "template": "<var>{selection}{cursor}</var>"
   },
   {
     "label_key": "tag.html.pre_code",

@@ -1,3 +1,5 @@
+# pylint: disable=C0301
+# ruff: noqa: E501
 """挿入辞書からタグ定型文を読み込み、分類、検証、展開する。"""
 
 from __future__ import annotations
@@ -6,31 +8,31 @@ import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, Never
 
 from editor.edit_mode import javascript_reference
 from portable_runtime import bundled_base_dir
 
 SELECTION_PLACEHOLDER = "{selection}"
 CURSOR_PLACEHOLDER = "{cursor}"
-VALID_PLACEHOLDERS = {"selection", "cursor"}
-PLACEHOLDER_PATTERN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+VALID_PLACEHOLDERS: set[str] = {"selection", "cursor"}
+PLACEHOLDER_PATTERN: re.Pattern[str] = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 WORDPRESS_GROUP_LABEL_KEY = "tag.group.wordpress_html"
 WORDPRESS_MODE_NORMAL_KEY = "tag.wordpress_mode.normal"
 WORDPRESS_MODE_BUSINESS_KEY = "tag.wordpress_mode.business"
 WORDPRESS_MODE_HIGH_SECURITY_KEY = "tag.wordpress_mode.high_security"
-WORDPRESS_MODE_LABEL_KEYS = (
+WORDPRESS_MODE_LABEL_KEYS: tuple[Literal['tag.wordpress_mode.normal'], Literal['tag.wordpress_mode.business'], Literal['tag.wordpress_mode.high_security']] = (
     WORDPRESS_MODE_NORMAL_KEY,
     WORDPRESS_MODE_BUSINESS_KEY,
     WORDPRESS_MODE_HIGH_SECURITY_KEY,
 )
-WORDPRESS_BUSINESS_EXCLUDED_LABEL_KEYS = {
+WORDPRESS_BUSINESS_EXCLUDED_LABEL_KEYS: set[str] = {
     "tag.wordpress.html_code_box",
     "tag.wordpress.image_row_html_block",
     "tag.wordpress.float_left_image_block",
     "tag.wordpress.float_right_image_block",
 }
-WORDPRESS_HIGH_SECURITY_LABEL_KEYS = {
+WORDPRESS_HIGH_SECURITY_LABEL_KEYS: set[str] = {
     "tag.wordpress.paragraph_block",
     "tag.wordpress.heading2_block",
     "tag.wordpress.heading3_block",
@@ -79,16 +81,16 @@ class TagSnippet:
 
     def render(self, selected_text: str) -> tuple[str, int]:
         """テンプレートに選択文字列を入れ、挿入後のカーソル位置を返す。"""
-        replacement_text = selected_text if selected_text else self.default_selection
-        rendered_text = self.template.replace(SELECTION_PLACEHOLDER, replacement_text)
-        cursor_position = rendered_text.find(CURSOR_PLACEHOLDER)
+        replacement_text: str = selected_text if selected_text else self.default_selection
+        rendered_text: str = self.template.replace(SELECTION_PLACEHOLDER, replacement_text)
+        cursor_position: int = rendered_text.find(CURSOR_PLACEHOLDER)
         if cursor_position == -1:
             return rendered_text, len(rendered_text)
         return rendered_text.replace(CURSOR_PLACEHOLDER, ""), cursor_position
 
     def render_replacement(self, find_text: str, *, regex: bool) -> str:
         """置換欄用に展開し、正規表現では検索で一致した内容を再利用する。"""
-        template = self.template.replace(CURSOR_PLACEHOLDER, "")
+        template: str = self.template.replace(CURSOR_PLACEHOLDER, "")
         if regex:
             template = template.replace("\\", "\\\\").replace("$", "$$")
             return template.replace(SELECTION_PLACEHOLDER, r"\g<0>")
@@ -111,7 +113,7 @@ def tag_snippet_groups(
         dictionaries_path or Path(__file__).resolve().parent.parent / "dictionaries"
     )
     resources_path = resources_path or Path(__file__).resolve().parent.parent / "resources"
-    groups = (
+    groups: tuple[TagSnippetGroup, TagSnippetGroup, TagSnippetGroup] = (
         TagSnippetGroup(
             "tag.group.html",
             _load_snippets_from_json(dictionaries_path / "html_dict.json"),
@@ -136,7 +138,7 @@ def ordered_tag_snippet_groups(
     preferred_group: str | None = None,
 ) -> tuple[TagSnippetGroup, ...]:
     """ファイル形式に適したグループを優先して返す。"""
-    groups = tag_snippet_groups(dictionaries_path)
+    groups: tuple[TagSnippetGroup, ...] = tag_snippet_groups(dictionaries_path)
     if dictionaries_path is not None:
         groups = tuple(
             replace(group, snippets=_add_missing_editorial_snippets(group.snippets))
@@ -156,8 +158,8 @@ def ordered_tag_snippet_groups(
 
 def _add_missing_editorial_snippets(snippets: tuple[TagSnippet, ...]) -> tuple[TagSnippet, ...]:
     """既存の編集済み辞書を優先し、不足している記事用項目だけを補う。"""
-    bundled_path = bundled_base_dir() / "dictionaries" / "markdown_dict.json"
-    supplied = {item.label_key for item in snippets}
+    bundled_path: Path = bundled_base_dir() / "dictionaries" / "markdown_dict.json"
+    supplied: set[str] = {item.label_key for item in snippets}
     return snippets + tuple(
         item for item in _load_snippets_from_json(bundled_path)
         if item.label_key.startswith(_EDITORIAL_LABEL_PREFIX) and item.label_key not in supplied
@@ -166,8 +168,8 @@ def _add_missing_editorial_snippets(snippets: tuple[TagSnippet, ...]) -> tuple[T
 
 def editorial_style_snippets(user_folder: Path | None = None) -> tuple[TagSnippet, ...]:
     """Markdown挿入辞書から、WordPress HTMLの置換に使える配色と枠を返す。"""
-    load_file_path = user_folder / "markdown_dict.json" if user_folder is not None else None
-    snippets = _load_snippets_from_json(load_file_path) if load_file_path and load_file_path.is_file() else ()
+    load_file_path: Path | None = user_folder / "markdown_dict.json" if user_folder is not None else None
+    snippets: tuple[TagSnippet, ...] | tuple[Never] = _load_snippets_from_json(load_file_path) if load_file_path and load_file_path.is_file() else ()
     return tuple(
         item for item in _add_missing_editorial_snippets(snippets)
         if item.label_key.startswith(_EDITORIAL_STYLE_PREFIXES)
@@ -176,8 +178,8 @@ def editorial_style_snippets(user_folder: Path | None = None) -> tuple[TagSnippe
 
 def javascript_snippet_group(user_folder: Path | None = None) -> TagSnippetGroup:
     """JavaScriptのユーザー辞書を優先して読み込み、表示キーを検証する。"""
-    reference = javascript_reference()
-    bundled = bundled_base_dir()
+    reference: dict[str, Any] = javascript_reference()
+    bundled: Path = bundled_base_dir()
     file_name = reference["snippet_dictionary"]
     load_file_path = user_folder / file_name if user_folder is not None else bundled / "dictionaries" / file_name
     if not load_file_path.is_file():
@@ -195,7 +197,7 @@ def wordpress_tag_snippet(
     dictionaries_path = (
         dictionaries_path or Path(__file__).resolve().parent.parent / "dictionaries"
     )
-    load_file_path = dictionaries_path / WORDPRESS_DICTIONARY_FILE_NAME
+    load_file_path: Path = dictionaries_path / WORDPRESS_DICTIONARY_FILE_NAME
     for snippet in _load_snippets_from_json(load_file_path):
         if snippet.label_key == label_key:
             return snippet
@@ -206,7 +208,7 @@ def wordpress_tag_snippet(
 
 def tag_snippet_category_key(group_label_key: str, snippet: TagSnippet) -> str:
     """グループと定型文からサブメニューの分類キーを求める。"""
-    label_key = snippet.label_key
+    label_key: str = snippet.label_key
     if group_label_key == "tag.group.html":
         return _html_category_key(label_key)
     if group_label_key == "tag.group.markdown":
@@ -233,7 +235,7 @@ def wordpress_snippets_for_mode(
 
 def wordpress_mode_keys(snippet: TagSnippet) -> tuple[str, ...]:
     """定型文が表示対象になるWordPressモードを返す。"""
-    mode_keys = [WORDPRESS_MODE_NORMAL_KEY]
+    mode_keys: list[str] = [WORDPRESS_MODE_NORMAL_KEY]
     if snippet.label_key not in WORDPRESS_BUSINESS_EXCLUDED_LABEL_KEYS:
         mode_keys.append(WORDPRESS_MODE_BUSINESS_KEY)
     if snippet.label_key in WORDPRESS_HIGH_SECURITY_LABEL_KEYS:
@@ -246,8 +248,8 @@ def _preferred_group_label_key(save_file_path: Path | None) -> str | None:
     if save_file_path is None:
         return None
 
-    suffixes = [suffix.lower() for suffix in save_file_path.suffixes]
-    file_name = save_file_path.name.lower()
+    suffixes: list[str] = [suffix.lower() for suffix in save_file_path.suffixes]
+    file_name: str = save_file_path.name.lower()
     if file_name.endswith(".wp.html"):
         return WORDPRESS_GROUP_LABEL_KEY
     if ".md" in suffixes or ".markdown" in suffixes:
@@ -275,6 +277,9 @@ def _html_category_key(label_key: str) -> str:
         "tag.html.blockquote",
         "tag.html.small",
         "tag.html.mark",
+        "tag.html.abbr",
+        "tag.html.sub",
+        "tag.html.sup",
     }:
         return "tag.category.text"
     if label_key in {
@@ -294,6 +299,9 @@ def _html_category_key(label_key: str) -> str:
     if label_key in {
         "tag.html.code",
         "tag.html.pre_code",
+        "tag.html.kbd",
+        "tag.html.samp",
+        "tag.html.var",
     }:
         return "tag.category.code"
     if label_key in {
@@ -431,8 +439,8 @@ def _load_snippets_from_json(load_file_path: Path, *, allow_literals: bool = Fal
                 "Dictionary item must be an object: "
                 f"{_dictionary_item_context(load_file_path, index)}"
             )
-        snippet = _snippet_from_dict(item, load_file_path, index, allow_literals=allow_literals)
-        key = snippet.label_key or snippet.label
+        snippet: TagSnippet = _snippet_from_dict(item, load_file_path, index, allow_literals=allow_literals)
+        key: str = snippet.label_key or snippet.label
         if key in seen_label_keys:
             raise ValueError(
                 "Dictionary item has duplicated label_key "
@@ -485,7 +493,7 @@ def _snippet_from_dict(
             "Dictionary item requires non-empty label_key, hint_key, and template: "
             f"{context}"
         )
-    parameters = _parameters_from_dict(item, context)
+    parameters: tuple[TagSnippetParameter, ...] = _parameters_from_dict(item, context)
     default_selection = item.get("default_selection", "")
     if not isinstance(default_selection, str):
         raise TypeError(
@@ -508,7 +516,7 @@ def _parameters_from_dict(
     parameters: list[TagSnippetParameter] = []
     seen_names: set[str] = set()
     for index, raw_parameter in enumerate(raw_parameters, start=1):
-        parameter_context = f"{context} parameter #{index}"
+        parameter_context: str = f"{context} parameter #{index}"
         if not isinstance(raw_parameter, dict):
             raise TypeError(f"Dictionary parameter must be an object: {parameter_context}")
 
@@ -518,7 +526,7 @@ def _parameters_from_dict(
                 "Dictionary parameter requires non-empty name: "
                 f"{parameter_context}"
             )
-        clean_name = name.strip()
+        clean_name: str = name.strip()
         if clean_name in seen_names:
             raise ValueError(
                 "Dictionary parameter has duplicated name "
@@ -559,11 +567,11 @@ def _parameters_from_dict(
 
 def _validate_template_placeholders(template: str, context: str) -> None:
     """テンプレート内のプレースホルダーが有効かを確認する。"""
-    cursor_count = template.count(CURSOR_PLACEHOLDER)
+    cursor_count: int = template.count(CURSOR_PLACEHOLDER)
     if cursor_count > 1:
         raise ValueError(f"Dictionary item has duplicated cursor placeholder: {context}")
 
-    broken_placeholders = [
+    broken_placeholders: list[str] = [
         placeholder
         for placeholder in ("selection", "cursor")
         if (
@@ -581,7 +589,7 @@ def _validate_template_placeholders(template: str, context: str) -> None:
             f"{', '.join(broken_placeholders)}: {context}"
         )
 
-    unknown_placeholders = sorted(
+    unknown_placeholders: list[Any] = sorted(
         {
             placeholder
             for placeholder in PLACEHOLDER_PATTERN.findall(template)
@@ -600,7 +608,7 @@ def _validate_translation_keys(
     resources_path: Path,
 ) -> None:
     """説明と表示名の翻訳キーを検証する。"""
-    required_keys = {
+    required_keys: set[str] = {
         group.label_key
         for group in groups
     } | {
@@ -617,11 +625,11 @@ def _validate_translation_keys(
         if parameter.description_key
     }
     for language_code in ("ja", "en"):
-        resource_path = resources_path / f"app_text_{language_code}.json"
+        resource_path: Path = resources_path / f"app_text_{language_code}.json"
         resource_data = json.loads(resource_path.read_text(encoding="utf-8"))
         if not isinstance(resource_data, dict):
             raise TypeError(f"Translation resource must contain an object: {resource_path}")
-        missing_keys = sorted(key for key in required_keys if key not in resource_data)
+        missing_keys: list[str] = sorted(key for key in required_keys if key not in resource_data)
         if missing_keys:
             raise ValueError(
                 "Dictionary translation key(s) are missing from "

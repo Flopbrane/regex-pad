@@ -54,6 +54,46 @@ def test_tag_snippet_renders_selection_and_cursor_position() -> None:
     assert cursor_position == len('<a href="')
 
 
+@pytest.mark.parametrize(
+    ("tag", "category", "selected", "expected", "prefix"),
+    [
+        ("kbd", "code", "Ctrl+S", "<kbd>Ctrl+S</kbd>", "<kbd>Ctrl+S"),
+        ("samp", "code", "完了", "<samp>完了</samp>", "<samp>完了"),
+        ("var", "code", "count", "<var>count</var>", "<var>count"),
+        ("abbr", "text", "HTML", '<abbr title="">HTML</abbr>', '<abbr title="'),
+        ("sub", "text", "2", "<sub>2</sub>", "<sub>2"),
+        ("sup", "text", "3", "<sup>3</sup>", "<sup>3"),
+    ],
+)
+def test_semantic_inline_tag_templates(
+    tag: str, category: str, selected: str, expected: str, prefix: str,
+) -> None:
+    group = next(group for group in tag_snippet_groups() if group.label_key == "tag.group.html")
+    snippet = next(item for item in group.snippets if item.label_key == f"tag.html.{tag}")
+    assert tag_snippet_category_key(group.label_key, snippet) == f"tag.category.{category}"
+    assert snippet.render(selected) == (expected, len(prefix))
+
+
+def test_kbd_context_action_wraps_selection_in_wordpress_html(app: QApplication, tmp_path: Path) -> None:
+    window = MainWindow(settings_path=tmp_path / "config.json", restore_unsaved_backup=False)
+    window._set_edit_mode(EditMode.WORDPRESS)
+    source = "<!-- wp:paragraph -->\n<p>Ctrl+Sで保存</p>\n<!-- /wp:paragraph -->"
+    window.editor.setPlainText(source)
+    cursor = window.editor.textCursor()
+    start = source.index("Ctrl+S")
+    cursor.setPosition(start)
+    cursor.setPosition(start + len("Ctrl+S"), QTextCursor.MoveMode.KeepAnchor)
+    window.editor.setTextCursor(cursor)
+    menu = window._create_editor_context_menu()
+    tags = next(child for child in child_menus(menu) if child.title() == window.insert_tag_menu.title())
+    html = next(child for child in child_menus(tags) if child.title() == "HTML")
+    code = next(child for child in child_menus(html) if child.title() == window.translator.text("tag.category.code"))
+    next(action for action in code.actions() if "<kbd>" in action.text()).trigger()
+    assert window.editor.toPlainText() == source.replace("Ctrl+S", "<kbd>Ctrl+S</kbd>")
+    window.editor.undo()
+    assert window.editor.toPlainText() == source
+
+
 def test_tag_snippet_uses_default_selection_when_text_is_not_selected() -> None:
     """文字列がしないの選択中のになるの場合、タグの定型文が既定の選択範囲を使うことを確認する。"""
     snippet = TagSnippet(
@@ -871,7 +911,8 @@ def test_html_snippets_are_loaded_from_json() -> None:
     html_group = tag_snippet_groups()[0]
 
     assert html_group.label_key == "tag.group.html"
-    assert len(html_group.snippets) == 35
+    dictionary = json.loads((PROJECT_ROOT / "dictionaries" / "html_dict.json").read_text(encoding="utf-8"))
+    assert [snippet.label_key for snippet in html_group.snippets] == [item["label_key"] for item in dictionary]
     assert html_group.snippets[0].label_key == "tag.html.paragraph"
     assert html_group.snippets[-1].label_key == "tag.html.horizontal_rule"
     assert any(snippet.label_key == "tag.html.main" for snippet in html_group.snippets)
