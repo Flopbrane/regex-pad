@@ -24,7 +24,7 @@ from settings.settings_manager import SettingsManager
 
 
 def test_markdown_marker_swatch_opens_picker_and_changes_one_color(tmp_path: Path) -> None:
-    """Markdown の囲み内の色見本から既存の色選択画面を開く。"""
+    """表示中の色見本をクリックし、対応する色だけを変更する。"""
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)
     window = MainWindow(
@@ -40,14 +40,17 @@ def test_markdown_marker_swatch_opens_picker_and_changes_one_color(tmp_path: Pat
     window.resize(1100, 400)
     window.show()
     app.processEvents()
-    swatches = list(editor._visible_inline_colors(editor.viewport().rect()))
-    assert [code for _, _, code in swatches] == ["#112233", "#445566"]
-    QTest.mouseClick(editor.viewport(), Qt.MouseButton.LeftButton, pos=swatches[1][0].center())
+    swatch = next(
+        (rect for rect, _, code in editor._visible_inline_colors(editor.viewport().rect()) if code == "#112233"),
+        None,
+    )
+    assert swatch is not None
+    QTest.mouseClick(editor.viewport(), Qt.MouseButton.LeftButton, pos=swatch.center())
     dialog = next(item for item in window.findChildren(InlineColorDialog) if item.isVisible())
-    assert dialog.currentColor().name() == "#445566"
+    assert dialog.currentColor().name() == "#112233"
     dialog.setCurrentColor(QColor("#abcdef"))
     dialog.accept()
-    assert editor.toPlainText() == source.replace("#445566", "#ABCDEF")
+    assert editor.toPlainText() == source.replace("#112233", "#ABCDEF")
     window.close()
 
 

@@ -168,6 +168,7 @@ from fileio.unsaved_backup_manager import (
     UnsavedBackupManager,
     UnsavedBackupSession,
 )
+from json_linter import lint_json_document
 from localization.translator import Translator
 from macro.editor_data_model import MacroEditorDocumentData, MacroEditorStepData
 from macro.json_loader import MacroJsonLoader, MacroJsonLoadError
@@ -2826,7 +2827,10 @@ class MainWindow(QMainWindow):
 
     def _lint_document(self, source_text: str) -> list[GrammarLintMessage]:
         """文書の形式に応じて文法チェッカーを実行する。"""
-        return self._lint_source_for_mode(source_text, self._active_edit_mode())
+        mode = self._active_edit_mode()
+        if mode is EditMode.JSON:
+            return list(lint_json_document(source_text, self.current_save_file_path))
+        return self._lint_source_for_mode(source_text, mode)
 
     def _lint_source_for_mode(self, source_text: str, mode: EditMode) -> list[GrammarLintMessage]:
         """編集モードに対応する文法チェッカーを呼び出す。"""
@@ -3025,6 +3029,9 @@ class MainWindow(QMainWindow):
 
         mode = self._active_edit_mode()
         destination_mode = resolve_edit_mode(self.editor.edit_mode_override, save_file_path) if save_file_path is not None else mode
+        if destination_mode is EditMode.JSON:
+            self.editor.clear_grammar_issue_lines()
+            return True
         messages = (
             self._lint_document(save_data) if destination_mode is mode
             else self._lint_source_for_mode(save_data, destination_mode)

@@ -17,6 +17,7 @@ class JsonNode:
     end: int
     kind: str
     children: list[JsonNode] = field(default_factory=list)
+    key_start: int | None = None
 
 
 @dataclass
@@ -52,7 +53,7 @@ def parse_json_structure(source: str) -> JsonStructure:
         while position < len(source) and source[position] in " \r\n\t":
             position += 1
 
-    def node(label: str, path: str) -> JsonNode:
+    def node(label: str, path: str, key_start: int | None = None) -> JsonNode:
         nonlocal position, count, duplicates
         count += 1
         if count > 20_000:
@@ -68,6 +69,7 @@ def parse_json_structure(source: str) -> JsonStructure:
             whitespace()
             keys: set[str] = set()
             while source[position] != close:
+                child_key_start = position if object_node else None
                 if object_node:
                     key, position = decoder.raw_decode(source, position)
                     assert isinstance(key, str)
@@ -80,7 +82,7 @@ def parse_json_structure(source: str) -> JsonStructure:
                 else:
                     child_label = f"[{len(children)}]"
                     child_path = path + child_label
-                children.append(node(child_label, child_path))
+                children.append(node(child_label, child_path, child_key_start))
                 whitespace()
                 if source[position] == ",":
                     position += 1
@@ -93,7 +95,7 @@ def parse_json_structure(source: str) -> JsonStructure:
             _, position = decoder.raw_decode(source, position)
             kind = ("string" if token == '"' else "boolean" if token in "tf"
                     else "null" if token == "n" else "number")
-        return JsonNode(label, path, start, position, kind, children)
+        return JsonNode(label, path, start, position, kind, children, key_start)
 
     return JsonStructure(node("$", "$"), duplicates)
 

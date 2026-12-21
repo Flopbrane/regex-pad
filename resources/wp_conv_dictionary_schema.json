@@ -1,0 +1,910 @@
+{
+  "standard_rules.json": {
+    "dictionaries.hi_security_dict": [
+      "NORMAL_MODE",
+      "MIDDLE_MODE",
+      "HIGH_SECURITY_MODE",
+      "HI_SECURITY_MODE",
+      "OFFICE_MODE",
+      "SAFE_CONVERSION_MODES",
+      "CONVERSION_MODES",
+      "DISPLAY_CONVERSION_MODES",
+      "MODE_ALIASES",
+      "TEXT_TAGS",
+      "LIST_TAGS",
+      "MEDIA_TAGS",
+      "TABLE_TAGS",
+      "CODE_TAGS",
+      "ALLOWED_TAGS",
+      "BLOCKED_TAGS",
+      "DROP_CONTENT_TAGS",
+      "BLOCKED_ATTRIBUTES",
+      "ALLOWED_ATTRIBUTES_BY_TAG",
+      "ALLOWED_HREF_PREFIXES",
+      "ALLOWED_SRC_PREFIXES",
+      "BLOCKED_URL_PREFIXES",
+      "EMBED_BLOCK_PATTERN_TEXT",
+      "SHORT_CODE_MAX_LINES",
+      "CODE_BLOCK_PATTERN_TEXT",
+      "PARAGRAPH_SEPARATOR_PATTERN_TEXT"
+    ],
+    "dictionaries.html_dict": [
+      "HTML_EXTENSIONS",
+      "HTML_SOURCE_EXTENSIONS",
+      "HTML_FORMAT_NAME",
+      "WORDPRESS_CORE_BLOCKS",
+      "NON_NORMAL_UNSTABLE_CORE_BLOCKS",
+      "DISPLAY_UNSTABLE_CLASS_KEYWORDS",
+      "PRIORITY_BLOCK_COMMENT_NAMES",
+      "VIDEO_EMBED_PROVIDERS",
+      "IMAGE_URL_EXTENSIONS",
+      "VIDEO_FILE_EXTENSIONS",
+      "AUDIO_FILE_EXTENSIONS",
+      "DOWNLOAD_FILE_EXTENSIONS",
+      "EMBED_PROVIDER_RULES",
+      "ALLOWED_HTML_TAGS",
+      "FUTURE_ALLOWED_HTML_TAGS",
+      "HTML_PARAGRAPH_PATTERN",
+      "HTML_HEADING_PATTERN",
+      "HTML_UNORDERED_LIST_PATTERN",
+      "HTML_ORDERED_LIST_PATTERN",
+      "HTML_LIST_ITEM_PATTERN",
+      "HTML_QUOTE_PATTERN",
+      "HTML_LINK_PATTERN",
+      "HTML_STRONG_PATTERN",
+      "HTML_EMPHASIS_PATTERN",
+      "HTML_CODE_PATTERN",
+      "HTML_TABLE_PATTERN",
+      "HTML_IMAGE_PATTERN",
+      "HTML_ATTRIBUTE_PATTERN",
+      "HTML_SPACER_PATTERN",
+      "HTML_EXISTING_CUSTOM_HTML_BLOCK_PATTERN",
+      "HTML_WORDPRESS_BLOCK_COMMENT_PATTERN",
+      "HTML_SHORTCODE_PATTERN",
+      "EMBED_URL_PATTERN",
+      "HTML_BR_PATTERN",
+      "HTML_TAG_PATTERN",
+      "HTML_DIV_HTML_BLOCK_STYLE_KEYWORDS",
+      "DIRECT_URL_RULES",
+      "HTML_BLOCK_RULES",
+      "HTML_SHORTCODE_RULE",
+      "HTML_EMBED_RULE"
+    ],
+    "dictionaries.json_dict": [
+      "JSON_EXTENSIONS",
+      "JSON_FORMAT_NAME",
+      "SECTION_KEYS",
+      "TEXT_KEYS",
+      "TITLE_KEYS",
+      "LIST_KEYS",
+      "FAQ_KEYS",
+      "TABLE_KEYS"
+    ],
+    "dictionaries.layout_dict": [
+      "LAYOUT_DICT",
+      "IMAGE_TEXT_LAYOUTS",
+      "IMAGE_ROW_LAYOUTS",
+      "FLOAT_IMAGE_LAYOUTS"
+    ],
+    "dictionaries.markdown_dict": [
+      "MARKDOWN_EXTENSIONS",
+      "MARKDOWN_FORMAT_NAME",
+      "MARKDOWN_HEADING_MARK",
+      "MARKDOWN_UNORDERED_LIST_MARKS",
+      "MARKDOWN_CODE_FENCE",
+      "MARKDOWN_SINGLE_CODE_PATTERN",
+      "MARKDOWN_HEADING_PATTERN",
+      "MARKDOWN_UNORDERED_LIST_PATTERN",
+      "MARKDOWN_ORDERED_LIST_PATTERN",
+      "MARKDOWN_QUOTE_PATTERN",
+      "MARKDOWN_SPACER_PATTERN",
+      "MARKDOWN_SEPARATOR_PATTERN",
+      "MARKDOWN_SHORTCODE_PATTERN",
+      "MARKDOWN_IMAGE_PATTERN",
+      "MARKDOWN_TABLE_ROW_PATTERN",
+      "MARKDOWN_TABLE_SEPARATOR_PATTERN",
+      "MARKDOWN_EMBED_URL_PATTERN",
+      "MARKDOWN_HEADING_RULE",
+      "MARKDOWN_LIST_RULES",
+      "MARKDOWN_CODE_RULE",
+      "MARKDOWN_QUOTE_RULE",
+      "MARKDOWN_SPACER_RULE",
+      "MARKDOWN_SEPARATOR_RULE",
+      "MARKDOWN_SHORTCODE_RULE",
+      "MARKDOWN_IMAGE_RULE",
+      "MARKDOWN_TABLE_RULE",
+      "MARKDOWN_EMBED_RULE"
+    ],
+    "dictionaries.separated_values_dict": [
+      "SEPARATED_VALUES_EXTENSIONS",
+      "SEPARATED_VALUES_FORMAT_NAME",
+      "COMMA_DELIMITER",
+      "SEMICOLON_DELIMITER",
+      "TAB_DELIMITER",
+      "PIPE_DELIMITER",
+      "SPACE_DELIMITER",
+      "SNIFF_DELIMITERS",
+      "DEFAULT_DELIMITER_BY_EXTENSION"
+    ],
+    "dictionaries.text_dict": [
+      "TEXT_EXTENSIONS",
+      "TEXT_FORMAT_NAME",
+      "TEXT_PARAGRAPH_SEPARATOR",
+      "TEXT_PARAGRAPH_SEPARATOR_PATTERN",
+      "TEXT_LINE_BREAK_HTML",
+      "TEXT_PARAGRAPH_SPACER_HEIGHT"
+    ],
+    "dictionaries.wp_txt_dict": [
+      "PREWP_TXT_EXTENSIONS",
+      "WP_TXT_EXTENSIONS",
+      "WP_TXT_HEADING_PATTERN",
+      "WP_TXT_SUBHEADING_PATTERN",
+      "WP_TXT_UNORDERED_LIST_PATTERN",
+      "WP_TXT_ORDERED_LIST_PATTERN",
+      "WP_TXT_QUOTE_PATTERN",
+      "WP_TXT_SPACER_PATTERN",
+      "WP_TXT_LINK_PATTERN",
+      "WP_TXT_IMAGE_PATTERN",
+      "WP_TXT_AUDIO_PATTERN",
+      "WP_TXT_VIDEO_PATTERN",
+      "WP_TXT_FILE_PATTERN",
+      "WP_TXT_IMAGE_ROW_PATTERN",
+      "WP_TXT_HTML_EXEC_START",
+      "WP_TXT_HTML_EXEC_END",
+      "WP_TXT_BOLD_START",
+      "WP_TXT_BOLD_END",
+      "WP_TXT_BOLD_START_EN",
+      "WP_TXT_BOLD_END_EN",
+      "WP_TXT_NOTICE_START",
+      "WP_TXT_NOTICE_END",
+      "WP_TXT_NOTICE_START_EN",
+      "WP_TXT_NOTICE_END_EN",
+      "WP_TXT_SUPPLEMENT_START",
+      "WP_TXT_SUPPLEMENT_END",
+      "WP_TXT_SUPPLEMENT_START_EN",
+      "WP_TXT_SUPPLEMENT_END_EN",
+      "WP_TXT_STEPS_START",
+      "WP_TXT_STEPS_END",
+      "WP_TXT_STEPS_START_EN",
+      "WP_TXT_STEPS_END_EN",
+      "WP_TXT_IMAGE_ROW_END",
+      "WP_TXT_IMAGE_ROW_END_EN",
+      "WP_TXT_CODE_START",
+      "WP_TXT_CODE_END",
+      "WP_TXT_CODE_START_EN",
+      "WP_TXT_CODE_END_EN",
+      "WP_TXT_CODE_OUTPUT_MODE",
+      "WP_TXT_CODE_OUTPUT_MODES",
+      "WP_TXT_EMPHASIS_CODE_START",
+      "WP_TXT_EMPHASIS_CODE_END",
+      "WP_TXT_EMPHASIS_CODE_START_EN",
+      "WP_TXT_EMPHASIS_CODE_END_EN",
+      "WP_TXT_LIST_START",
+      "WP_TXT_LIST_END",
+      "WP_TXT_LIST_START_EN",
+      "WP_TXT_LIST_END_EN",
+      "WP_TXT_ORDERED_LIST_START",
+      "WP_TXT_ORDERED_LIST_END",
+      "WP_TXT_ORDERED_LIST_START_EN",
+      "WP_TXT_ORDERED_LIST_END_EN",
+      "WP_TXT_PARAGRAPH_START",
+      "WP_TXT_PARAGRAPH_END",
+      "WP_TXT_HTML_START",
+      "WP_TXT_HTML_END",
+      "WP_TXT_BOX_START",
+      "WP_TXT_BOX_END",
+      "WP_TXT_BOX_START_EN",
+      "WP_TXT_BOX_END_EN",
+      "WP_TXT_TABLE_START",
+      "WP_TXT_TABLE_END",
+      "WP_TXT_TABLE_START_EN",
+      "WP_TXT_TABLE_END_EN",
+      "WP_TXT_SEPARATOR_MARKER"
+    ],
+    "blocks.anchor": [
+      "ANCHOR_SUFFIX_PATTERN"
+    ],
+    "blocks.code": [
+      "VISUAL_FENCES",
+      "HTML_ENTITY_PATTERN",
+      "ESCAPED_HTML_TAG_PATTERN",
+      "create_framed_code_html_pattern_1"
+    ],
+    "blocks.inline": [
+      "MARKDOWN_LINK_START_PATTERN",
+      "MARKDOWN_IMAGE_START_PATTERN",
+      "MARKDOWN_INLINE_TARGET_PATTERN",
+      "URL_PATTERN",
+      "BOLD_PATTERN",
+      "ITALIC_PATTERN",
+      "STRIKETHROUGH_PATTERN",
+      "INLINE_CODE_PATTERN",
+      "PREWP_BOLD_PATTERN",
+      "parse_link_destination_pattern_1"
+    ],
+    "blocks.list_block": [
+      "ADJACENT_UNORDERED_LIST_BLOCK_PATTERN",
+      "ADJACENT_ORDERED_LIST_BLOCK_PATTERN"
+    ],
+    "blocks.table": [
+      "ROW_PATTERN",
+      "CELL_PATTERN",
+      "SECTION_PATTERN_TEMPLATE",
+      "TABLE_CONTENT_PATTERN",
+      "FIGCAPTION_PATTERN",
+      "START_TAG_PATTERN",
+      "ATTRIBUTE_PATTERN",
+      "WORDPRESS_TABLE_COMMENT_PATTERN",
+      "STRUCTURAL_TAGS",
+      "SAFE_INLINE_TAGS",
+      "CELL_ATTRIBUTE_ORDER",
+      "create_table_block_pattern_1",
+      "requires_custom_html_pattern_1",
+      "requires_custom_html_pattern_2",
+      "table_structure_is_supported_pattern_1",
+      "create_table_block_pattern_2"
+    ],
+    "converters.document_converter": [
+      "DOCUMENT_EXTENSIONS",
+      "docx_paragraph_pattern_1",
+      "convert_rtf_to_markdown_pattern_1",
+      "convert_rtf_to_markdown_pattern_2",
+      "convert_rtf_to_markdown_pattern_3"
+    ],
+    "converters.hi_security_filter": [
+      "EMBED_BLOCK_PATTERN",
+      "CODE_BLOCK_PATTERN",
+      "PARAGRAPH_SEPARATOR_PATTERN",
+      "UNSAFE_MARKDOWN_LINK_PATTERN",
+      "EXPLICIT_LINE_BREAK_PATTERN",
+      "HEADING_BLOCK_PATTERN",
+      "SAFE_BLOCK_START_COMMENT_PATTERN",
+      "SAFE_BLOCK_END_COMMENT_PATTERN",
+      "HEADING_LEVEL_MAP",
+      "normalize_heading_block_pattern_1",
+      "normalize_heading_attrs_pattern_1",
+      "looks_like_html_tag_example_pattern_1",
+      "handle_comment_pattern_1",
+      "handle_comment_pattern_2",
+      "handle_comment_pattern_3"
+    ],
+    "converters.html_converter": [
+      "ALL_WORDPRESS_BLOCK_COMMENT_PATTERN",
+      "HTML_BODY_PATTERN",
+      "build_line_offsets_pattern_1",
+      "handle_endtag_pattern_1"
+    ],
+    "converters.markdown_role_markers": [
+      "SPACER_HEIGHT",
+      "ROLE_STYLES",
+      "FENCE_PATTERN",
+      "LANGUAGE_PATTERN",
+      "MARKER_PATTERN",
+      "LEADING_INDENT_PATTERN",
+      "SPACE_ENTITY_PATTERN",
+      "MARKER_PREFIX",
+      "END_MARKER",
+      "SPACER_MARKER",
+      "TOC_MARKER",
+      "TOC_PLACEHOLDER",
+      "LAYOUT_PREFIX",
+      "HTML_LAYOUT_START",
+      "INDENT_TAB_SIZE"
+    ],
+    "converters.markdown_specials": [
+      "REFERENCE_DEFINITION",
+      "REFERENCE_LINK",
+      "REFERENCE_CODE",
+      "FENCE_START"
+    ],
+    "converters.text_converter": [
+      "WP_BLOCK_COMMENT_PATTERN",
+      "WP_HEADING_START_PATTERN",
+      "WP_HEADING_TAG_PATTERN",
+      "EMPTY_PARAGRAPH_LINE_PATTERN",
+      "STANDALONE_BREAK_LINE_PATTERN",
+      "TRAILING_BREAKS_PATTERN",
+      "CODE_LINE_PATTERN",
+      "MISORDERED_CODE_PARAGRAPH_END_PATTERN",
+      "CODE_END_WITHOUT_LINE_START_PATTERN",
+      "UNCLOSED_STRONG_BEFORE_PARAGRAPH_END_PATTERN",
+      "remove_empty_paragraph_before_blocks_pattern_1",
+      "close_paragraph_before_separator_pattern_1",
+      "wrap_bare_paragraph_block_text_pattern_1",
+      "remove_duplicate_block_end_comments_pattern_1",
+      "normalize_break_html_pattern_1",
+      "replace_bare_text_pattern_1"
+    ],
+    "converters.wordpress_block_migration": [
+      "BLOCK_COMMENT_PATTERN",
+      "DIV_START_PATTERN",
+      "STYLE_PATTERN",
+      "CLASS_PATTERN",
+      "STATIC_FRAME_CHILDREN",
+      "SELF_CLOSING_BLOCK_PATTERN",
+      "migrate_existing_wordpress_blocks_pattern_1",
+      "migrate_existing_wordpress_blocks_pattern_2",
+      "is_static_styled_frame_pattern_1",
+      "is_static_styled_frame_pattern_2"
+    ],
+    "converters.wp_txt_converter": [
+      "TAG_PAIRS",
+      "split_explicit_paragraphs_pattern_1",
+      "PREWP_IMAGE_ROW_START_PATTERN",
+      "NOTE_BOX_STYLES"
+    ],
+    "rewrite_style": [
+      "DEFAULT_CODE_WRAP_IGNORE_WORDS",
+      "REWRITE_STYLE_MODES",
+      "HEADING_BLOCK_PATTERN",
+      "PARAGRAPH_BLOCK_PATTERN",
+      "PROTECTED_INLINE_HTML_PATTERN",
+      "ESCAPED_TAG_EXAMPLE_PATTERN",
+      "ALPHABET_WORD_PATTERN",
+      "TRAILING_BREAKS_PATTERN",
+      "JAPANESE_TEXT_PATTERN",
+      "LEADING_SPACE_PATTERN",
+      "create_heading_block_pattern_1",
+      "rewrite_inline_code_scope_pattern_1",
+      "text_after_last_code_pattern_1",
+      "text_after_last_code_pattern_2"
+    ],
+    "file_checker": [
+      "SUPPORTED_FILE_PATTERN",
+      "SUPPORTED_FILE_TYPES",
+      "WORDPRESS_BLOCK_START_PATTERN",
+      "WORDPRESS_BLOCK_COMMENT_PATTERN",
+      "HTML_DOCTYPE_PATTERN",
+      "HTML_TAG_PATTERN",
+      "MARKDOWN_HEADING_PATTERN",
+      "CSV_MIN_COLUMNS",
+      "CSV_MIN_ROWS"
+    ],
+    "converters.markdown_it_converter": [
+      "restore_unicode_fragment_links_pattern_1",
+      "render_list_pattern_1",
+      "protect_layouts_pattern_1",
+      "prepare_toc_pattern_1",
+      "protect_layouts_pattern_2",
+      "protect_layouts_pattern_3",
+      "render_list_pattern_2",
+      "TABLE_BOUNDARY_ROW",
+      "TABLE_BOUNDARY_DIVIDER"
+    ]
+  },
+  "replace_blocks.json": {
+    "blocks.code": {
+      "svg_open": [],
+      "geojson_open": [],
+      "topojson_open": [],
+      "stl_open": [],
+      "visual_close": [],
+      "svg_script": [],
+      "map_script": [],
+      "stl_script": [],
+      "mermaid_open": [],
+      "mermaid_close": [],
+      "mermaid_script": [],
+      "create_code_block": [
+        "safe_text"
+      ],
+      "create_framed_code_html_frame_style": [],
+      "create_framed_code_html_pre_style": [],
+      "create_framed_code_html_code_style": [],
+      "create_framed_code_html": [
+        "code_style",
+        "frame_style",
+        "language_class",
+        "pre_style",
+        "safe_text"
+      ],
+      "create_emphasis_code_block_style": [],
+      "create_emphasis_code_block": [
+        "safe_text",
+        "style"
+      ],
+      "create_framed_code_html_2": [
+        "value_1"
+      ]
+    },
+    "blocks.embed": {
+      "create_embed_block": [
+        "attribute_text",
+        "class_text",
+        "safe_url"
+      ]
+    },
+    "blocks.heading": {
+      "create_heading_block": [
+        "anchor_html",
+        "block_attributes",
+        "safe_level",
+        "safe_text"
+      ],
+      "create_heading_block_anchor_html": [
+        "value_1"
+      ]
+    },
+    "blocks.html_block": {
+      "create_html_block": [
+        "clean_html"
+      ]
+    },
+    "blocks.image": {
+      "create_image_block": [
+        "attribute_text",
+        "safe_alt",
+        "safe_src"
+      ]
+    },
+    "blocks.inline": {
+      "format_inline_text": [],
+      "create_link_html": [
+        "safe_label",
+        "safe_url",
+        "title_attribute"
+      ],
+      "replace_backticks_with_code_tag": [
+        "code_text"
+      ],
+      "format_non_code_emphasis": [],
+      "format_non_code_emphasis_2": [],
+      "format_non_code_emphasis_3": [],
+      "format_non_code_emphasis_4": [],
+      "format_inline_text_2": [
+        "value_1",
+        "value_2"
+      ],
+      "format_inline_text_3": [
+        "value_1",
+        "value_2"
+      ],
+      "create_link_html_2": [
+        "value_1"
+      ]
+    },
+    "blocks.layout": {
+      "create_media_text_block": [
+        "attribute_text",
+        "content_html",
+        "safe_alt",
+        "safe_image"
+      ],
+      "create_float_image_block": [
+        "attribute_text",
+        "safe_align",
+        "safe_alt",
+        "safe_image",
+        "safe_width"
+      ],
+      "create_image_columns_block": [],
+      "create_card_columns_block": [],
+      "create_image_columns_block_2": [
+        "value_1"
+      ],
+      "create_image_columns_block_3": [
+        "attribute_text"
+      ],
+      "create_cta_block": [
+        "safe_button",
+        "safe_url"
+      ],
+      "create_card_columns_block_2": [
+        "attribute_text"
+      ],
+      "create_card_columns_block_3": [],
+      "create_card_columns_block_4": []
+    },
+    "blocks.list_block": {
+      "create_list_block_list_html": [
+        "class_attribute",
+        "list_items",
+        "tag_name"
+      ],
+      "create_list_block": [
+        "item"
+      ],
+      "create_list_block_2": []
+    },
+    "blocks.media": {
+      "create_video_block": [
+        "attribute_text",
+        "safe_src"
+      ],
+      "create_audio_block": [
+        "attribute_text",
+        "safe_src"
+      ],
+      "create_file_block": [
+        "attribute_text",
+        "safe_file_name",
+        "safe_url"
+      ]
+    },
+    "blocks.paragraph": {
+      "create_paragraph_block": [],
+      "create_paragraph_block_2": [
+        "safe_text"
+      ],
+      "create_paragraph_block_3": [
+        "attributes",
+        "safe_text",
+        "value_2"
+      ]
+    },
+    "blocks.quote": {
+      "create_quote_block": [
+        "safe_text"
+      ]
+    },
+    "blocks.separator": {
+      "create_separator_block": []
+    },
+    "blocks.shortcode": {
+      "create_shortcode_block": [
+        "safe_shortcode"
+      ]
+    },
+    "blocks.spacer": {
+      "create_spacer_block": [
+        "safe_height"
+      ]
+    },
+    "converters.hi_security_filter": {
+      "convert_embed_block_to_link": [
+        "safe_url"
+      ],
+      "normalize_heading_block": [
+        "attrs",
+        "encoded_attributes",
+        "heading_level",
+        "heading_text"
+      ],
+      "create_separator_block": [],
+      "convert_short_code_block_to_paragraph": [
+        "value_1"
+      ],
+      "apply_hi_security_filter": [],
+      "convert_short_code_block_to_paragraph_2": [
+        "value_1"
+      ],
+      "handle_endtag": [
+        "output_tag"
+      ],
+      "handle_comment": [
+        "data"
+      ],
+      "handle_comment_2": [
+        "data"
+      ],
+      "handle_comment_3": [],
+      "handle_comment_4": [],
+      "normalize_heading_attrs_new_class": [
+        "value_1"
+      ],
+      "build_start_tag": [
+        "attr_text",
+        "tag"
+      ],
+      "normalize_heading_attrs": [],
+      "normalize_heading_attrs_2": [
+        "attrs"
+      ],
+      "build_start_tag_2": [
+        "tag"
+      ],
+      "convert_short_code_block_to_paragraph_3": []
+    },
+    "converters.markdown_it_converter": {
+      "render_paragraph": [
+        "safe_html"
+      ],
+      "render_heading": [
+        "anchor_html",
+        "attributes",
+        "level",
+        "safe_html"
+      ],
+      "normalize_output_plain_start": [],
+      "normalize_output_plain_end": [],
+      "render_block": [
+        "html"
+      ],
+      "render_paragraph_2": [
+        "attrs",
+        "safe_html",
+        "value_2"
+      ],
+      "normalize_paragraph_breaks": [],
+      "normalize_paragraph_breaks_2": [],
+      "render_list": [],
+      "render_block_2": [],
+      "render_block_3": [],
+      "render_paragraph_3": [
+        "anchor_html",
+        "safe_html"
+      ],
+      "render_paragraph_4": [
+        "safe_html"
+      ],
+      "render_paragraph_5": [],
+      "normalize_paragraph_breaks_3": [],
+      "normalize_paragraph_breaks_4": [],
+      "render_list_2": [],
+      "render_list_3": [],
+      "render_list_4": [],
+      "normalize_output": [],
+      "restore": [
+        "value_1"
+      ],
+      "render_heading_anchor_html": [
+        "value_1"
+      ],
+      "render_paragraph_6": [
+        "value_1"
+      ],
+      "render_list_5": [
+        "tag"
+      ],
+      "render_list_6": [
+        "tag"
+      ]
+    },
+    "converters.markdown_role_markers": {
+      "render_role_style": [
+        "background",
+        "color"
+      ],
+      "render_role": [
+        "font_size"
+      ],
+      "render_role_2": [
+        "style"
+      ],
+      "render_role_3": [],
+      "flush_indented": [
+        "indent_width",
+        "safe_text"
+      ],
+      "append_text": [],
+      "flush_paragraph": [],
+      "flush_indented_2": []
+    },
+    "converters.markdown_specials": {
+      "render_legacy_line_break": []
+    },
+    "converters.text_converter": {
+      "fix_code_line": [
+        "body",
+        "prefix"
+      ],
+      "normalize_break_html": [],
+      "fix_code_line_2": [
+        "code_text",
+        "description_text",
+        "prefix"
+      ],
+      "fix_code_line_3": [
+        "body",
+        "break_html",
+        "prefix"
+      ],
+      "normalize_break_html_2": [],
+      "fix_common_inline_tag_mistakes": [],
+      "fix_common_inline_tag_mistakes_2": [],
+      "close_paragraph_before_separator": [],
+      "replace_bare_text": [
+        "content"
+      ],
+      "fix_code_line_4": [],
+      "fix_code_line_5": [
+        "break_html",
+        "code_text",
+        "description_text",
+        "prefix"
+      ],
+      "fix_heading_start_line": [
+        "level"
+      ],
+      "fix_code_line_6": [],
+      "fix_code_line_7": [],
+      "fix_code_line_8": []
+    },
+    "converters.wp_txt_converter": {
+      "create_explicit_paragraph_block": [
+        "safe_text"
+      ],
+      "create_explicit_html_block": [
+        "value_1"
+      ],
+      "create_box_block_style": [],
+      "create_box_block": [
+        "safe_text",
+        "style"
+      ],
+      "create_note_box_block_style": [
+        "background_color",
+        "border_color"
+      ],
+      "create_note_box_block_html": [
+        "safe_label",
+        "safe_text",
+        "style"
+      ],
+      "create_note_box_block": [
+        "html"
+      ],
+      "create_image_row_block_html": [
+        "image_tags",
+        "safe_gap"
+      ],
+      "create_image_row_block": [
+        "html"
+      ],
+      "create_safe_heading_block": [
+        "level",
+        "safe_text"
+      ],
+      "create_explicit_paragraph_block_2": [],
+      "create_box_block_2": [],
+      "format_box_text": [],
+      "create_image_row_block_2": [
+        "safe_alt",
+        "safe_src"
+      ],
+      "flush_paragraph": [],
+      "create_explicit_paragraph_block_3": [],
+      "create_box_block_3": [],
+      "format_box_text_2": []
+    },
+    "rewrite_style": {
+      "create_heading_block": [
+        "attrs",
+        "encoded_attrs",
+        "level",
+        "text"
+      ],
+      "wrap_alphabet_word": [
+        "word"
+      ],
+      "select_line_break": [],
+      "replace_code": [
+        "code_text",
+        "description_text"
+      ],
+      "save_escaped_tag": [
+        "value_1"
+      ],
+      "select_line_break_2": [],
+      "text_after_last_code": [],
+      "text_after_last_code_2": []
+    },
+    "markdown_tokens": {
+      "open": [
+        "attributes",
+        "tag"
+      ],
+      "close": [
+        "tag"
+      ],
+      "void": [
+        "attributes",
+        "slash",
+        "tag"
+      ],
+      "strong_open": [
+        "attributes"
+      ],
+      "strong_close": [],
+      "em_open": [
+        "attributes"
+      ],
+      "em_close": [],
+      "s_open": [
+        "attributes"
+      ],
+      "s_close": [],
+      "link_open": [
+        "attributes"
+      ],
+      "link_close": [],
+      "image": [
+        "attributes",
+        "slash"
+      ],
+      "code_inline": [
+        "attributes",
+        "content"
+      ],
+      "hardbreak": [
+        "slash"
+      ]
+    },
+    "markdown_source": {
+      "link": [
+        "label",
+        "title_part",
+        "url"
+      ],
+      "toc_link": [
+        "anchor",
+        "title"
+      ],
+      "link_title": [
+        "title"
+      ],
+      "strong": [
+        "text"
+      ],
+      "emphasis": [
+        "text"
+      ],
+      "heading": [
+        "marks",
+        "text"
+      ],
+      "list_item": [
+        "text"
+      ],
+      "table_row": [
+        "cells"
+      ],
+      "table_cell_separator": [],
+      "table_separator_cell": [],
+      "hardbreak": [],
+      "tab": [],
+      "spacer": [
+        "height"
+      ]
+    },
+    "dictionaries.text_dict": {
+      "TEXT_LINE_BREAK_HTML": []
+    },
+    "blocks.table": {
+      "outer_border_suffix": [
+        "border"
+      ]
+    }
+  },
+  "replace_tables.json": {
+    "standard_table": {
+      "container_open": [],
+      "container_close": [],
+      "figure_open": [],
+      "generated_figure_open": [],
+      "figure_close": [],
+      "table_open": [],
+      "table_close": [],
+      "section_open": [
+        "head",
+        "body",
+        "foot"
+      ],
+      "section_close": [
+        "head",
+        "body",
+        "foot"
+      ],
+      "row": [
+        "cells"
+      ],
+      "cell_style": [
+        "th",
+        "td"
+      ],
+      "cell": [
+        "attributes",
+        "content",
+        "style",
+        "tag"
+      ],
+      "caption": [
+        "content"
+      ]
+    },
+    "custom_html": {
+      "block_open": [],
+      "block_close": []
+    }
+  }
+}

@@ -385,7 +385,9 @@ def test_markdown_table_marker_inserts_valid_style_and_selected_table(
     next(action for action in markers.actions() if "（@@@TABLE）" in action.text()).trigger()
     inserted = window.editor.toPlainText()
     marker_line = next(line for line in inserted.splitlines() if line.startswith("@@@TABLE"))
-    name, styles = parse_marker(marker_line)
+    parsed = parse_marker(marker_line)
+    assert parsed is not None
+    name, styles = parsed
     assert name == "TABLE"
     assert set(styles) == (set(schema()["table_properties"]) - {
         "column-N-background-color", "column-N-font-weight",

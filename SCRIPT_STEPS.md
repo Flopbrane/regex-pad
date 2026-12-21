@@ -1091,3 +1091,22 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - 回帰テストは `tests/test_existing_frame.py`。対象の選び分け、`!important` と短縮形、属性・本文の保持、右クリックからの適用とUndoを確認。指定のPython環境で関連311件が通過。Ruff、変更ファイルのPyright、`git diff --check` も通過した。
 - FAIL（既知）　全体pytestは1799件通過・既存のMarkdown色見本テスト1件失敗。全体Pyrightには `tests/test_tag_insert.py:388` の既知の型エラーが残った。
 - UNVERIFIED　変更後のWindows実画面、配布EXE、実WordPressテーマ。プレビューはQtでの簡易表示。
+
+
+### JSON文法チェックとwp-conv変換辞書の検査（2026-12-21 JST）
+
+- 正本 `D:/PC/Python/regex_pad_project` の `main` で実装。開始時は `e1e5986`、差分なし。wp-convの辞書整理とは別のプロジェクト変更。
+- JSON編集モードの `F7`（文法チェック）で、現在のタブの構文と重複キーを検査し、行番号を表示する。`editor/json_structure.py` の既存解析を再利用し、重複キーの位置を保持する。検査は読み取り専用で、保存前チェックの運用は従来どおり。
+- wp-convの `standard_rules.json`、`standard_markers.json`、`replace_blocks.json`、`replace_tables.json`（旧名にも対応）には、必須キーと項目の型、`$ref` の未解決・循環参照、正規表現、ひな型の差し込み、表セルCSSのプロパティ重複を追加検査する。対応する出力辞書が手元にある場合は、ひな型への参照も照合する。辞書の変換関数を実行せず、基準定義は `resources/wp_conv_dictionary_schema.json` に保持する。
+- 変更ファイルは `json_linter.py`、`editor/json_structure.py`、`editor/edit_mode.py`、`main.py`、日英の `resources/app_text_*.json`、辞書定義、`tests/test_json_linter.py`。
+- PASS　指定のPython環境で関連153件、全体Ruff、変更ファイルのPyright、`git diff --check` が通過。wp-convの新しい辞書4件を実データで検査して診断0件。QtオフスクリーンのF7で未保存の変更を検査することを確認。
+- FAIL（既知）　全体pytestは1803件通過・Markdown色見本テスト1件失敗。全体Pyrightは `tests/test_tag_insert.py:388` の既知の型エラー1件。
+- UNVERIFIED　Regex-Padの配布EXEとWindowsの実画面。
+
+
+### Markdown色見本とマーカー挿入のテスト修正（2026-12-21 JST）
+
+- 正本 `D:/PC/Python/regex_pad_project` で、JSON Linterの未コミット変更を保持して作業した。
+- `tests/test_inline_color_preview.py` は色見本2個の同時表示を要求せず、表示中の色見本を1個クリックして、選んだ色だけが確定後に変わることを確認する。
+- `tests/test_tag_insert.py` は、挿入した `@@@TABLE` を解析できたことを明示的に確認してから戻り値を分解する。`parse_marker()` は通常行に `None`、有効なマーカーに名前と属性を返す従来の仕様を保持する。
+- PASS　指定のPython環境で関連90件、全体pytest 1804件、全体Ruff、全体Pyright（エラー・警告0件）、`git diff --check`。Windows実画面と配布EXEは未確認。

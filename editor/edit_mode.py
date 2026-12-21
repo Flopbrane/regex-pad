@@ -26,7 +26,7 @@ class EditMode(StrEnum):
 
 
 HTML_MODES = frozenset({EditMode.WORDPRESS, EditMode.HTML, EditMode.MARKDOWN})
-CHECKABLE_MODES = HTML_MODES | {EditMode.CSS}
+CHECKABLE_MODES = HTML_MODES | {EditMode.CSS, EditMode.JSON}
 INSERT_GROUP_BY_MODE = {
     EditMode.WORDPRESS: "tag.group.wordpress_html",
     EditMode.HTML: "tag.group.html",
