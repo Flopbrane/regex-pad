@@ -147,6 +147,29 @@ def test_trace_does_not_jump_to_top_for_empty_wordpress_separator(tmp_path: Path
     window.close()
 
 
+def test_trace_no_scroll_does_not_cache_and_resize_clears_cache(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    window.editor.setPlainText("\n".join(f"<p>Paragraph {i}</p>" for i in range(100)))
+    window._set_edit_mode(EditMode.HTML)
+    window.show_heading_trace_dialog()
+    dialog = window.heading_trace_dialog
+    assert dialog is not None
+    app.processEvents()
+    dialog.code.verticalScrollBar().setValue(50)
+    app.processEvents()
+    dialog._unavailable_positions.clear()
+    dialog.preview.verticalScrollBar().setMaximum(0)
+    dialog._sync_preview_scroll()
+    assert not dialog._unavailable_positions
+    dialog._unavailable_positions.add(123)
+    dialog.preview.resize(dialog.preview.width() - 80, dialog.preview.height())
+    app.processEvents()
+    assert not dialog._unavailable_positions
+    window.editor.document().setModified(False)
+    window.close()
+
+
 def test_trace_code_reuses_swatches_and_main_editor_actions(tmp_path: Path, monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)

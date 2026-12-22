@@ -10,7 +10,7 @@ from collections.abc import Callable
 from html import unescape
 from typing import TYPE_CHECKING, cast
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QTextBlock, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QDialog,
@@ -93,6 +93,7 @@ class HeadingTraceDialog(QDialog):
         preview_layout.addWidget(QLabel(text("trace.preview"), preview_box))
         self.preview = QTextBrowser(preview_box)
         self.preview.setOpenExternalLinks(False)
+        self.preview.viewport().installEventFilter(self)
         preview_layout.addWidget(self.preview)
         split.addWidget(preview_box)
         split.setSizes([520, 520])
@@ -107,6 +108,11 @@ class HeadingTraceDialog(QDialog):
         self.code.verticalScrollBar().valueChanged.connect(self._sync_preview_scroll)
         editor.document().contentsChange.connect(self._source_changed)
         editor.destroyed.connect(self.close)
+
+    def eventFilter(self, watched, event):
+        if hasattr(self, "preview") and watched is self.preview.viewport() and event.type() == QEvent.Type.Resize:
+            self._unavailable_positions.clear()
+        return super().eventFilter(watched, event)
 
     def _refresh_headings(self) -> None:
         """構造が変わった時に見出しを再解析し、選択を元の行に近づける。"""
@@ -191,6 +197,8 @@ class HeadingTraceDialog(QDialog):
             index = 0
         bar = self.preview.verticalScrollBar()
         previous_scroll = bar.value()
+        if bar.maximum() == 0:
+            return True
         # Qt can map an empty/invisible HTML element's anchor to y=0. Try the
         # nearest earlier rendered element rather than jumping to the beginning.
         for candidate in reversed(self._element_positions[max(0, index - 24):index + 1]):
