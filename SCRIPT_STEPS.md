@@ -1118,3 +1118,12 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - 選択文字をタグで囲み、未選択時はタグ内に入力できる。`abbr` は正式名称を入力する `title` 属性へカーソルを置く。
 - `tests/test_tag_insert.py` で6タグのテンプレート・分類・カーソル位置と、WP_HTML段落で右クリックから `kbd` を適用し、1回のUndoで戻せることを確認した。6タグを含むカスタムHTMLのLinter診断は0件。
 - PASS　指定のPython環境で関連380件、全体pytest 1811件、全体Ruff、全体Pyright（エラー・警告0件）、`git diff --check`。配布EXEと実WordPressでの表示は未確認。
+
+
+### 描画・追跡の冒頭ジャンプと枠デザイナーの寸法プレビュー修正（2026-12-23 JST）
+
+- ユーザー提供の1,355行のWP_HTML原稿で、コード欄を約1301行目へスクロールすると簡易描画が冒頭へ飛ぶ現象をQt 6.11.2のオフスクリーン環境で再現した。空の区切り線用divの目印がQtの描画上で先頭位置になり、`scrollToAnchor()` がプレビューを先頭へ動かしていた。
+- `dialogs/heading_trace_dialog.py`：先頭への誤移動を検出し、その描画で使えない目印を記録して直前の有効な目印へ戻す。再描画後も使える目印がない場合は直前のスクロール位置を保持する。実原稿の約1295～1321行で再現していたジャンプが解消し、通常の段落追跡も維持した。
+- `dialogs/frame_design_dialog.py`：Qtの簡易描画は表セルのCSS `width`・`height` を寸法として採用しないため、プレビュー用の表の幅・高さに有効な入力値を明示的に設定する。`px`・`em`・`rem`・`%` と寸法の最小・最大指定をプレビューへ反映する。出力されるHTML/CSSと適用時の編集動作は従来どおり。Qtの簡易描画であり、テーマのCSSやブラウザー固有の寸法計算は再現しない。
+- `regex-pad.spec` と `build.ps1`：変更モジュールは `main.py` から静的に参照され、新規の動的import・配布リソース・依存パッケージはない。PyInstallerの収集設定を追加する必要はないと確認した。EXEビルドとWindows実機確認はユーザー側の再ビルド時に行う。
+- PASS：関連するGUI・既存枠・specの40テスト、Ruff（変更Pythonファイル）、`git diff --check`。PowerShellを呼ぶビルド補助テストはこのLinux環境にPowerShell 7がなく実行不可。Windowsでの実画面と配布EXEは未確認。

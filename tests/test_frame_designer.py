@@ -110,6 +110,37 @@ def test_dialog_updates_code_and_preview_through_edge_controls(app: QApplication
     assert dialog.replacement is None
 
 
+def test_dialog_preview_reflects_frame_width_and_height(app: QApplication) -> None:
+    dialog = FrameDesignDialog("body", 0, 4, EditMode.HTML, Translator(Path("resources"), "en"))
+    dialog.show()
+    app.processEvents()
+
+    def rendered_size() -> tuple[float, float]:
+        table = dialog.preview.document().find("body").currentTable()
+        assert table is not None
+        rect = dialog.preview.document().documentLayout().frameBoundingRect(table)
+        return rect.width(), rect.height()
+
+    dialog.fields["width"].setText("120px")
+    dialog.fields["height"].setText("70px")
+    app.processEvents()
+    assert rendered_size() == pytest.approx((120, 70))
+    dialog.fields["width"].setText("300px")
+    dialog.fields["height"].setText("180px")
+    app.processEvents()
+    assert rendered_size() == pytest.approx((300, 180))
+    assert "width: 300px" in dialog.outputs["CSS"].toPlainText()
+    assert "height: 180px" in dialog.outputs["HTML"].toPlainText()
+    dialog.preview_width.setCurrentIndex(1)  # 320 px viewport
+    dialog.fields["width"].setText("900px")
+    app.processEvents()
+    assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width())
+    dialog.fields["width"].setText("50%")
+    app.processEvents()
+    assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width() / 2)
+    dialog.close()
+
+
 @pytest.mark.parametrize("action", ["apply", "cancel", "stale", "edited"])
 def test_editor_action_applies_in_one_undo_only_to_original_selection(
     app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, action: str,

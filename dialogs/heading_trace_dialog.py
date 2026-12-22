@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_right
 from collections.abc import Callable
 from html import unescape
 from typing import TYPE_CHECKING, cast
@@ -28,7 +29,7 @@ from PySide6.QtWidgets import (
 from editor.edit_mode import EditMode
 from editor.heading_outline import Heading, parse_headings
 from editor.text_editor import TextEditor
-from editor.trace_preview import element_at_line, marked_html
+from editor.trace_preview import marked_html
 from search.incremental_markers import IndexedSource
 
 if TYPE_CHECKING:
@@ -49,6 +50,7 @@ class HeadingTraceDialog(QDialog):
         self._selected_index = -1
         self._updating_tree = False
         self._element_positions: list[int] = []
+        self._unavailable_positions: set[int] = set()
         self._position_map = IndexedSource("")
         self._swatches_initially_enabled = editor.html_highlighter.inline_color_enabled
         self.setWindowTitle(text("trace.title"))
@@ -171,18 +173,35 @@ class HeadingTraceDialog(QDialog):
         source: str = self.editor.toPlainText()
         self._position_map = IndexedSource(source)
         rendered, self._element_positions = marked_html(source)
+        self._unavailable_positions.clear()
+        previous_scroll = self.preview.verticalScrollBar().value()
         self.preview.setHtml("<html><body>" + rendered + "</body></html>")
-        self._sync_preview_scroll()
+        if not self._sync_preview_scroll():
+            bar = self.preview.verticalScrollBar()
+            bar.setValue(min(previous_scroll, bar.maximum()))
 
-    def _sync_preview_scroll(self, _value: int = 0) -> None:
+    def _sync_preview_scroll(self, _value: int = 0) -> bool:
         """Align the preview with the top source element (not the selected heading)."""
         block: QTextBlock = self.code.firstVisibleBlock()
         if not block.isValid():
-            return
+            return False
         source_position: int = self._position_map.python_position(block.position())
-        element = element_at_line(self._element_positions, source_position)
-        if element is not None:
-            self.preview.scrollToAnchor(f"trace-source-{element}")
+        index = bisect_right(self._element_positions, source_position) - 1
+        if index < 0 and self._element_positions:
+            index = 0
+        bar = self.preview.verticalScrollBar()
+        previous_scroll = bar.value()
+        # Qt can map an empty/invisible HTML element's anchor to y=0. Try the
+        # nearest earlier rendered element rather than jumping to the beginning.
+        for candidate in reversed(self._element_positions[max(0, index - 24):index + 1]):
+            if candidate in self._unavailable_positions:
+                continue
+            self.preview.scrollToAnchor(f"trace-source-{candidate}")
+            if bar.value() or block.blockNumber() < 25:
+                return True
+            self._unavailable_positions.add(candidate)
+        bar.setValue(min(previous_scroll, bar.maximum()))
+        return False
 
     def _show_code_context_menu(self, position) -> None:
         """Use the main editor's insertion actions on its shared document."""

@@ -116,6 +116,37 @@ def test_trace_scrolls_full_preview_with_source_tags(tmp_path: Path) -> None:
     window.close()
 
 
+def test_trace_does_not_jump_to_top_for_empty_wordpress_separator(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    assert isinstance(app, QApplication)
+    window = MainWindow(settings_path=tmp_path / "settings.json", restore_unsaved_backup=False)
+    paragraphs = "\n".join(f"<p>Paragraph {index:03}</p>" for index in range(100))
+    source = (
+        paragraphs + "\n<!-- wp:html -->\n"
+        '<div\n style="--separator-thickness: 4px; height: var(--separator-thickness);"\n'
+        ' aria-hidden="true"\n></div>\n<!-- /wp:html -->\n'
+        '<h2>Following heading</h2>\n'
+        + "\n".join(f"<p>After {index:03}</p>" for index in range(20))
+    )
+    window.editor.setPlainText(source)
+    window._set_edit_mode(EditMode.WORDPRESS)
+    window.show_heading_trace_dialog()
+    dialog = window.heading_trace_dialog
+    assert dialog is not None
+    app.processEvents()
+    dialog.code.verticalScrollBar().setValue(99)
+    app.processEvents()
+    assert dialog.preview.verticalScrollBar().value() > 0
+    dialog.code.verticalScrollBar().setValue(104)
+    app.processEvents()
+    assert dialog.code.firstVisibleBlock().blockNumber() >= 100
+    assert dialog.preview.verticalScrollBar().value() > 0
+    preview_top = dialog.preview.cursorForPosition(QPoint(5, 5)).block().text()
+    assert "Paragraph 000" not in preview_top
+    window.editor.document().setModified(False)
+    window.close()
+
+
 def test_trace_code_reuses_swatches_and_main_editor_actions(tmp_path: Path, monkeypatch) -> None:
     app = QApplication.instance() or QApplication([])
     assert isinstance(app, QApplication)

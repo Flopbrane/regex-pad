@@ -7,7 +7,7 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
     QColorDialog,
@@ -55,6 +55,16 @@ class _LocalPreview(QTextBrowser):
     def loadResource(self, type: int, name: QUrl) -> object:
         """Preview plain sample text and generated styles without loading assets."""
         return None
+
+
+def _preview_pixels(value: str, reference: float, font_size: float) -> float | None:
+    """Resolve the length units accepted by FrameDesign for a local preview."""
+    if value == "0":
+        return 0.0
+    for unit, factor in (("px", 1.0), ("rem", font_size), ("em", font_size), ("%", reference / 100)):
+        if value.endswith(unit):
+            return float(value[:-len(unit)]) * factor
+    return None
 
 
 class FrameDesignDialog(QDialog):
@@ -371,6 +381,7 @@ class FrameDesignDialog(QDialog):
         )
         self.preview.setMaximumWidth(self.preview_width.currentData() or 16777215)
         self.preview.setHtml(preview_html)
+        self._apply_preview_dimensions(fields)
         if self.existing is not None:
             self._refresh_existing()
             return
@@ -392,6 +403,40 @@ class FrameDesignDialog(QDialog):
             self.status.setText(self.text("frame_designer.preview_note"))
             self.apply_button.setText(self.text("frame_designer.apply" if self.body else "frame_designer.empty"))
             self.apply_button.setEnabled(True)
+
+    def _apply_preview_dimensions(self, fields: dict[str, str]) -> None:
+        """Set table geometry explicitly: Qt ignores CSS width/height on td."""
+        frames = self.preview.document().rootFrame().begin()
+        table = None
+        while not frames.atEnd():
+            frame = frames.currentFrame()
+            if isinstance(frame, QTextTable):
+                table = frame
+                break
+            frames += 1
+        if table is None:
+            return
+        viewport = self.preview.viewport().size()
+        font_size = self.preview.fontMetrics().height()
+        format_ = table.format()
+        natural_rect = self.preview.document().documentLayout().frameBoundingRect(table)
+        for axis, reference in (("width", float(viewport.width())), ("height", float(viewport.height()))):
+            desired = _preview_pixels(fields[axis], reference, font_size)
+            lower = _preview_pixels(fields["min-" + axis], reference, font_size)
+            upper = _preview_pixels(fields["max-" + axis], reference, font_size)
+            if desired is None:
+                if lower is None and upper is None:
+                    continue
+                desired = natural_rect.width() if axis == "width" else natural_rect.height()
+            if upper is not None:
+                desired = min(desired, upper)
+            if lower is not None:
+                desired = max(desired, lower)
+            if axis == "width":
+                format_.setWidth(QTextLength(QTextLength.Type.FixedLength, desired))
+            else:
+                format_.setHeight(QTextLength(QTextLength.Type.FixedLength, desired))
+        table.setFormat(format_)
 
     def _refresh_existing(self) -> None:
         assert self.existing is not None
