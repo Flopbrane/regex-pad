@@ -28,6 +28,11 @@ from editor.tag_insert import (
 from main import MainWindow
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+EXPECTED_KBD_OPEN_TAG = (
+    '<kbd style="display:inline-block; border: 1px solid currentColor; '
+    'border-radius: 3px; background:transparent; color:inherit; '
+    'padding: 0 .3em; letter-spacing:-.04em;">'
+)
 
 
 @pytest.fixture(scope="session")
@@ -57,7 +62,7 @@ def test_tag_snippet_renders_selection_and_cursor_position() -> None:
 @pytest.mark.parametrize(
     ("tag", "category", "selected", "expected", "prefix"),
     [
-        ("kbd", "code", "Ctrl+S", "<kbd>Ctrl+S</kbd>", "<kbd>Ctrl+S"),
+        ("kbd", "code", "Ctrl+S", f"{EXPECTED_KBD_OPEN_TAG}Ctrl+S</kbd>", f"{EXPECTED_KBD_OPEN_TAG}Ctrl+S"),
         ("samp", "code", "完了", "<samp>完了</samp>", "<samp>完了"),
         ("var", "code", "count", "<var>count</var>", "<var>count"),
         ("abbr", "text", "HTML", '<abbr title="">HTML</abbr>', '<abbr title="'),
@@ -89,7 +94,7 @@ def test_kbd_context_action_wraps_selection_in_wordpress_html(app: QApplication,
     html = next(child for child in child_menus(tags) if child.title() == "HTML")
     code = next(child for child in child_menus(html) if child.title() == window.translator.text("tag.category.code"))
     next(action for action in code.actions() if "<kbd>" in action.text()).trigger()
-    assert window.editor.toPlainText() == source.replace("Ctrl+S", "<kbd>Ctrl+S</kbd>")
+    assert window.editor.toPlainText() == source.replace("Ctrl+S", f"{EXPECTED_KBD_OPEN_TAG}Ctrl+S</kbd>")
     window.editor.undo()
     assert window.editor.toPlainText() == source
 
