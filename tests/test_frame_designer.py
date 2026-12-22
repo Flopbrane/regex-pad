@@ -138,6 +138,16 @@ def test_dialog_preview_reflects_frame_width_and_height(app: QApplication) -> No
     dialog.fields["width"].setText("50%")
     app.processEvents()
     assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width() / 2)
+    dialog.preview_width.setCurrentIndex(0)
+    dialog.fields["font-size"].setText("32px")
+    dialog.fields["width"].setText("10em")
+    app.processEvents()
+    assert rendered_size()[0] == pytest.approx(320)
+    dialog.fields["width"].setText("50%")
+    dialog.resize(1300, 680)
+    for _ in range(3):
+        app.processEvents()
+    assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width() / 2, abs=1)
     dialog.close()
 
 

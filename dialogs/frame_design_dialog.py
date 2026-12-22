@@ -6,7 +6,7 @@ from dataclasses import replace
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, QUrl
+from PySide6.QtCore import QSignalBlocker, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
@@ -52,16 +52,22 @@ from marker_style_spec import schema
 
 
 class _LocalPreview(QTextBrowser):
+    resized = Signal()
+
+    def resizeEvent(self, event: object) -> None:
+        super().resizeEvent(event)
+        self.resized.emit()
+
     def loadResource(self, type: int, name: QUrl) -> object:
         """Preview plain sample text and generated styles without loading assets."""
         return None
 
 
-def _preview_pixels(value: str, reference: float, font_size: float) -> float | None:
+def _preview_pixels(value: str, reference: float, font_size: float, root_size: float) -> float | None:
     """Resolve the length units accepted by FrameDesign for a local preview."""
     if value == "0":
         return 0.0
-    for unit, factor in (("px", 1.0), ("rem", font_size), ("em", font_size), ("%", reference / 100)):
+    for unit, factor in (("px", 1.0), ("rem", root_size), ("em", font_size), ("%", reference / 100)):
         if value.endswith(unit):
             return float(value[:-len(unit)]) * factor
     return None
@@ -211,6 +217,7 @@ class FrameDesignDialog(QDialog):
         self.marker_role.currentIndexChanged.connect(self._refresh)
         self.sample.textChanged.connect(self._refresh)
         self.preview_width.currentIndexChanged.connect(self._refresh)
+        self.preview.resized.connect(lambda: QTimer.singleShot(0, self._refresh))
         self._load_design(self.design)
         if self.existing is not None:
             self.code_tabs.setCurrentIndex(self.code_tabs.count() - (2 if mode == EditMode.HTML else 1))
@@ -417,13 +424,17 @@ class FrameDesignDialog(QDialog):
         if table is None:
             return
         viewport = self.preview.viewport().size()
-        font_size = self.preview.fontMetrics().height()
+        font = self.preview.font()
+        root_size = font.pixelSize() if font.pixelSize() > 0 else font.pointSizeF() * self.preview.logicalDpiY() / 72
+        font_size = _preview_pixels(fields["font-size"], root_size, root_size, root_size)
+        if font_size is None:
+            font_size = root_size
         format_ = table.format()
         natural_rect = self.preview.document().documentLayout().frameBoundingRect(table)
         for axis, reference in (("width", float(viewport.width())), ("height", float(viewport.height()))):
-            desired = _preview_pixels(fields[axis], reference, font_size)
-            lower = _preview_pixels(fields["min-" + axis], reference, font_size)
-            upper = _preview_pixels(fields["max-" + axis], reference, font_size)
+            desired = _preview_pixels(fields[axis], reference, font_size, root_size)
+            lower = _preview_pixels(fields["min-" + axis], reference, font_size, root_size)
+            upper = _preview_pixels(fields["max-" + axis], reference, font_size, root_size)
             if desired is None:
                 if lower is None and upper is None:
                     continue
