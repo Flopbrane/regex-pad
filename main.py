@@ -147,6 +147,7 @@ from editor.tag_insert import (
     wordpress_mode_label_keys,
     wordpress_snippets_for_mode,
 )
+from editor.script_markers import COLORS
 from editor.text_editor import TextEditor
 from editor.unicode_character_info import character_at_cursor, inspect_character
 from editor.wordpress_markdown_converter import (
@@ -1017,6 +1018,10 @@ class MainWindow(QMainWindow):
         editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         editor.customContextMenuRequested.connect(self._show_editor_context_menu)
         self.tab_file_paths[editor] = save_file_path
+        if save_file_path is not None and not modified:
+            marker_error = editor.script_markers.load(save_file_path)
+            if marker_error:
+                QMessageBox.warning(self, self.translator.text("script_marker.warning"), marker_error)
         # Rehighlighting can emit editor signals before the tab becomes active.
         self._apply_inline_color_preview(editor)
         self._document_character_counts[editor] = DocumentCharacterCount(editor.document())
@@ -1891,12 +1896,47 @@ class MainWindow(QMainWindow):
         """指定位置にエディターのコンテキストメニューを開く。"""
         if not self.editor.textCursor().hasSelection():
             self.editor.setTextCursor(self.editor.cursorForPosition(position))
-        context_menu = self._create_editor_context_menu()
+        context_menu = self._create_editor_context_menu(self.editor.cursorForPosition(position).position())
         context_menu.exec(self.editor.mapToGlobal(position))
 
-    def _create_editor_context_menu(self) -> QMenu:
+    def _save_script_markers(self, editor: TextEditor, path: Path) -> bool:
+        try:
+            editor.script_markers.save(path)
+            return True
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"), str(error))
+            return False
+
+    def _persist_script_marker_change(self, editor: TextEditor) -> None:
+        path = self.tab_file_paths.get(editor)
+        if path is not None and not editor.document().isModified():
+            self._save_script_markers(editor, path)
+        else:
+            self.statusBar().showMessage(self.translator.text("script_marker.save_pending"), 6000)
+
+    def _set_script_marker(self, editor: TextEditor, start: int, end: int, color: str) -> None:
+        editor.script_markers.add(start, end, color)
+        self._persist_script_marker_change(editor)
+
+    def _remove_script_marker(self, editor: TextEditor, position: int) -> None:
+        if editor.script_markers.remove_at(position):
+            self._persist_script_marker_change(editor)
+
+    def _create_editor_context_menu(self, marker_position: int | None = None) -> QMenu:
         """標準の操作とタグ挿入を含むエディター用メニューを作って返す。"""
         context_menu = self.editor.createStandardContextMenu()
+        editor = self.editor
+        cursor = editor.textCursor()
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        position = cursor.position() if marker_position is None else marker_position
+        marker_menu = context_menu.addMenu(self.translator.text("script_marker.menu"))
+        marker_menu.setEnabled(start < end)
+        for color in COLORS:
+            action = marker_menu.addAction(self.translator.text("script_marker." + color))
+            action.triggered.connect(lambda _checked=False, color=color: self._set_script_marker(editor, start, end, color))
+        remove = context_menu.addAction(self.translator.text("script_marker.remove"))
+        remove.setEnabled(editor.script_markers.contains(position))
+        remove.triggered.connect(lambda: self._remove_script_marker(editor, position))
         mode = self._active_edit_mode()
         if mode is EditMode.TEXT:
             return context_menu
@@ -4105,6 +4145,9 @@ class MainWindow(QMainWindow):
 
         self.current_encoding = selected_encoding
         self.editor.setPlainText(load_data)
+        marker_error = self.editor.script_markers.load(self.current_save_file_path)
+        if marker_error:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"), marker_error)
         self.editor.moveCursor(QTextCursor.MoveOperation.Start)
         self.editor.document().setModified(False)
         self._set_current_file_state(self.current_save_file_path, selected_encoding)
@@ -4261,6 +4304,7 @@ class MainWindow(QMainWindow):
             return False
 
         self._set_current_file_state(save_file_path, selected_encoding)
+        self._save_script_markers(self.editor, save_file_path)
         self.editor.document().setModified(False)
         self._save_unsaved_backup()
         self._update_window_title()

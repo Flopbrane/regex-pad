@@ -1288,5 +1288,14 @@
   "jsonl_convert.hint": "Converts each complete JSON value in the entire document into one JSONL record per line. A root array remains one record. Apply switches to JSONL mode. Use Save As with .jsonl or .ndjson; the original file is not saved automatically.",
   "jsonl_convert.count": "Resulting record count: {count}",
   "jsonl_convert.separator": "Separate complete JSON values with whitespace or newlines; do not concatenate partial records.",
-  "jsonl_convert.stale": "The document or tab changed during review. Reopen the conversion to review the current source."
+  "jsonl_convert.stale": "The document or tab changed during review. Reopen the conversion to review the current source.",
+  "script_marker.menu": "Add marker",
+  "script_marker.remove": "Remove marker",
+  "script_marker.warning": "Marker storage error",
+  "script_marker.save_pending": "Markers will be saved with the document",
+  "script_marker.yellow": "Yellow",
+  "script_marker.green": "Green",
+  "script_marker.blue": "Blue",
+  "script_marker.pink": "Pink",
+  "script_marker.orange": "Orange"
 }

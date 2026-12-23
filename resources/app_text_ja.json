@@ -1288,5 +1288,14 @@
   "jsonl_convert.hint": "文書全体の各JSONのまとまりを、1行1件のJSONLにまとめます。配列全体は1件のまま保持します。「適用」後はJSONLモードになります。保存は「名前を付けて保存」で.jsonl／.ndjsonを指定してください。元のファイルは自動で上書きしません。",
   "jsonl_convert.count": "変換後のレコード数：{count}",
   "jsonl_convert.separator": "JSON同士の間に空白または改行が必要です。JSONの途中でレコードを連結しないでください。",
-  "jsonl_convert.stale": "確認中に文書やタブが変わったため適用しませんでした。もう一度開いて確認してください。"
+  "jsonl_convert.stale": "確認中に文書やタブが変わったため適用しませんでした。もう一度開いて確認してください。",
+  "script_marker.menu": "マーカーを付ける",
+  "script_marker.remove": "マーカーを削除",
+  "script_marker.warning": "マーカー情報を保存・復元できません",
+  "script_marker.save_pending": "マーカーは本文を保存したときに保存されます",
+  "script_marker.yellow": "黄色",
+  "script_marker.green": "緑",
+  "script_marker.blue": "青",
+  "script_marker.pink": "ピンク",
+  "script_marker.orange": "オレンジ"
 }

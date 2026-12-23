@@ -40,6 +40,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 
+from editor.script_markers import COLORS, ScriptMarkers
 from editor.edit_mode import HTML_MODES, EditMode
 from editor.inline_color import ColorContext, find_colors, markdown_marker_colors
 from editor.javascript_syntax import JavaScriptState, javascript_spans
@@ -353,6 +354,7 @@ class TextEditor(QPlainTextEdit):
     def __init__(self) -> None:
         """編集欄、左右の補助欄、検索や表示のイベントを初期化する。"""
         super().__init__()
+        self.script_markers = ScriptMarkers(self)
         self.edit_mode_override = EditMode.AUTO
         self.line_number_area = LineNumberArea(self)
         self.search_marker_area = SearchMarkerArea(self)
@@ -1075,7 +1077,13 @@ class TextEditor(QPlainTextEdit):
             if cursor.hasSelection()
             else None
         )
-        selections: list[QTextEdit.ExtraSelection] = self._grammar_issue_selections()
+        selections: list[QTextEdit.ExtraSelection] = []
+        for marker_cursor, color in self.script_markers.ranges:
+            marker = QTextEdit.ExtraSelection()
+            marker.cursor = marker_cursor
+            marker.format.setBackground(QColor(COLORS[color]))
+            selections.append(marker)
+        selections.extend(self._grammar_issue_selections())
         position_map = self._search_cursor_positions()
         scope_selection = self._search_scope_selection(position_map)
         if scope_selection is not None:
