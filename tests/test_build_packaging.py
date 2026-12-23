@@ -21,10 +21,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def json_selector(root: Path) -> Callable[[], list[tuple[str, str]]]:
     tree = ast.parse((PROJECT_ROOT / "regex-pad.spec").read_text(encoding="utf-8"))
-    definition = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
-                      and node.name == "_project_json_datas")
+    # JSON収集関数が参照するパス判定も、実際のspecから読み込みます。
+    helper_names = {"_is_marker_data_path", "_project_json_datas"}
+    definitions: list[ast.stmt] = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                                   and node.name in helper_names]
     namespace: dict[str, object] = {"PROJECT_ROOT": root, "Path": Path}
-    exec(compile(ast.Module(body=[definition], type_ignores=[]), "<spec helper>", "exec"), namespace)  # noqa: S102
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), "<spec helper>", "exec"), namespace)  # noqa: S102
     return cast(Callable[[], list[tuple[str, str]]], namespace["_project_json_datas"])
 
 

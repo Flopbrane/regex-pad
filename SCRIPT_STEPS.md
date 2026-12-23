@@ -50,6 +50,15 @@ Unicode文字情報と、予定していたコアブロックチェック・修�
 
 ## 現在の実装と確認状況
 
+### 2026-12-24 検査ログ確認・配布テストの補助関数読み込み修正
+
+- **依頼・確認対象**：利用者から提示されたBandit・pytest実行ログを確認。ログのpytestは1,814件成功・4件失敗で、4件とも `NameError: name '_is_marker_data_path' is not defined` だった。
+- **実装済み**：`tests/test_build_packaging.py` の `json_selector()` が `.spec` から `_project_json_datas()` だけを抽出し、その依存先の `_is_marker_data_path()` を読み込んでいなかった。テスト側で両方の定義を読み込むよう修正した。アプリ本体・`.spec`・`build.ps1` は変更していない。利用者による `requirements_dev.txt` の更新・ステージ状態は保持した。
+- **検証済み**：正本 `D:/PC/Python/regex_pad_project` と指定の `venv_txt_edit312` で、配布関連pytest 22件成功。Qtオフスクリーンの全体pytestは **1,818件成功（47.62秒）**。変更したテストファイルのRuff・Pyright、`git diff --check` も成功した。
+- **未解決（全体Ruff）**：今回未変更の `dialogs/frame_design_dialog.py` と `editor/text_editor.py` のI001、`editor/tag_insert.py` のRUF100（未使用のE501 noqa）、計3件が残る。今回のテスト補助関数修正とは分けて記録する。
+- **監査結果・未対応**：利用者が保存した `%TEMP%/regex_pad_bandit.json` は解析エラー0件、High 1件・Medium 13件・Low 573件だった。全587件中476件は `.depricated` 配下。現行コードのHighは `fileio/file_backup_manager.py:59` のB324（バックアップ保存先名の識別用SHA1）、Mediumには `preview/` 配下のURL読み込みのB310が含まれる。これらの用途・入力経路の精査と対処は未実施であり、Banditの指摘を解消済みとは扱わない。今回Bandit自体は再実行していない。
+- **未検証・未実施**：今回のWindows実画面での手動GUI操作、EXE再ビルド・配布確認、WordPress実サイトでの確認、コミット・公開は行っていない。
+
 ### 2026-12-05 Ver.1.8.0ソース版の表・枠組み・目次・Markdownビュワー
 
 - **表**：WordPress HTMLモードの右クリック「段落分割」に、Markdown表全体または既存の `wp:table` ブロック全体を選択して装飾付き `wp:html` 表へ変換する項目を追加。従来のWordPress表ブロック変換は残した。変更：`main.py`、`editor/wordpress_markdown_converter.py`、日英リソース、関連テスト。
