@@ -80,6 +80,20 @@ APP_HIDDEN_IMPORTS = [
 ICON_FILE = PROJECT_DIR / "assets" / "icons" / "regex_pad_icon.ico"
 ICON_PATH = str(ICON_FILE) if ICON_FILE.exists() else None
 
+def _is_marker_data_path(parts):
+    """Do not package user marker data or marker installer backups."""
+    return any(part.lower() == "marker" or part.lower().startswith("marker-install-backup-") for part in parts)
+
+
+def _filtered_directory_datas(directory):
+    """Collect resources without user marker folders or installer backups."""
+    return [
+        (str(path), path.parent.relative_to(PROJECT_ROOT).as_posix())
+        for path in directory.rglob("*")
+        if path.is_file() and not _is_marker_data_path(path.relative_to(PROJECT_ROOT).parts)
+    ]
+
+
 def _project_json_datas():
     # Keep Linter evidence JSON (including analysis_cases and root verification
     # records) in the bundle.  They are retained research material; only the
@@ -93,6 +107,8 @@ def _project_json_datas():
         if relative_path.name in ignored_names:
             continue
         if relative_path in user_editable_root_json:
+            continue
+        if _is_marker_data_path(relative_path.parts):
             continue
         if any(part in ignored_parts for part in relative_path.parts):
             continue
@@ -126,11 +142,11 @@ if os.environ.get("REGEXPAD_SKIP_WORDPRESS_RUNTIME") != "1":
 
 resources_dir = PROJECT_DIR / "resources"
 if resources_dir.exists():
-    DATAS.append((str(resources_dir), "resources"))
+    DATAS.extend(_filtered_directory_datas(resources_dir))
 
 assets_dir = PROJECT_DIR / "assets"
 if assets_dir.exists():
-    DATAS.append((str(assets_dir), "assets"))
+    DATAS.extend(_filtered_directory_datas(assets_dir))
 
 
 a = Analysis(

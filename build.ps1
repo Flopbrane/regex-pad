@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch] $SkipWordPressRuntime,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]
     [string] $DistSubdirectory
@@ -87,6 +87,12 @@ function Copy-DirectoryFresh {
     }
 
     Copy-Item -LiteralPath $SourcePath -Destination $DestinationPath -Recurse -Force
+    # Remove user marker data only from the copied build output, never the source.
+    Get-ChildItem -LiteralPath $DestinationPath -Directory -Recurse | Where-Object {
+        $_.Name -ieq "marker" -or $_.Name.StartsWith("marker-install-backup-", [System.StringComparison]::OrdinalIgnoreCase)
+    } | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object {
+        if (Test-Path -LiteralPath $_.FullName) { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    }
 }
 
 function Copy-ReleaseDocumentation {
@@ -164,6 +170,10 @@ function Assert-JsonFilesCopied {
 
     Get-ChildItem -LiteralPath $SourcePath -Recurse -File -Filter "*.json" | ForEach-Object {
         $RelativePath = [System.IO.Path]::GetRelativePath($SourcePath, $_.FullName)
+        $RelativeParts = $RelativePath -split "[\\/]"
+        if (@($RelativeParts | Where-Object { $_ -ieq "marker" -or $_.StartsWith("marker-install-backup-", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) {
+            return
+        }
         $CopiedPath = Join-Path $DestinationPath $RelativePath
         if (-not (Test-Path -LiteralPath $CopiedPath -PathType Leaf)) {
             throw "Required JSON was not copied: $CopiedPath"
@@ -200,6 +210,9 @@ function Assert-ProjectJsonFilesBundled {
             return
         }
         if ($RelativeParts.Count -eq 1 -and $PortableRootJson -contains $RelativePath) {
+            return
+        }
+        if (@($RelativeParts | Where-Object { $_ -ieq "marker" -or $_.StartsWith("marker-install-backup-", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) {
             return
         }
         if (@($RelativeParts | Where-Object { $IgnoredParts -contains $_ }).Count -gt 0) {
