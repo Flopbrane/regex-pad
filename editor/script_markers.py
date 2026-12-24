@@ -29,6 +29,7 @@ class ScriptMarkers:
         self.path: Path | None = None
         self.blocked = False
         self.dirty = False
+        self._sidecar_data: bytes | None = None
         self._history: dict[str, list[tuple[int, int, str]]] = {}
         editor.document().contentsChange.connect(self._changed)
         editor.textChanged.connect(self._text_changed)
@@ -59,7 +60,7 @@ class ScriptMarkers:
 
     @staticmethod
     def sidecar(path: Path) -> Path:
-        return path.parent / "marker" / (path.name + ".json")
+        return path.with_name(path.name + ".marker.json")
 
     def _changed(self, _position: int, _removed: int, _added: int) -> None:
         if self.ranges:
@@ -99,12 +100,14 @@ class ScriptMarkers:
         self._history.clear()
         self.blocked = False
         self.dirty = False
+        self._sidecar_data = None
         sidecar = self.sidecar(path)
         if not sidecar.exists():
             self.editor._apply_extra_selections()
             return None
         try:
-            obj = json.loads(sidecar.read_text(encoding="utf-8"))
+            data = sidecar.read_bytes()
+            obj = json.loads(data.decode("utf-8"))
             if obj.get("version") != 1 or obj.get("source_file") != path.name or obj.get("text_sha256") != _digest(self.editor.toPlainText()):
                 raise ValueError("本文が変更されているか、JSONの対象が一致しません")
             doc = self.editor.document()
@@ -123,7 +126,8 @@ class ScriptMarkers:
                 cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
                 ranges.append((cursor, item["color"]))
             self.ranges = ranges
-        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            self._sidecar_data = data
+        except (OSError, UnicodeError, ValueError, TypeError, KeyError, AttributeError) as error:
             self.blocked = True
             self.editor._apply_extra_selections()
             return str(error)
@@ -135,12 +139,15 @@ class ScriptMarkers:
         if self.blocked and path == self.path:
             raise ValueError("既存マーカー情報の確認が必要なため上書きできません")
         sidecar = self.sidecar(path)
-        if path != self.path and sidecar.exists():
-            raise FileExistsError(f"既存のマーカーファイルを上書きできません: {sidecar}")
+        current_data = sidecar.read_bytes() if sidecar.exists() else None
+        expected_data = self._sidecar_data if path == self.path else None
+        if current_data != expected_data:
+            raise FileExistsError(f"マーカーファイルが作成または変更されたため保存できません: {sidecar}")
         if not self.ranges:
             # Never remove a sidecar belonging to a different save-as target.
             if self.dirty and path == self.path and sidecar.exists():
                 sidecar.unlink()
+            self._sidecar_data = None
             self.path = path
             self.dirty = False
             return
@@ -157,6 +164,7 @@ class ScriptMarkers:
             if self.dirty and path == self.path and sidecar.exists():
                 sidecar.unlink()
             self.ranges = []
+            self._sidecar_data = None
             self.path = path
             self.dirty = False
             return
@@ -173,6 +181,7 @@ class ScriptMarkers:
         finally:
             if temp_name and os.path.exists(temp_name):
                 os.unlink(temp_name)
+        self._sidecar_data = sidecar.read_bytes()
         self.path = path
         self.blocked = False
         self.dirty = False

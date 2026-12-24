@@ -68,6 +68,15 @@ def test_pyinstaller_spec_json_datas_include_current_project_json(
     assert all(not source.startswith("user_dictionaries/") for source, _target in app_datas)
     assert all("preset_json_files/" not in source for source, _target in app_datas)
 
+    marker_path = tmp_path / "resources" / "private.md.marker.json"
+    marker_path.parent.mkdir(parents=True)
+    marker_path.write_text("{}", encoding="utf-8")
+    namespace["PROJECT_ROOT"] = tmp_path
+    project_json = cast(Callable[[], list[tuple[str, str]]], namespace["_project_json_datas"])
+    directory_data = cast(Callable[[Path], list[tuple[str, str]]], namespace["_filtered_directory_datas"])
+    assert not project_json()
+    assert not directory_data(marker_path.parent)
+
     analysis_path = tmp_path / "analysis_cases" / "evidence_verification.json"
     analysis_path.parent.mkdir()
     analysis_path.write_text("{}", encoding="utf-8")

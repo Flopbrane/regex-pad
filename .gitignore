@@ -85,3 +85,6 @@ DELET_ITEMS_LIST_TEMPLATE.md
 # Local-only development notes and generated inventory
 /AGENTS.md
 /install_records/
+
+# User-owned marker sidecars
+*.marker.json
