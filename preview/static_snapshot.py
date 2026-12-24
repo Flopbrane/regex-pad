@@ -18,6 +18,14 @@ MAX_ASSET_BYTES = 20 * 1024 * 1024
 MAX_TOTAL_BYTES = 80 * 1024 * 1024
 MAX_ASSETS = 128
 
+# Restrict the standalone snapshot before any untrusted markup is parsed.
+# Locally embedded data resources and inline CSS remain available.
+SNAPSHOT_CSP = (
+    "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; "
+    "connect-src 'none'; base-uri 'none'; form-action 'none'; "
+    "style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:"
+)
+
 
 class SnapshotCancelled(Exception):
     """書き出し中に利用者がプレビューを停止した場合に発生する。"""
@@ -136,6 +144,13 @@ class SnapshotHTML(HTMLParser):
         if self.in_script or tag == "base":
             return
         attributes = dict(attrs)
+        # A refresh directive can navigate away without a user action. Keep
+        # ordinary metadata while preventing automatic page redirection.
+        if tag == "meta" and any(
+            name == "http-equiv" and (value or "").strip().lower() == "refresh"
+            for name, value in attrs
+        ):
+            return
         if tag == "link" and any(
             rel in (attributes.get("rel") or "").split()
             for rel in ("preload", "modulepreload", "prefetch")
@@ -215,7 +230,12 @@ def write_snapshot(
     parser.feed(html)
     parser.close()
     assets.check_cancel()
-    data = "".join(parser.output).encode("utf-8")
+    rendered = "".join(parser.output)
+    # A CSP meta tag is enforced only in the document head. A leading meta
+    # causes HTML parsers to create the head before reading untrusted markup.
+    rendered = re.sub(r"^\s*<!doctype\s+html\s*>", "", rendered, count=1, flags=re.IGNORECASE)
+    policy = escape(SNAPSHOT_CSP, quote=True)
+    data = f'<!doctype html><meta http-equiv="Content-Security-Policy" content="{policy}">{rendered}'.encode()
     save_file_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = save_file_path.with_suffix(".html.tmp")
     temporary.write_bytes(data)

@@ -99,3 +99,42 @@ def test_cancelled_snapshot_preserves_existing_file(tmp_path: Path) -> None:
     with pytest.raises(SnapshotCancelled):
         write_snapshot("<p>new</p>", "http://127.0.0.1:1234/", path, {}, cancel)
     assert path.read_text(encoding="utf-8") == "original"
+
+
+def test_snapshot_drops_refresh_but_preserves_ordinary_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "snapshot.html"
+    html = ("<!doctype html><html><head>"
+            '<meta charset="utf-8"><meta name="description" content="Sample">'
+            '<meta http-equiv=" ReFrEsH " content="0; url=https://example.invalid/">'
+            '<meta http-equiv="refresh" http-equiv="other" content="1">'
+            '</head><body><p>Sample</p></body></html>')
+    write_snapshot(html, "http://127.0.0.1:1234/", path, {}, threading.Event())
+    output = path.read_text(encoding="utf-8")
+    assert 'http-equiv=" ReFrEsH "' not in output
+    assert 'http-equiv="refresh"' not in output
+    assert '<meta charset="utf-8">' in output
+    assert '<meta name="description" content="Sample">' in output
+    assert '<p>Sample</p>' in output
+
+
+def test_snapshot_csp_precedes_source_markup_and_blocks_active_features(tmp_path: Path) -> None:
+    path = tmp_path / "snapshot.html"
+    html = ('<!doctype html><html><head><title>Sample</title></head><body>'
+            '<link rel="stylesheet" href="https://example.invalid/external.css">'
+            '<iframe src="https://example.invalid/"></iframe>'
+            '<object data="https://example.invalid/"></object>'
+            '<img src="https://example.invalid/image.png">'
+            '<form action="https://example.invalid/"><button>Send</button></form>'
+            '</body></html>')
+    write_snapshot(html, "http://127.0.0.1:1234/", path, {}, threading.Event())
+    output = path.read_text(encoding="utf-8")
+    assert output.startswith('<!doctype html><meta http-equiv="Content-Security-Policy"')
+    assert output.index('Content-Security-Policy') < output.index('<iframe')
+    for directive in ('default-src', 'script-src', 'object-src', 'frame-src', 'connect-src', 'base-uri', 'form-action'):
+        assert f"{directive} &#x27;none&#x27;" in output
+    assert 'https://example.invalid/image.png' in output
+    assert 'https://example.invalid/external.css' in output
+    assert 'img-src data:' in output
+    assert 'font-src data:' in output
+    assert 'style-src &#x27;unsafe-inline&#x27; data:' in output
+    assert '<title>Sample</title>' in output

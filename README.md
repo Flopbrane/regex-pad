@@ -48,8 +48,8 @@ Administrator privileges and registry changes are unnecessary.
 
 Ordinary editing works offline. A lightweight build without the preview
 environment needs internet access when Preview is first requested. A complete
-bundle uses its local environment; article images or styles hosted on external
-websites still need network access.
+bundle uses its local environment. Simple preview blocks automatic loading of
+external images and styles; the live theme preview may still access external URLs.
 
 ## Licensing and Qt
 
