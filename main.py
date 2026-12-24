@@ -88,6 +88,7 @@ from dialogs.macro_editor_controller import MacroEditorController
 from dialogs.macro_editor_window import MacroEditorWindow
 from dialogs.macro_execution_controller import MacroExecutionController
 from dialogs.markdown_viewer_dialog import MarkdownViewerDialog
+from dialogs.marker_repair_dialog import MarkerRepairDialog
 from dialogs.options_dialog import OptionsDialog
 from dialogs.regex_help_dialog import RegexHelpDialog
 from dialogs.schema_reference_dialog import SchemaReferenceDialog
@@ -1899,6 +1900,20 @@ class MainWindow(QMainWindow):
         context_menu = self._create_editor_context_menu(self.editor.cursorForPosition(position).position())
         context_menu.exec(self.editor.mapToGlobal(position))
 
+    def _open_marker_repair(self, editor: TextEditor) -> None:
+        path = self.tab_file_paths.get(editor)
+        if path is None:
+            return
+        try:
+            dialog = MarkerRepairDialog(
+                editor, path, self.translator.text, self,
+                encoding=self.tab_encodings.get(editor, self.default_encoding),
+            )
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"), str(error))
+            return
+        dialog.exec()
+
     def _save_script_markers(self, editor: TextEditor, path: Path) -> bool:
         try:
             editor.script_markers.save(path)
@@ -1937,6 +1952,10 @@ class MainWindow(QMainWindow):
         remove = context_menu.addAction(self.translator.text("script_marker.remove"))
         remove.setEnabled(editor.script_markers.contains(position))
         remove.triggered.connect(lambda: self._remove_script_marker(editor, position))
+        repair = context_menu.addAction(self.translator.text("marker_repair.title"))
+        path = self.tab_file_paths.get(editor)
+        repair.setEnabled(path is not None and editor.script_markers.sidecar(path).is_file())
+        repair.triggered.connect(lambda: self._open_marker_repair(editor))
         mode = self._active_edit_mode()
         if mode is EditMode.TEXT:
             return context_menu
