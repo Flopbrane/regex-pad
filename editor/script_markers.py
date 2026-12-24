@@ -159,7 +159,8 @@ class ScriptMarkers:
                 continue
             a, b = doc.findBlock(start), doc.findBlock(end)
             markers.append({"start_line": a.blockNumber() + 1, "start_column": start - a.position() + 1,
-                            "end_line": b.blockNumber() + 1, "end_column": end - b.position() + 1, "color": color})
+                            "end_line": b.blockNumber() + 1, "end_column": end - b.position() + 1,
+                            "color": color, "text": cursor.selection().toPlainText()})
         if not markers:
             if self.dirty and path == self.path and sidecar.exists():
                 sidecar.unlink()
