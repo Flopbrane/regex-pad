@@ -101,3 +101,30 @@ def test_refuses_if_file_changed_before_dialog(tmp_path: Path) -> None:
     path.write_text('other data', encoding='utf-8')
     with pytest.raises(ValueError, match='marker_repair.source_changed'):
         MarkerRepairDialog(editor, path, lambda key: key)
+
+
+def test_repair_compares_qt_normalized_text_and_still_detects_byte_changes(tmp_path: Path, monkeypatch) -> None:
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+    path = tmp_path / '特殊文字.md'
+    raw = 'alpha\u00a0beta\u2028gamma\u2029delta\r\nend'
+    path.write_bytes(raw.encode('utf-8'))
+    editor = TextEditor()
+    editor.setPlainText(raw)
+    editor.document().setModified(False)
+    editor.script_markers.load(path)
+    editor.script_markers.add(0, 5, 'yellow')
+    editor.script_markers.save(path)
+    dialog = MarkerRepairDialog(editor, path, lambda key: key)
+    cursor = QTextCursor(dialog.source.document())
+    cursor.setPosition(0)
+    cursor.setPosition(5, QTextCursor.MoveMode.KeepAnchor)
+    dialog.source.setTextCursor(cursor)
+    dialog._assign()
+    # Text looks identical in Qt, but external byte changes must still block saving.
+    path.write_bytes(raw.replace('\u00a0', ' ').encode('utf-8'))
+    original_sidecar = editor.script_markers.sidecar(path).read_bytes()
+    monkeypatch.setattr(QMessageBox, 'warning', lambda *args: QMessageBox.StandardButton.Ok)
+    dialog.accept()
+    assert dialog.result() != QDialog.DialogCode.Accepted
+    assert editor.script_markers.sidecar(path).read_bytes() == original_sidecar

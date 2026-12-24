@@ -7,7 +7,7 @@ from html import escape
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget,
     QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
@@ -38,8 +38,9 @@ class MarkerRepairDialog(QDialog):
         if editor.document().isModified():
             raise ValueError(text('marker_repair.save_first'))
         self.source_bytes = path.read_bytes()
-        disk_text = self.source_bytes.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
-        if disk_text != self.initial_text:
+        disk_document = QTextDocument()
+        disk_document.setPlainText(self.source_bytes.decode(encoding))
+        if disk_document.toPlainText() != self.initial_text:
             raise ValueError(text('marker_repair.source_changed'))
         sidecar = editor.script_markers.sidecar(path)
         self.sidecar_bytes = sidecar.read_bytes()
