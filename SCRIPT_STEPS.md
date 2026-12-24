@@ -1136,3 +1136,10 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - `dialogs/frame_design_dialog.py`：Qtの簡易描画は表セルのCSS `width`・`height` を寸法として採用しないため、プレビュー用の表の幅・高さに有効な入力値を明示的に設定する。`px`・`em`・`rem`・`%` と寸法の最小・最大指定をプレビューへ反映する。出力されるHTML/CSSと適用時の編集動作は従来どおり。Qtの簡易描画であり、テーマのCSSやブラウザー固有の寸法計算は再現しない。
 - `regex-pad.spec` と `build.ps1`：変更モジュールは `main.py` から静的に参照され、新規の動的import・配布リソース・依存パッケージはない。PyInstallerの収集設定を追加する必要はないと確認した。EXEビルドとWindows実機確認はユーザー側の再ビルド時に行う。
 - PASS：関連するGUI・既存枠・specの40テスト、Ruff（変更Pythonファイル）、`git diff --check`。PowerShellを呼ぶビルド補助テストはこのLinux環境にPowerShell 7がなく実行不可。Windowsでの実画面と配布EXEは未確認。
+
+### マーカーJSONを本文と同じフォルダへ保存（2026-12-25 JST）
+
+- マーカーの保存先を `marker/本文名.json` から `本文名.marker.json` に変更する。拡張子を含む本文名を使い、`台本.txt` と `台本.md` を区別する。マーカーのない文書にはJSONを作らず、最後のマーカーの削除後には対応JSONを削除する。
+- 既存JSONの自動移行・探索は行わない。外部変更の検出時は従来どおり復元を停止する。別名保存時の既存ファイルや、読み込み後に別の操作で作成・変更されたJSONを上書き・削除しない。
+- `regex-pad.spec`、`build.ps1`、`.gitignore` は新しい `*.marker.json` を除外する。リソースコピーの経路も含め、マーカーJSONの配布物への混入を防ぐ。
+- Qtオフスクリーンでマーカーの追加・保存・復元・削除、別名保存、別ファイルと外部変更、specの除外を確認した。Windows実画面とPowerShellビルドは未確認。

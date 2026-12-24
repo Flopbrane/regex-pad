@@ -1,6 +1,8 @@
 """Persistent markers retain document content and stay independent per file."""
 from pathlib import Path
 
+import pytest
+
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QApplication
 
@@ -101,3 +103,45 @@ def test_window_menu_saves_and_restores_marker(tmp_path: Path) -> None:
     assert not editor.script_markers.sidecar(path).exists()
     editor.document().setModified(False)
     window.close()
+
+
+def test_adjacent_sidecar_and_no_marker_files(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+    editor = TextEditor()
+    editor.setPlainText("example")
+    md, txt = tmp_path / "script.md", tmp_path / "script.txt"
+    md.write_text("example", encoding="utf-8")
+    editor.script_markers.load(md)
+    editor.script_markers.save(md)
+    assert not (tmp_path / "script.md.marker.json").exists()
+    editor.script_markers.add(0, 7, "yellow")
+    editor.script_markers.save(md)
+    assert (tmp_path / "script.md.marker.json").is_file()
+    assert not (tmp_path / "marker").exists()
+    editor.script_markers.save(txt)
+    assert (tmp_path / "script.txt.marker.json").is_file()
+    assert (tmp_path / "script.md.marker.json").is_file()
+
+
+def test_new_or_changed_sidecar_is_never_overwritten_or_deleted(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+    path = tmp_path / "script.txt"
+    path.write_text("hello", encoding="utf-8")
+    editor = TextEditor()
+    editor.setPlainText("hello")
+    editor.script_markers.load(path)
+    editor.script_markers.add(0, 5, "yellow")
+    sidecar = editor.script_markers.sidecar(path)
+    sidecar.write_text("unrelated", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        editor.script_markers.save(path)
+    assert sidecar.read_text(encoding="utf-8") == "unrelated"
+    sidecar.unlink()
+    editor.script_markers.save(path)
+    sidecar.write_text("changed by another editor", encoding="utf-8")
+    editor.script_markers.remove_at(1)
+    with pytest.raises(FileExistsError):
+        editor.script_markers.save(path)
+    assert sidecar.read_text(encoding="utf-8") == "changed by another editor"

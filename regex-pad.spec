@@ -82,7 +82,12 @@ ICON_PATH = str(ICON_FILE) if ICON_FILE.exists() else None
 
 def _is_marker_data_path(parts):
     """Do not package user marker data or marker installer backups."""
-    return any(part.lower() == "marker" or part.lower().startswith("marker-install-backup-") for part in parts)
+    return any(
+        part.lower() == "marker"
+        or part.lower().startswith("marker-install-backup-")
+        or part.lower().endswith(".marker.json")
+        for part in parts
+    )
 
 
 def _filtered_directory_datas(directory):
