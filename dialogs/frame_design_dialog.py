@@ -6,7 +6,7 @@ from dataclasses import replace
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt, QUrl, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
@@ -217,10 +217,23 @@ class FrameDesignDialog(QDialog):
         self.marker_role.currentIndexChanged.connect(self._refresh)
         self.sample.textChanged.connect(self._refresh)
         self.preview_width.currentIndexChanged.connect(self._refresh)
-        self.preview.resized.connect(lambda: QTimer.singleShot(0, self._refresh))
+        self._last_preview_viewport_size: QSize | None = None
+        self._preview_resize_timer = QTimer(self)
+        self._preview_resize_timer.setSingleShot(True)
+        self._preview_resize_timer.timeout.connect(self._refresh_for_preview_resize)
+        self.preview.resized.connect(self._preview_resize_timer.start)
         self._load_design(self.design)
         if self.existing is not None:
             self.code_tabs.setCurrentIndex(self.code_tabs.count() - (2 if mode == EditMode.HTML else 1))
+
+    def _refresh_for_preview_resize(self) -> None:
+        # setHtml() can hide and restore scrollbars, producing resize events
+        # even when the final viewport size did not change.
+        size = self.preview.viewport().size()
+        if size == self._last_preview_viewport_size:
+            return
+        self._last_preview_viewport_size = QSize(size)
+        self._refresh()
 
     def _form(self, key: str) -> QFormLayout:
         scroll = QScrollArea()

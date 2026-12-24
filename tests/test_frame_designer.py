@@ -8,7 +8,9 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog
 
 from dialogs.frame_design_dialog import FrameDesignDialog
@@ -148,6 +150,35 @@ def test_dialog_preview_reflects_frame_width_and_height(app: QApplication) -> No
     for _ in range(3):
         app.processEvents()
     assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width() / 2, abs=1)
+    dialog.close()
+
+
+def test_existing_frame_border_edit_does_not_repeat_preview_refresh(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = '<div style="border: 1px solid #999999;">' + 'x' * 2000 + '</div>'
+    point = source.index('xxx')
+    dialog = FrameDesignDialog(source, point, point, EditMode.HTML, Translator(Path("resources"), "en"))
+    assert dialog.existing is not None
+    calls = 0
+    original_refresh = dialog._refresh
+
+    def count_refresh() -> None:
+        nonlocal calls
+        calls += 1
+        original_refresh()
+
+    monkeypatch.setattr(dialog, "_refresh", count_refresh)
+    dialog.show()
+    app.processEvents()
+    width = dialog.border_controls[0][0]
+    QTest.mouseClick(width, Qt.MouseButton.LeftButton)
+    width.setValue(2)
+    QTest.qWait(350)
+    assert calls < 15
+    assert dialog.apply_button.isEnabled()
+    assert 'border' in dialog.outputs['CSS'].toPlainText()
+    assert '2px' in dialog.outputs['CSS'].toPlainText()
     dialog.close()
 
 
