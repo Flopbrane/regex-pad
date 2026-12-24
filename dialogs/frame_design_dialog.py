@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import replace
 from html import escape
 from pathlib import Path
+from time import monotonic
+from uuid import uuid4
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, QSize, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
@@ -31,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app_logging import get_logger
 from editor.edit_mode import EditMode
 from editor.existing_frame import ExistingFrame, FrameEdit, find_existing_frame
 from editor.frame_designer import (
@@ -79,6 +82,12 @@ class FrameDesignDialog(QDialog):
         translator: Translator, parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._diagnostic_id = uuid4().hex[:12]
+        self._diagnostic_last: dict[str, float] = {}
+        self._diagnostic_active = False
+        self._diagnostic_resize_count = 0
+        self._diagnostic_controls: dict[QObject, str] = {}
+        self._diagnostic("open", status="started", existing_frame=None)
         self.mode = mode
         self.source = source
         self.body = source[start:end]
@@ -217,10 +226,64 @@ class FrameDesignDialog(QDialog):
         self.marker_role.currentIndexChanged.connect(self._refresh)
         self.sample.textChanged.connect(self._refresh)
         self.preview_width.currentIndexChanged.connect(self._refresh)
-        self.preview.resized.connect(lambda: QTimer.singleShot(0, self._refresh))
+        self._last_preview_viewport_size: QSize | None = None
+        self._preview_resize_timer = QTimer(self)
+        self._preview_resize_timer.setSingleShot(True)
+        self._preview_resize_timer.timeout.connect(self._refresh_for_preview_resize)
+        self.preview.resized.connect(self._queue_preview_resize)
         self._load_design(self.design)
         if self.existing is not None:
             self.code_tabs.setCurrentIndex(self.code_tabs.count() - (2 if mode == EditMode.HTML else 1))
+        self._diagnostic("open", status="completed", existing_frame=self.existing is not None)
+
+    def _diagnostic(self, operation: str, *, status: str, **context: object) -> None:
+        # Never record source text, paths, CSS, exception messages or selected content.
+        get_logger().info(
+            "Frame designer diagnostic", action="frame_designer." + operation,
+            status=status, category="frame_designer", context={"dialog_id": self._diagnostic_id, **context},
+        )
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.MouseButtonPress and watched in self._diagnostic_controls:
+            now = monotonic()
+            if now - self._diagnostic_last.get("click", -2.0) >= 1.0:
+                self._diagnostic_last["click"] = now
+                self._diagnostic("width_click", status="started", edge=self._diagnostic_controls[watched])
+        return super().eventFilter(watched, event)
+
+    def _queue_preview_resize(self) -> None:
+        self._diagnostic_resize_count += 1
+        if self._diagnostic_resize_count in (100, 1000, 10000):
+            self._diagnostic("preview_resize", status="count", count=self._diagnostic_resize_count)
+        self._preview_resize_timer.start()
+
+    def _refresh_with_diagnostics(self, reason: str, edge: str = "", width: float | None = None) -> None:
+        now = monotonic()
+        if now - self._diagnostic_last.get(reason, -2.0) < 1.0:
+            self._refresh()
+            return
+        self._diagnostic_last[reason] = now
+        self._diagnostic_active = True
+        self._diagnostic("refresh", status="started", reason=reason, edge=edge, width_px=width,
+                         preview_width=self.preview.viewport().width(), preview_height=self.preview.viewport().height())
+        try:
+            self._refresh()
+        except Exception as error:
+            self._diagnostic("refresh", status="failed", reason=reason, error_type=type(error).__name__)
+            raise
+        else:
+            self._diagnostic("refresh", status="completed", reason=reason, elapsed_ms=round((monotonic() - now) * 1000))
+        finally:
+            self._diagnostic_active = False
+
+    def _refresh_for_preview_resize(self) -> None:
+        # setHtml() can hide and restore scrollbars, producing resize events
+        # even when the final viewport size did not change.
+        size = self.preview.viewport().size()
+        if size == self._last_preview_viewport_size:
+            return
+        self._last_preview_viewport_size = QSize(size)
+        self._refresh_with_diagnostics("resize")
 
     def _form(self, key: str) -> QFormLayout:
         scroll = QScrollArea()
@@ -262,6 +325,11 @@ class FrameDesignDialog(QDialog):
         width.setSuffix(" px")
         width.setAccessibleName("border-width")
         slider.setAccessibleName("border-width")
+        edge = "all" if side is None else SIDES[side]
+        for control in (width, width.lineEdit(), slider):
+            if control is not None:
+                self._diagnostic_controls[control] = edge
+                control.installEventFilter(self)
         slider.valueChanged.connect(lambda value: width.setValue(value / 10))
         width.valueChanged.connect(lambda value: self._sync_slider(slider, value))
         style.addItems(BORDER_STYLES)
@@ -305,7 +373,10 @@ class FrameDesignDialog(QDialog):
             if key == "width":
                 for slider in self.border_sliders[1:]:
                     self._sync_slider(slider, float(value))
-        self._refresh()
+        if key == "width":
+            self._refresh_with_diagnostics("border_width", "all" if side is None else SIDES[side], float(value))
+        else:
+            self._refresh()
 
     def _reset_edges(self) -> None:
         width, style, color = self.border_controls[0]
@@ -387,8 +458,15 @@ class FrameDesignDialog(QDialog):
             f'<tr><td style="{preview_style}">{preview_body}</td></tr></table>'
         )
         self.preview.setMaximumWidth(self.preview_width.currentData() or 16777215)
+        if self._diagnostic_active:
+            self._diagnostic("preview_html", status="started")
         self.preview.setHtml(preview_html)
+        if self._diagnostic_active:
+            self._diagnostic("preview_html", status="completed")
+            self._diagnostic("preview_geometry", status="started")
         self._apply_preview_dimensions(fields)
+        if self._diagnostic_active:
+            self._diagnostic("preview_geometry", status="completed")
         if self.existing is not None:
             self._refresh_existing()
             return
