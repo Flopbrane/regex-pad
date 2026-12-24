@@ -1297,5 +1297,21 @@
   "script_marker.green": "緑",
   "script_marker.blue": "青",
   "script_marker.pink": "ピンク",
-  "script_marker.orange": "オレンジ"
+  "script_marker.orange": "オレンジ",
+  "marker_repair.title": "マーカーの修復…",
+  "marker_repair.instructions": "左からマーカーを選び、右側で対応する本文を選択して「この範囲に再指定」を押してください。不要な項目は削除し、全項目を確認してから保存します。",
+  "marker_repair.color": "色",
+  "marker_repair.assign": "この範囲に再指定",
+  "marker_repair.remove": "項目を削除",
+  "marker_repair.apply": "適用して保存",
+  "marker_repair.assigned": "指定済み",
+  "marker_repair.pending": "未確認",
+  "marker_repair.no_text": "以前の文字列は保存されていません",
+  "marker_repair.save_first": "本文を保存してから修復してください。",
+  "marker_repair.invalid_file": "対象に対応したマーカーJSONではないか、内容が不正です。",
+  "marker_repair.select_text": "右側の本文で範囲を選択してください。",
+  "marker_repair.overlap": "別のマーカーと重なる範囲は選択できません。",
+  "marker_repair.unresolved": "すべての項目を再指定するか、不要な項目を削除してください。",
+  "marker_repair.source_changed": "本文が変更されました。修復を中止し、読み直してください。",
+  "marker_repair.sidecar_changed": "マーカーJSONが変更されました。修復を中止して読み直してください。"
 }

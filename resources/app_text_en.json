@@ -1297,5 +1297,21 @@
   "script_marker.green": "Green",
   "script_marker.blue": "Blue",
   "script_marker.pink": "Pink",
-  "script_marker.orange": "Orange"
+  "script_marker.orange": "Orange",
+  "marker_repair.title": "Repair markers…",
+  "marker_repair.instructions": "Select a marker on the left, select corresponding text on the right, and assign it. Remove unwanted entries and review all entries before saving.",
+  "marker_repair.color": "Color",
+  "marker_repair.assign": "Assign selected text",
+  "marker_repair.remove": "Remove item",
+  "marker_repair.apply": "Apply and save",
+  "marker_repair.assigned": "assigned",
+  "marker_repair.pending": "pending",
+  "marker_repair.no_text": "Original text was not saved",
+  "marker_repair.save_first": "Save the document before repairing markers.",
+  "marker_repair.invalid_file": "The marker JSON is invalid or belongs to another file.",
+  "marker_repair.select_text": "Select text in the document on the right.",
+  "marker_repair.overlap": "Marker ranges cannot overlap.",
+  "marker_repair.unresolved": "Assign or remove every marker before saving.",
+  "marker_repair.source_changed": "The document changed. Close the repair window and reload it.",
+  "marker_repair.sidecar_changed": "The marker JSON changed. Close the repair window and reload it."
 }
