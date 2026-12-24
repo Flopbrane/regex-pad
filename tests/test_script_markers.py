@@ -1,5 +1,6 @@
 """Persistent markers retain document content and stay independent per file."""
 from pathlib import Path
+import json
 
 import pytest
 
@@ -145,3 +146,28 @@ def test_new_or_changed_sidecar_is_never_overwritten_or_deleted(tmp_path: Path) 
     with pytest.raises(FileExistsError):
         editor.script_markers.save(path)
     assert sidecar.read_text(encoding="utf-8") == "changed by another editor"
+
+
+def test_saved_marker_contains_selected_text_and_loads_old_format(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+    path = tmp_path / "script.md"
+    text = "前😀文\n二行目\n終"
+    path.write_text(text, encoding="utf-8")
+    editor = TextEditor()
+    editor.setPlainText(text)
+    assert editor.script_markers.load(path) is None
+    # UTF-16 positions: the emoji occupies two code units.
+    editor.script_markers.add(1, 8, "yellow")
+    editor.script_markers.save(path)
+    sidecar = editor.script_markers.sidecar(path)
+    data = json.loads(sidecar.read_text(encoding="utf-8"))
+    assert data["markers"][0]["text"] == "😀文\n二行目"
+    del data["markers"][0]["text"]
+    sidecar.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    restored = TextEditor()
+    restored.setPlainText(text)
+    assert restored.script_markers.load(path) is None
+    assert restored.script_markers.ranges[0][0].selection().toPlainText() == "😀文\n二行目"
+    restored.script_markers.save(path)
+    assert json.loads(sidecar.read_text(encoding="utf-8"))["markers"][0]["text"] == "😀文\n二行目"
