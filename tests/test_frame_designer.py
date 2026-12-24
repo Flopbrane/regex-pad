@@ -214,3 +214,38 @@ def test_editor_action_applies_in_one_undo_only_to_original_selection(
         assert window.editor.toPlainText() == result
         window.editor.undo()
     assert window.editor.toPlainText() == ("edited after opening" if action == "edited" else source)
+
+
+def test_frame_diagnostics_record_stages_without_document_text(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dialogs import frame_design_dialog as module
+
+    records: list[tuple[str, dict[str, object]]] = []
+
+    class LoggerStub:
+        def info(self, message: str, **kwargs: object) -> None:
+            records.append((message, kwargs))
+
+    monkeypatch.setattr(module, "get_logger", lambda: LoggerStub())
+    secret = "本文をログに書かない秘密の文字列"
+    dialog = FrameDesignDialog(secret, 0, len(secret), EditMode.HTML, Translator(Path("resources"), "en"))
+    dialog.show()
+    app.processEvents()
+    width = dialog.border_controls[0][0]
+    QTest.mouseClick(width.lineEdit(), Qt.MouseButton.LeftButton)
+    width.setValue(2)
+    assert any(record[1].get("action") == "frame_designer.width_click" for record in records)
+    assert any(record[1].get("action") == "frame_designer.preview_html" and record[1].get("status") == "started" for record in records)
+    assert any(record[1].get("action") == "frame_designer.refresh" and record[1].get("status") == "completed" for record in records)
+    assert secret not in repr(records)
+
+    def fail(_value: str) -> None:
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(dialog.preview, "setHtml", fail)
+    with pytest.raises(RuntimeError):
+        dialog._refresh_with_diagnostics("test_failure")
+    assert any(record[1].get("status") == "failed" and record[1].get("context", {}).get("error_type") == "RuntimeError" for record in records)
+    assert secret not in repr(records)
+    dialog.close()
