@@ -444,7 +444,9 @@ characters). It does not add a site header, author/category, More Posts, or
 footer. A block explicitly in the article, such as Latest Posts, still renders.
 
 The export is under `Temp/WordPressPreview/`. Local display CSS, CSS imports,
-fonts, and images are embedded where exported. External URLs remain external.
+fonts, and images are embedded where exported. External URLs are retained in
+the HTML but automatic external resource loading is blocked by the snapshot policy.
+Scripts, frames, embedded objects, form submission, and automatic refresh are blocked.
 JavaScript and event handlers are omitted; native HTML `details` controls can
 still operate. The page remains viewable after WordPress exits. Copy a needed
 export elsewhere before cleaning preview data.
@@ -485,7 +487,7 @@ The preview server listens only on `127.0.0.1` and rejects HTTP writes.
 WordPress core and Twenty Twenty-Five are not modified. The live working
 database/article stays in the disposable runtime; a clean startup database is
 cached before article input. PHP-side external API/oEmbed processing is outside
-this local baseline. Remote browser assets still require their external URLs.
+this local baseline. Live theme preview can still request remote browser assets.
 
 ## Appearance and reference tools
 
