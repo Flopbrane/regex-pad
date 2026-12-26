@@ -57,6 +57,26 @@ def test_incomplete_runtime_is_not_ready(tmp_path: Path) -> None:
     assert not wordpress_runtime.runtime_ready(tmp_path)
 
 
+def test_portable_node_skips_prereleases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A prerelease in the official index must not break stable LTS selection."""
+    releases = [
+        {"version": "v99.0.0-alpha", "lts": False},
+        {"version": "v26.15.1", "lts": "test"},
+    ]
+    urls: list[str] = []
+
+    def response(url: str, **kwargs: object) -> io.BytesIO:
+        urls.append(url)
+        if url.endswith("index.json"):
+            return io.BytesIO(json.dumps(releases).encode())
+        raise wordpress_runtime.PreparationCancelled()
+
+    monkeypatch.setattr(wordpress_runtime, "urlopen", response)
+    with pytest.raises(wordpress_runtime.PreparationCancelled):
+        wordpress_runtime._portable_node(tmp_path, threading.Event())
+    assert urls[-1] == "https://nodejs.org/dist/v26.15.1/SHASUMS256.txt"
+
+
 def test_cancelled_download_preserves_previous_archive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """取り消したダウンロードが前のアーカイブを維持することを確認する。"""
     save_file_path = tmp_path / "wordpress.zip"

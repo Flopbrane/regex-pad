@@ -174,7 +174,10 @@ DATAS.append((str(deletion_list), "."))
 # An onedir distribution carries all preview dependencies under _internal.
 # Direct spec builds require prepared data; build.ps1 prepares it automatically.
 if os.environ.get("REGEXPAD_SKIP_WORDPRESS_RUNTIME") != "1":
-    DATAS.extend(runtime_datas(PROJECT_DIR / "runtime" / "wordpress-preview"))
+    runtime_root = Path(os.environ.get(
+        "REGEXPAD_WORDPRESS_RUNTIME_ROOT", str(PROJECT_DIR / "runtime" / "wordpress-preview")
+    ))
+    DATAS.extend(runtime_datas(runtime_root))
 
 resources_dir = PROJECT_DIR / "resources"
 if resources_dir.exists():

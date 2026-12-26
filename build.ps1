@@ -1,13 +1,15 @@
 param(
     [switch] $SkipWordPressRuntime,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]
-    [string] $DistSubdirectory
+    [string] $DistSubdirectory,
+    [string] $PythonExecutable = "D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe",
+    [string] $WordPressRuntimeDirectory
 )
 
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$PythonExe = "D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe"
+$PythonExe = $PythonExecutable
 $SpecPath = Join-Path $ProjectRoot "regex-pad.spec"
 
 # PyInstallerで生成された onedir 版の EXE 名。
@@ -31,6 +33,9 @@ $ResourceSourcePath = Join-Path $ProjectRoot "resources"
 $DictionarySourcePath = Join-Path $ProjectRoot "dictionaries"
 $AssetSourcePath = Join-Path $ProjectRoot "assets"
 $WordPressRuntimePath = Join-Path $ProjectRoot "runtime\wordpress-preview"
+if ($WordPressRuntimeDirectory) {
+    $WordPressRuntimePath = [System.IO.Path]::GetFullPath($WordPressRuntimeDirectory)
+}
 $DeletionListSourcePath = Join-Path $ProjectRoot "DELET_ITEMS_LIST.md"
 $ColorPresetsSourcePath = Join-Path $ProjectRoot "color_presets.json"
 $ExistingDistAppPath = Join-Path $DistRoot $AppDistName
@@ -404,6 +409,8 @@ try {
 
     $OriginalPath = $env:Path
     $OriginalSkipWordPressRuntime = $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME
+    $OriginalRuntimeRoot = $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT
+    $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT = $WordPressRuntimePath
     $env:Path = (($OriginalPath -split ";") | Where-Object {
             $_ -notmatch "\\\.cache\\codex-runtimes" -and
             $_ -notmatch "\\\.codex\\tmp" -and
@@ -557,6 +564,7 @@ finally {
         $env:Path = $OriginalPath
     }
     $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME = $OriginalSkipWordPressRuntime
+    $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT = $OriginalRuntimeRoot
     if ($null -ne $PreservedPortableDataPath -and (Test-Path -LiteralPath $PreservedPortableDataPath)) {
         $ResolvedPreservedPath = (Resolve-Path -LiteralPath $PreservedPortableDataPath).Path
         $ExpectedTempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())

@@ -1,5 +1,249 @@
 # Regex Pad 開発計画・作業記録
 
+<!-- dump-analysis-20261226:start -->
+## 2026-12-26 ミニダンプ直接解析の追記（16:37 JST）
+
+依頼：コピーされた122626-34078-01.dmpを解析し、「脆弱性対策.md」「SCRIPT_STEPS.md」の両方に記録する。
+
+**結論：WindowsのSystemワーカースレッドが、キャッシュされたファイルの後処理からNTFSのクローズ処理を経由し、nt!FsRtlUninitializeOplock+0x2bfで不正ポインターを読み取って停止したことを直接確認した。発生箇所・処理経路は確認済み。根本原因となったドライバー／OS不具合／メモリ破損の発生元、対象ファイル・ドライブは未特定。**
+
+前節の「ダンプ本体はアクセス拒否で未解析」は当時の履歴。利用者によるコピー後、今回の直接解析でそのBLOCKEDは解消した。Windows保護フォルダー内の元ファイルやACLは変更していない。
+
+### 入力と解析環境
+
+- 入力：D:\PC\Python\regex_pad_project\install_records\reboot_20261226\dump_inbox\122626-34078-01.dmp
+- サイズ：228352 bytes。形式：Mini Kernel Dump（主にレジスターとスタックを含む小さいダンプ）。
+- SHA-256：6f2f1bedfba7edeb620dd4955f4a9b46be48e08d8e68e2dc6d908edb4a1235f1。解析前後で一致。
+- 既に利用者が起動していたWinDbgパッケージMicrosoft.WinDbg_1.2606.22001.0のamd64/cdb.exeを使用。AuthenticodeはValid、署名者Microsoft Corporation。エンジン10.0.29617.1000 AMD64。
+- 公式シンボルはhttps://msdl.microsoft.com/download/symbolsから取得し、install_records/reboot_20261226/symbolsへ保存。nt／Ntfs／FLTMGRのPDBシンボルを解決。確認ログにWRONG_SYMBOLS／mismatchedの表示はない。
+- 開始時に別途ダウンロードしていたMicrosoftデバッガーの取得は、既存の署名済みCDBを確認後に中止。未使用の自分の一時ダウンロードファイルだけを削除。新たなシステムインストールやアプリ依存の追加はしていない。
+- ダンプを外部の解析サイトへ送信する操作は行っていない。
+
+### ダンプで確認した事実
+
+| 項目 | 直接解析の結果 |
+|---|---|
+| クラッシュ時刻 | 2026-12-26 13:49:30.091 JST |
+| 稼働時間 | 9 days 7:29:44.883 |
+| 停止コード | SYSTEM_THREAD_EXCEPTION_NOT_HANDLED、0x7E |
+| 例外 | 0xC0000005、読み取りアクセス違反 |
+| 発生箇所 | nt!FsRtlUninitializeOplock+0x2bf、0xfffff80077edfc5f |
+| 障害分類 | AV_nt!FsRtlUninitializeOplock（前回のApplication WER分類とも一致） |
+| 実行主体 | PROCESS_NAME=System、所有プロセスPID4、システムワーカースレッド |
+| 例外コンテキスト | rbx=fbffc28698d70d30、命令mov rsi,qword ptr [rbx+0B8h]。不正なアドレスを参照している |
+| 例外レコードの読取先表示 | ffffffffffffffff。上記レジスター・命令と併せて記録し、これだけでRAM故障等を判定しない |
+| カーネルimage | ntkrnlmp.exe 10.0.26100.10248 |
+| Ntfs.sys | 10.0.26100.10248 |
+| FLTMGR.SYS | 10.0.26100.9974。コンポーネント版の違いだけで不整合や原因とは判定しない |
+
+ダンプ内の時刻13:49:30.091は、前回Event6008が報告した前回終了時刻13:40:26とは異なる。クラッシュ時刻の根拠はダンプの値として明示し、13:40:26を例外発生の確定時刻には使わない。OS起動13:50:22との前後関係は整合する。
+
+### 呼び出しスタックと解釈
+
+主要な呼出経路（呼び出し元から停止箇所へ）：
+
+    nt!ExpWorkerThread
+      → nt!MiSegmentDereferenceWorker
+      → nt!MiRemoveUnusedSegments / MiDeleteCachedEntries等
+      → nt!MiSegmentDelete
+      → nt!IopDeleteFile
+      → FLTMGR!FltpDispatch
+      → Ntfs!NtfsFsdClose / NtfsCommonClose
+      → Ntfs!NtfsDecrementCloseCounts / NtfsTeardownStructures
+      → Ntfs!NtfsDeleteScb
+      → nt!FsRtlUninitializeOplock+0x2bf（読み取りアクセス違反）
+
+- ファイルに関するキャッシュ／オブジェクトの後処理中に、NTFSのクローズ処理からoplock解放処理へ進んで停止した経路を確認できた。関数名中のDeleteだけで利用者ファイルを削除していたとは判断しない。
+- 現在の例外スタックにはPython、PySide6、Regex-Padのユーザーモード実行箇所は現れていない。アプリの通常例外による終了ではなく、Windowsカーネル側の停止である。
+- ただしユーザーモードのI/Oが契機だった可能性、別ドライバーによる先行した状態破壊、OS不具合、ハードウェア由来のメモリ破損等は、この小さいダンプでは区別できない。依存更新や特定アプリが原因だった／無関係だったと断定しない。
+- スタックにあるFLTMGRはWindowsのフィルターマネージャー。Defender、クラウド同期等の特定ミニフィルターが原因という証拠にはならない。スタックに特定ドライバー名がないことだけで関与を除外しない。
+- WinDbgのIMAGE_NAME=ntkrnlmp.exeは停止箇所のモジュールを示す。ntkrnlmp.exeが破損した、Windows本体のバグだ、という根本原因の確定ではない。
+- 対象ファイル名、関係したボリューム、Dドライブの故障かどうかは特定できていない。再起動後のNULファイルやWinError1392も、物理ディスク故障の証明にはならない。
+
+### 実行した解析と限界
+
+- .bugcheck、.time、vertarget、!analyze -vで停止コード・時刻・分類を確認。
+- .exr 0xffffa80c03126e88、.cxr 0xffffa80c03126680、kvで例外・レジスター・シンボル付きスタックを確認。
+- !threadでSystem所有スレッドを確認。IRP等は必要なメモリがダンプに含まれず読めない箇所があった。これはログ上のメモリ読取制限であり、追加のディスク故障の証拠ではない。
+- lmvm nt／Ntfs／FLTMGRでモジュール版とシンボルを確認。
+- !blackboxntfsはNo NTFS Blackbox dump file data found、!blackboxbsdはNo bootstat stream。!blackboxpnpから追加の原因情報は得られなかった。
+- 初回CDBでは!analyze -v／例外／スタック確認を完了後、不要な全モジュール時刻列挙lm t nを途中で中止（そのプロセスは中断終了）。cdb-analysis.logに主要結果を保存。
+- 必要な例外・スタック・3モジュール・Blackbox確認に絞った再実行は終了コード0で完了（cdb-focused.log）。初回コマンド列全体を正常終了したとは記録しない。
+- このダンプだけから、不正ポインターがいつ誰によって作られたかを遡ることはできない。根本原因特定はUNVERIFIED。
+
+### 次に調べる項目と今回の作業範囲
+
+1. Windows更新・ストレージ／ファイルシステム関連ドライバー・ミニフィルターの更新履歴と、再発時の操作・時刻を照合する。今回一致する修正KBや特定の原因ドライバーは確認できていない。
+2. 再発時は追加のカーネルメモリダンプ等で、IRP・ファイルオブジェクト・プール・フィルターの状態を確認できるようにすることを検討する。現在は小さいメモリダンプ設定のまま。
+3. 過去の0x1A等も含めて再発傾向を評価し、必要ならメモリ／ストレージ診断を別工程で検討する。現在の結果だけでRAMやSSDの交換を勧める根拠はない。
+
+今回行ったのは読み取り解析と記録更新。Windows設定変更、ドライバー削除・更新、Defender停止、Driver Verifier、chkdsk修復、メモリ診断や再起動は実施していない。アプリソース・依存環境・EXEも変更していない。
+
+### 記録・検証結果
+
+- 解析本文を「脆弱性対策.md」「SCRIPT_STEPS.md」の両方に同一内容で追加し、前回のログ調査・脆弱性対策・作業前変更を保持する。
+- 証拠：install_records/reboot_20261226/cdb-analysis.log、cdb-focused.log、dump-analysis-summary.json、debugger-provenance.json。前回のSystem.json／Application.json等も保持。
+- 検証：入力ダンプSHA-256不変、2文書の追記一致・既存本文保持、他の変更済みファイル不変、git diff --checkを確認。今回は記録のみの変更なのでpytest/Ruff/Pyrightは再実行していない。
+- 状態：ダンプ直接解析PASS、Windowsログとの障害分類照合PASS、根本原因・対象ファイル／ドライブ特定UNVERIFIED。原因解消・再発防止完了とは扱わない。
+
+参考：[Microsoft 0x7E](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x7e--system-thread-exception-not-handled)、[FsRtlUninitializeOplock](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-_fsrtl_advanced_fcb_header-fsrtluninitializeoplock)。
+
+<!-- user-windbg-confirmation-20261226 -->
+### 利用者提供のWinDbg表示との追加照合
+
+利用者提供の「貼り付けたテキスト.txt」を確認。!analyze -vの出力まで含まれ、0x7E／0xC0000005、PROCESS_NAME=System、nt!FsRtlUninitializeOplock+0x2bf、NTFSクローズ経路、FAILURE_BUCKET_ID=AV_nt!FsRtlUninitializeOplockがこちらの直接解析と一致した。根本原因未確定という結論は変更しない。
+
+Unable to get PEB pointerやTimestamp: unavailable等の表示だけで、新たなクラッシュやドライバー破損とは判断しない。小さいダンプや選択したコンテキストで読める情報には制約がある。列挙されたドライバーの存在も、そのドライバーが原因である証拠にはならない。追加のデバッガーコマンド入力を利用者へ依頼する必要はない。
+
+原文をinstall_records/reboot_20261226/user-windbg-output-20261226.txtに保存し、添付原文とのSHA-256一致を確認した。この追記は記録のみで、アプリ・OS・依存環境は変更していない。
+
+<!-- dump-analysis-20261226:end -->
+
+<!-- reboot-investigation-20261226:start -->
+## 2026-12-26 突然の再起動の原因調査（Windowsログ・ダンプ読取制限あり）
+
+依頼：今回の突然の再起動をミニダンプとWindowsログから調査し、本書ともう一方の記録ファイルの両方に結果を残す。
+
+**暫定結論：システムスレッドのアクセス違反によるカーネルクラッシュ。Windows自動解析の障害分類は AV_nt!FsRtlUninitializeOplock。ファイルシステムのoplock解放処理周辺が調査対象だが、原因ドライバー・根本原因は未確定。ミニダンプ本体はアクセス拒否のため未解析。**
+
+### 取得した証拠・時系列（JST）
+
+| 時刻・記録 | 確認結果 |
+|---|---|
+| EventLog6008が報告した前回終了時刻 | 2026-12-26 13:40:26。この値だけで例外発生の正確な瞬間とは断定しない |
+| Win32_OperatingSystemの起動時刻 | 13:50:22.500 |
+| System / volmgr161 / 13:50:25.289 | ダンプ生成エラー、BugCheckProgress 0x00020044 |
+| System / volmgr162 / 13:50:25.331 | ダンプ生成成功。161もあるため、どの処理が失敗したか・ダンプの完全性は未確定 |
+| System / Kernel-Power41 / Record56183 | BugcheckCode126（16進0x7E）、PowerButtonTimestamp0、SleepInProgress0、LongPowerButtonPressDetected=false |
+| System / WER-SystemErrorReporting1001 / 13:50:56.313 | 0x0000007e (0xffffffffc0000005, 0xfffff80077edfc5f, 0xffffa80c03126e88, 0xffffa80c03126680) |
+| Application / WER1001 / Record63330 / 13:51:23.485 | EventName=BlueScreen、Bucket=AV_nt!FsRtlUninitializeOplock |
+| 同一インシデントの照合 | ReportId=1cc8364c-b456-494b-9152-3a7a03a1bf3d、停止コードと全パラメーターが一致 |
+| ダンプのメタデータ | C:\Windows\Minidump\122626-34078-01.dmp、228352 bytes、更新13:50:53。存在・サイズは確認できたが内容は読めない |
+
+0x7EはSYSTEM_THREAD_EXCEPTION_NOT_HANDLED、例外0xC0000005はメモリアクセス違反。Windowsの自動解析はカーネル側のFsRtlUninitializeOplock付近を示している。同関数はファイルアクセス調整用のoplockを解放する処理に関係する。AVという分類はアクセス違反を示し、ウイルス対策ソフトが原因という意味ではない。
+
+### ログから分かった点と限界
+
+- 対象PCはWindows11 Home 26H2、10.0.26300.10253。CrashControlはAutoReboot=1、CrashDumpEnabled=3（小さいメモリダンプ）。設定は読み取りのみで変更していない。
+- 自動再起動が有効なため、停止画面を確認する前に再起動した可能性はある。ただし画面が表示されなかった理由は特定できていない。
+- 13:20～14:00のSystem253件・Application50件を取得。調査範囲内に、この再起動を説明する予定再起動の1074／正常終了6006は見当たらない。Kernel-Power41だけで電源故障とは判定しない。
+- 12/25 00:00～12/26 14:00にSystemのWHEA、disk、Ntfs、stornvme、storahci、storport、Display、nvlddmkm等を照合。抽出9件はNTFS98の正常通知で、当該抽出範囲にハードウェア／ストレージ／画面ドライバーの警告・エラーは見当たらない。RAM・SSD・GPUの健全性を保証する検査ではない。
+- 再起動後のIntel Platform License Managerサービスのタイムアウト、Firewall設定読取失敗、EdgeUpdateのOnLogonLaunchErrorは記録されているが、発生順序だけで再起動前の原因とは扱わない。
+- 過去のBlueScreen記録をReportIdで区別すると、2026-07-07に0x7E／AV_nt!SmFree、2026-10-25に0x1A／0x1a_3453_ANALYSIS_INCONCLUSIVE!unknown_functionがある。同じReportIdの複数イベントを複数クラッシュとして数えない。今回と同一原因とも、RAM故障とも断定しない。
+- FsRtlUninitializeOplockという発生箇所だけでWindows本体、Ntfs、Defender、クラウド同期等の特定ドライバーを原因と断定できない。ファイルシステム／フィルタードライバー、カーネルの不具合、事前のメモリ破損等を、スタックと例外コンテキストから切り分ける必要がある。
+- 依存インストール中のファイルI/Oと、再起動後のNULファイル／Node読取エラーは作業状況として記録済み。ただしpip、Regex-Pad、PySide6がOSクラッシュを引き起こしたという因果関係や、物理ディスク故障の証明にはならない。
+
+### ミニダンプ解析が止まっている理由
+
+- 指定Pythonによるダンプ本体のread_bytesはPermissionError（アクセス拒否）。Get-Aclもアクセス拒否。
+- 対応するWER ReportArchiveのReport.werもアクセス拒否。Applicationログの自動解析情報を代替証拠として使用した。
+- WinDbg/CDB/dumpchkはコマンド検索・確認した標準配置・WinDbg Appx登録からは検出できなかった。PC上の全フォルダーを網羅した検索ではない。
+- ACL変更、所有権取得、管理者プロセスの起動、外部サービスへのダンプ送信は行っていない。
+- !analyze -v、例外レコード／コンテキスト、呼出スタック、クラッシュ時のモジュール版・フィルター関与、ダンプの破損有無はUNVERIFIED。Windowsエラー報告のバケット確認を「ミニダンプ直接解析済み」とは表現しない。
+
+続きのため、利用者がエクスプローラーで元ダンプを次のフォルダーへコピーする必要がある（元ファイルは残す）。Windowsが確認を表示した場合は、その操作を利用者側で行う。既存ACLを緩める必要はない。
+
+コピー元：C:\Windows\Minidump\122626-34078-01.dmp
+
+コピー先：D:\PC\Python\regex_pad_project\install_records\reboot_20261226\dump_inbox\122626-34078-01.dmp
+
+コピーをこちらで読み取れることを確認できたら、Microsoftデバッガーで停止コード・例外アドレス・スタック・モジュールを照合する。ダンプ解析でも根本原因が確定しない場合は、追加ログや診断が必要になる。今回はドライバー削除、Defender停止、Driver Verifier、chkdsk修復、メモリ診断による再起動等は実施していない。
+
+### 記録と検証
+
+- ローカル証拠：install_records/reboot_20261226/ のSystem.json、Application.json、reliability.json、system-inventory.json、system-drivers.json、storage-hardware-history.json、bluescreen-history.json、recent-update-history.json。
+- 本文は「脆弱性対策.md」「SCRIPT_STEPS.md」の両方へ同じ内容を追加。既存の依存更新・EXE監査記録と作業前の変更は保持。
+- 今回はアプリコード・依存環境・EXEを変更していない。pytest/Ruff/Pyrightの再実行は行わず、記録の一致、既存本文の保持、git diff --checkを確認する。前回1910件PASSを今回の新規実行結果として扱わない。
+- 調査状態：ログ解析は実施済み、ミニダンプ直接解析と根本原因特定はBLOCKED／UNVERIFIED。
+
+参考：[Microsoft 0x7E](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x7e--system-thread-exception-not-handled)、[oplock関連API](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-_fsrtl_advanced_fcb_header-fsrtlinitializeoplock)、[Kernel-Power41](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart)。
+
+<!-- reboot-investigation-20261226:end -->
+
+<!-- security-refresh-20261226:start -->
+## 2026-12-26 依存更新・回帰テスト・EXE再ビルド・再監査の結果
+
+**工程は実施済み。既知脆弱性の全解消・通常GUI受入・公開リリースは未完了。今回のEXEは検証用。**
+
+### 依頼と環境の保全
+
+依頼：現環境を残し、依存更新・互換性確認 → 回帰テスト → EXE再ビルド・再監査を実施し、「脆弱性対策.md」「SCRIPT_STEPS.md」の両方に記録する。
+
+- 正本：D:\PC\Python\regex_pad_project。HEAD d12a2e151bb05e044384c2441e048552ade4b900 に未コミット変更を適用。作業開始前からのSCRIPT_STEPS.md変更を保持。git add / commit / push / リリースは未実施。
+- 旧環境：D:\Dev\venvs\venv_txt_edit312（Python3.12.10 / Qt6.11.2）を保持。起動・Qt読み込み、更新前後のpip freeze全件一致、pyvenv.cfgと旧runtime ready.jsonのSHA-256一致を確認。requirements_dev.txtは比較確認後に更新先の版へ変更。全ファイル・ディスク全体の完全性を保証する検査ではない。
+- 更新先：D:\Dev\venvs\venv_txt_edit312_security_20261226。Python本体は指定環境と同じ3.12.10。別メジャーへの移行や本体のソースビルドは未実施。
+- 新runtime：install_records/security_20261226/runtime-candidate。旧runtime/wordpress-previewと既存の配布EXEを上書きするビルドは行っていない。設定・辞書・復旧データの一括置換も未実施。
+- 新EXE：dist/security-20261226/regex-pad/regex-pad.exe。build.ps1の既定Pythonは旧環境のままなので、再現時は下記の明示指定が必要。
+
+### Windows異常再起動と復旧
+
+- Windows起動時刻2026-12-26 13:50:22。Systemイベント1001にバグチェック0x0000007e、例外0xffffffffc0000005。Kernel-Power41 / EventLog6008も確認。
+- ダンプ：C:\Windows\Minidump\122626-34078-01.dmp（228352 bytes）。画面が出なくても異常終了の記録がある。原因ドライバー・ハードウェア・依存更新との因果関係は未特定。
+- 新環境のPySide6初期化ファイルが6418 bytes全てNULとなっており、最初のpytestはconftest importでFAIL。この試行を回帰テスト成功とは扱わない。
+- 全パッケージを --force-reinstall --no-cache-dir で再取得。インストールRECORDのSHA-256と13,629ファイルを照合し不一致0。Qt6.12.1 importとpip checkも成功。その後の検証を正式な結果とした。
+- 候補Node.exeでもWinError1392が一度発生。再取得後にNode26.15.1起動・npm監査・WordPress実稼働・配布先とのハッシュ一致を確認。原因確定・ディスク全体検査・OS修復は未実施。
+- イベントXML、更新前freeze・ハッシュ、失敗・復旧・最終検証ログはinstall_records/security_20261226/に保持。
+
+### 更新・変更内容
+
+| 対象 | 更新先／同梱確認値 |
+|---|---|
+| PySide6 / Essentials / Addons / shiboken6 | 6.11.2 → 6.12.1。同梱Qt6Core.dllも6.12.1.0 |
+| upstreamで分離されたPdf / WebEngineパッケージ | 各6.12.1.140。上流PySide6依存として取得・固定。新機能追加ではない |
+| PyInstaller / hooks | 6.22.3 / 2026.11 |
+| 開発依存 | requirements_dev.txtの30件を実環境の版へ固定。全freezeはnew-freeze.txt |
+| Playground | 3.1.60 → 3.1.72 |
+| Node | 旧runtime24.22.1 → 新runtime26.15.1。公式SHA-256照合を伴う取得 |
+| WordPress | 旧runtime7.1.3 → 新runtime7.2。ZIP内版・実起動を確認 |
+| PHP.wasm | 実行結果PHP_VERSION=8.3.37。後述の修正待ち |
+| Python / OpenSSL | 3.12.10 / 3.0.16のまま。残課題 |
+
+build.ps1に -PythonExecutable / -WordPressRuntimeDirectory を追加。specはREGEXPAD_WORDPRESS_RUNTIME_ROOTで同じruntimeを選び、環境変数はビルド後に復元する。省略時の既定動作を保持。Node公式一覧のプレリリース表記で整数変換が失敗する問題を修正し、安定LTSだけを選択。アプリ側最低Node版は検証した26.15.1へ引き上げた。
+
+変更：requirements_dev.txt、build.ps1、regex-pad.spec、preview/wordpress_runtime.py、tests/test_wordpress_preview.py、tests/test_pyinstaller_spec.py、docs/HOW_TO_USE.md、docs_jp/HOW_TO_USE_jp.md、THIRD_PARTY_NOTICES.md、本書ともう一方の記録ファイル。監査用スクリプト・ログはgitignoredのinstall_records以下。脆弱性対策.mdも従来どおりローカル管理。
+
+### 検証結果
+
+| 検証 | 状態・証拠 |
+|---|---|
+| 旧環境の関連pytest | PASS：62件（初期変更の確認） |
+| 更新先・最終ソースの全pytest | PASS：1910件、51.74秒（final-full-pytest.log） |
+| 更新先の関連pytest | PASS：63件（Node最低版・specのruntime指定を含む） |
+| Pyright | PASS：0 errors / 0 warnings（final-pyright.log） |
+| 変更PythonファイルのRuff | PASS（changed-ruff.log） |
+| Ruff全体（生成記録install_recordsを除外） | FAIL：7件。既存UTC表記指摘6件、editor/tag_insert.pyの未使用E501 noqa1件。無関係なコードの一括修正は未実施 |
+| pip check | PASS：依存不整合0 |
+| pip-audit更新先実環境 | PASS：58パッケージ、既知脆弱性0、skipped0 |
+| pip-audit固定requirements_dev.txt | PASS：30パッケージ、既知脆弱性0、skipped0。推移依存は実環境監査で別確認 |
+| npm audit | PASS：更新先lockのproduction依存0件。Node/PHP/WordPress本体の全CVEを保証しない |
+| Bandit（git追跡アプリPython162ファイル） | 要個別評価：111指摘（HIGH1 / MEDIUM11 / LOW99）。確定脆弱性111件という意味ではない。B324はfile_backup_manager.py:59のパス識別用SHA-1、MEDIUMはURL読み込み11件。詳細bandit-app-source.json |
+| WordPress実稼働（取得先・配布先） | PASS：7.2起動、動的ブロック/CSS、本文、ループバック限定、HTTP書込拒否、停止、runtime非改変（bundled-wordpress-check.log） |
+| EXEビルド | PASS：PyInstaller、build.ps1のリソース・文書コピー、Qt DLL読み込み検査成功 |
+| 配布runtimeのSHA-256 | PASS：監査元233ファイルと全件一致。不一致0 |
+| PIL混入確認 | PASS：EXEのPYZ内にPILモジュールなし。旧環境のPillow検出数を新EXEへ転記していない |
+| EXE起動簡易確認 | Qt offscreenで5秒後のプロセス生存を確認。WM_CLOSEで終了できず、検証プロセスを強制終了（終了値1）。正常終了・通常GUIのPASSとは扱わない |
+| Windows通常GUI・IME・実利用の受入 | UNVERIFIED |
+| git diff --check | PASS |
+
+ビルド再現コマンド（正本で実行）：
+
+    & .\build.ps1 -PythonExecutable 'D:\Dev\venvs\venv_txt_edit312_security_20261226\Scripts\python.exe' -WordPressRuntimeDirectory 'D:\PC\Python\regex_pad_project\install_records\security_20261226\runtime-candidate' -DistSubdirectory security-20261226
+
+本作業では新規配布先へビルドした。同じ配布先を再利用する場合は、その中の利用者データの有無を先に確認する。
+
+EXE SHA-256：cc00e0351785f7eba6d3d74c61da268b8720625bc1ca4b11ff313140ce27cf7e。EXE本体の識別用で、フォルダー全体の無欠陥性を示すものではない。DLL版一覧はbundled-dll-versions.json、runtime照合はbundle-audit-summary.json、ソース状態はsource-state.jsonを参照。
+
+### 未解消事項と再評価条件
+
+- **Python本体**：3.12.10のまま。公式3.12.16はセキュリティリリースだがソースのみでWindowsインストーラーはない。Python/OpenSSL/Expatを別工程で更新・検証する必要がある。pip-audit0件と本体の安全性は別。[Python公式](https://www.python.org/downloads/release/python-31216/)
+- **Qt**：6.12.1で一部修正は取り込まれたが、CVE-2026-124650は6.12.1まで対象。6.12.2または正式バックポートを入手・検証するまで未完了。実アプリでの到達可能性は未評価。[Qt公式](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt)
+- **PHP.wasm**：実測8.3.37。公式8.3.38は2026-12-17のセキュリティ更新。最新取得Playground3.1.72のWASMも古く、当該WASMのバックポート有無・全修正適用は未確認。上流対応版を入手後、実PHP版・互換性・配布物を再検証する。CGI/FPM等の指摘がそのままWASMへ該当するとも断定しない。[PHP公式](https://www.php.net/ChangeLog-8.php#8.3.38)
+- **Node**：26.15.1を実測・要求。公式JSON.parse修正情報と照合済み。将来の修正は継続確認が必要。[Node公式](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)
+- RP-01テーマプレビューの外部通信/ナビゲーション、RP-03正規表現処理制限、RP-05リンク検査制限等の未チェック項目は、この依存更新だけで完了としない。Bandit個別評価、Ruff全体、通常GUI受入、PCクラッシュ原因調査も残る。
+- 旧環境は保全目的で残しており、そこに残るPillow等の検出事項を修正済みとはしていない。新EXEを含め「既知脆弱性はすべて解消」とは結論しない。
+
+<!-- security-refresh-20261226:end -->
+
 今後の開発方針、実装状況、残作業、確認結果はこのファイルに記録する。利用者向けの操作手順は [日本語ガイド](docs_jp/HOW_TO_USE_jp.md) と [英語ガイド](docs/HOW_TO_USE.md) を参照。最終整理は2026-12-05。
 
 ## 開発・検証の方針
@@ -1224,3 +1468,13 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS: 指定Pythonの全件pytest1,908件（最終78.80秒、Qt offscreen）。関連127件、Qt150%相当の角丸・枠デザイナー25件、変更PythonファイルのRuff、全件Pyright（エラー・警告0件）、git diff --check。
 - FAIL（既存・今回未変更）: 全件Ruffは `editor/tag_insert.py:2` の未使用 `# ruff: noqa: E501` によるRUF100が1件。変更ファイルのRuffは通過し、この無関係な既存ファイルは変更していない。
 - UNVERIFIED: 実際のWindows画面でのポインター操作、WordPress本番テーマ、配布EXE。Qt offscreenの描画画像は確認したが、通常デスクトップ上の受入とは区別する。新モジュールは通常import、追加文言は既存JSON内なのでspec/buildの変更は不要。EXEビルド・コミット・push・公開は行っていない。
+
+
+### 脆弱性対策チェックリストの進捗整理（2026-12-26 JST）
+
+- ユーザー指定の `脆弱性対策.md` を、現ソース・テスト・本会話での監査結果と照合して更新。確認時のHEADは `d12a2e151bb05e044384c2441e048552ade4b900`。初版の調査コミットはそのまま保持した。
+- 実装・確認済みの範囲28項目を[x]にし、未完了49項目は[ ]のまま保持。複合項目は、静的版CSPとテーマ版、npmロック固定/手動auditとビルド時自動audit、現EXEの版確認と更新後再ビルドなどを分けた。監査実施と脆弱性解消を区別する凡例も追加した。
+- 指定Python 3.12.10、Windows 11、Qt 6.11.2、実環境57パッケージの一覧を文書に記録。前回のnpm audit 0件、pip-auditのPillow 43件、同梱版の読み取り結果も、対象・制約・未修正状態を明示して記録した。
+- PASS: 指定Pythonで `tests/test_static_snapshot.py tests/test_wordpress_preview.py tests/test_link_checker.py tests/test_module_cleaner.py tests/test_cleanup_inventory.py tests/test_file_manager.py tests/test_file_backup_manager.py tests/test_unsaved_backup_manager.py tests/test_marker_recovery.py` の121件（13.10秒）、`tests/test_macro_json_io.py` の7件（0.77秒）を再確認。Qt offscreen・一時フォルダー・モック/ローカルHTTPによる検証で、実利用者データの削除や外部サービスの攻撃検証は行っていない。
+- 全件pytest1,908件は当日の既存実施記録として引用。文書だけの更新のため、全件pytest/Ruff/Pyrightやネットワーク依存監査を再実行済みとは記載していない。未完了の依存更新・別venv検証・Bandit・CI・再ビルド・実画面受入は未チェックのまま。
+- 今回の変更は指定文書とSCRIPT_STEPS.mdのみ。対象文書は既存.gitignoreで除外されているため、除外設定を変えず正本のローカルファイルを直接更新した。ソース・依存・EXE・Git履歴は変更していない。

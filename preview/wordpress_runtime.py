@@ -18,8 +18,8 @@ from urllib.request import urlopen
 
 from portable_runtime import app_base_dir, bundled_base_dir
 
-PLAYGROUND_VERSION = "3.1.60"
-MINIMUM_NODE_VERSION = (24, 18, 0)
+PLAYGROUND_VERSION = "3.1.72"
+MINIMUM_NODE_VERSION = (26, 15, 1)
 PACKAGES = ("@wp-playground/wordpress", "@php-wasm/node-8-3")
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -97,12 +97,13 @@ def _download(url: str, save_file_path: Path, cancel: threading.Event) -> None:
 def _portable_node(runtime_root: Path, cancel: threading.Event) -> Path:
     """同梱Nodeの実行ファイルを探す。"""
     if os.name != "nt":
-        raise RuntimeError("Node.js 24.18 or later is required on this platform.")
+        raise RuntimeError("Node.js 26.15.1 or later is required on this platform.")
     with urlopen("https://nodejs.org/dist/index.json", timeout=15) as response:
         releases = json.load(response)
     compatible = [
         release for release in releases
-        if tuple(int(part) for part in release["version"].lstrip("v").split(".")) >= MINIMUM_NODE_VERSION
+        if re.fullmatch(r"v\d+\.\d+\.\d+", release["version"])
+        and tuple(int(part) for part in release["version"].lstrip("v").split(".")) >= MINIMUM_NODE_VERSION
         and release.get("lts")
     ]
     if not compatible:

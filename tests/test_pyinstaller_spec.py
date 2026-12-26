@@ -190,13 +190,19 @@ def _prepared_runtime(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return node
 
 
-def test_spec_bundles_runtime_dependencies_but_not_setup_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("override_root", [False, True])
+def test_spec_bundles_runtime_dependencies_but_not_setup_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, override_root: bool,
+) -> None:
     """specファイルのを同梱するの実行環境の依存関係の一方のしないの準備のキャッシュを確認する。"""
-    root = tmp_path / "runtime/wordpress-preview"
+    root = tmp_path / ("isolated-runtime" if override_root else "runtime/wordpress-preview")
     _prepared_runtime(root, monkeypatch)
     (tmp_path / "config.json").write_text("{}")
     (tmp_path / "DELET_ITEMS_LIST.md").write_text("inventory template")
     monkeypatch.delenv("REGEXPAD_SKIP_WORDPRESS_RUNTIME", raising=False)
+    monkeypatch.delenv("REGEXPAD_WORDPRESS_RUNTIME_ROOT", raising=False)
+    if override_root:
+        monkeypatch.setenv("REGEXPAD_WORDPRESS_RUNTIME_ROOT", str(root))
     prefix = Path("regex-pad.spec").read_text(encoding="utf-8").split("a = Analysis", maxsplit=1)[0]
     namespace: dict[str, object] = {"SPECPATH": str(tmp_path)}
     exec(prefix, namespace)  # noqa: S102 - Evaluate the project-owned spec data selection.

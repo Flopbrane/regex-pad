@@ -663,7 +663,7 @@ ZIP化は別途行い、文書同梱だけで通知内のライセンス確認�
 specを直接使う場合は、同じPythonで先に`-m preview.package_runtime`を実行します。
 spec直接実行で軽量版を作る場合は、`REGEXPAD_SKIP_WORDPRESS_RUNTIME=1`を指定できます。
 準備先はプロジェクトの`runtime/wordpress-preview/`で、グローバル導入は行いません。
-現在の実行部品はPlayground 3.1.60・PHP 8.3と、対応するNode 24.18以降です。
+現在の実行部品はPlayground 3.1.72・PHP 8.3と、対応するNode 26.15.1以降です。
 
 任意の実エンジン検証は、同じPythonによる`-m preview.verify_wordpress_preview`と
 `-m preview.verify_preview_modes`です。環境の準備を行う場合があり、

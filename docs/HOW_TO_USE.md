@@ -718,7 +718,7 @@ For direct spec builds, first run `-m preview.package_runtime` with the same
 interpreter. A direct lightweight spec build can set
 `REGEXPAD_SKIP_WORDPRESS_RUNTIME=1`. Runtime preparation stays under the
 project's `runtime/wordpress-preview/`; it does not install globally.
-The engine currently uses Playground 3.1.60/PHP 8.3 and compatible Node 24.18+.
+The engine currently uses Playground 3.1.72/PHP 8.3 and compatible Node 26.15.1+.
 
 Optional real-engine checks are `-m preview.verify_wordpress_preview` and
 `-m preview.verify_preview_modes` using that interpreter. They can prepare the
