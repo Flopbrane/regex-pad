@@ -1,11 +1,10 @@
 """Persistent markers retain document content and stay independent per file."""
-from pathlib import Path
 import json
+from pathlib import Path
 
 import pytest
-
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 
 from editor.text_editor import TextEditor
 
@@ -95,6 +94,7 @@ def test_window_menu_saves_and_restores_marker(tmp_path: Path) -> None:
     editor.setTextCursor(cursor)
     menu = window._create_editor_context_menu(2)
     marker_menu = next(action.menu() for action in menu.actions() if action.menu() and action.text() == window.translator.text('script_marker.menu'))
+    assert isinstance(marker_menu, QMenu)
     marker_menu.actions()[0].trigger()
     assert editor.script_markers.sidecar(path).exists()
     remove_menu = window._create_editor_context_menu(2)

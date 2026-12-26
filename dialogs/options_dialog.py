@@ -152,6 +152,7 @@ class OptionsDialogValues:
     frame_text_color: str
     wp_converter_executable: str
     syntax_color_profiles: dict[str, str]
+    ruler_width_mode: str = "half"
 
 
 class OptionsDialog(QDialog):
@@ -182,6 +183,9 @@ class OptionsDialog(QDialog):
         self.ruler_checkbox = QCheckBox(self)
         self.fixed_column_wrap_checkbox = QCheckBox(self)
         self.fixed_column_wrap_column_spin = QSpinBox(self)
+        self.ruler_width_mode_combo = QComboBox(self)
+        for mode in ("half", "full", "pixel"):
+            self.ruler_width_mode_combo.addItem(self.translator.text("options.ruler_width_mode." + mode), mode)
         self.visible_spaces_checkbox = QCheckBox(self)
         self.visible_tabs_checkbox = QCheckBox(self)
         self.visible_newlines_checkbox = QCheckBox(self)
@@ -340,8 +344,9 @@ class OptionsDialog(QDialog):
         self.word_wrap_checkbox.setChecked(settings.word_wrap_enabled)
         self.ruler_checkbox.setChecked(settings.ruler_enabled)
         self.fixed_column_wrap_checkbox.setChecked(settings.fixed_column_wrap_enabled)
-        self.fixed_column_wrap_column_spin.setRange(1, 500)
+        self.fixed_column_wrap_column_spin.setRange(1, 10000)
         self.fixed_column_wrap_column_spin.setValue(settings.fixed_column_wrap_column)
+        self.ruler_width_mode_combo.setCurrentIndex(self.ruler_width_mode_combo.findData(settings.ruler_width_mode))
         self.visible_spaces_checkbox.setChecked(settings.visible_spaces_enabled)
         self.visible_tabs_checkbox.setChecked(settings.visible_tabs_enabled)
         self.visible_newlines_checkbox.setChecked(settings.visible_newlines_enabled)
@@ -482,6 +487,7 @@ class OptionsDialog(QDialog):
             visible_newlines_enabled=self.visible_newlines_checkbox.isChecked(),
             fixed_column_wrap_enabled=self.fixed_column_wrap_checkbox.isChecked(),
             fixed_column_wrap_column=self.fixed_column_wrap_column_spin.value(),
+            ruler_width_mode=str(self.ruler_width_mode_combo.currentData()),
             startup_restore_enabled=self.startup_restore_checkbox.isChecked(),
             show_full_path_in_title=self.show_full_path_checkbox.isChecked(),
             inline_color_preview_enabled=self.inline_color_preview_checkbox.isChecked(),
@@ -596,6 +602,7 @@ class OptionsDialog(QDialog):
             self.fixed_column_wrap_column_spin,
         )
         layout.addRow(self.ruler_checkbox)
+        layout.addRow(self.translator.text("options.ruler_width_mode"), self.ruler_width_mode_combo)
         layout.addRow(self.show_full_path_checkbox)
         layout.addRow(self.inline_color_preview_checkbox)
         layout.addRow(self.visible_spaces_checkbox)

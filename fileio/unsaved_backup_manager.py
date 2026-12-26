@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
 import tempfile
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from PySide6.QtCore import QLockFile
 
 from app_logging import LogLevel, get_logger
 
@@ -19,6 +24,8 @@ class UnsavedBackup:
     text: str
     encoding: str
     save_file_path: Path | None = None
+    marker_state: dict[str, Any] | None = None
+    text_modified: bool = True
 
 
 @dataclass(frozen=True)
@@ -32,9 +39,106 @@ class UnsavedBackupManager:
     """復元用データと履歴スナップショットを読み書きする。"""
     HISTORY_RETENTION_COUNT = 10
 
-    def __init__(self, backup_path: Path) -> None:
+    def __init__(self, backup_path: Path, *, owner_id: str | None = None) -> None:
         """復元用データと履歴の保存先を設定する。"""
         self.backup_path = backup_path
+        self.owner_id = owner_id
+        self.journal_path = backup_path.parent / "sessions" / f"session-{owner_id}.json" if owner_id is not None else None
+        self._lease: QLockFile | None = None
+        self._recovered_sources: list[tuple[Path, bytes]] = []
+
+    def _acquire_journal(self) -> bool:
+        if self.journal_path is None:
+            return True
+        if self._lease is not None:
+            return self._lease.isLocked()
+        self.journal_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lease = QLockFile(str(self.journal_path) + ".lock")
+        self._lease.setStaleLockTime(0)
+        return self._lease.tryLock(0)
+
+    def load_recovery_session(self) -> UnsavedBackupSession | None:
+        """Combine abandoned window journals, excluding currently live owners."""
+        sessions = []
+        self._recovered_sources = []
+        folder = self.backup_path.parent / "sessions"
+        for path in sorted(folder.glob("session-*.json")) if folder.exists() else []:
+            if path == self.journal_path or path.is_symlink() or not path.is_file():
+                continue
+            lease = QLockFile(str(path) + ".lock")
+            lease.setStaleLockTime(0)
+            if not lease.tryLock(0):
+                continue
+            try:
+                data = path.read_bytes()
+                session = self.load_session_from_path(path)
+                if session is not None:
+                    sessions.append(session)
+                    self._recovered_sources.append((path, data))
+            except OSError:
+                continue
+            finally:
+                lease.unlock()
+        # The compatibility file duplicates one journal. Do not restore a live
+        # window's compatibility copy, or add the same snapshot twice.
+        try:
+            legacy_data = json.loads(self.backup_path.read_text(encoding="utf-8"))
+            owner = legacy_data.get("recovery_owner") if isinstance(legacy_data, dict) else None
+            journal_exists = isinstance(owner, str) and (folder / f"session-{owner}.json").exists()
+        except (OSError, UnicodeError, ValueError, RecursionError):
+            journal_exists = False
+        legacy = None if journal_exists else self.load_session()
+        if legacy is not None and legacy not in sessions:
+            sessions.append(legacy)
+        if not sessions:
+            return None
+        return UnsavedBackupSession(tabs=[tab for session in sessions for tab in session.tabs],
+                                   current_index=sessions[0].current_index)
+
+    def archive_recovered_sources(self) -> None:
+        """Keep old snapshots as evidence after a new durable checkpoint exists."""
+        for path, data in self._recovered_sources:
+            lease = QLockFile(str(path) + ".lock")
+            lease.setStaleLockTime(0)
+            if not lease.tryLock(0):
+                continue
+            try:
+                if path.read_bytes() == data:
+                    folder = path.parent / "recovered"
+                    folder.mkdir(exist_ok=True)
+                    path.rename(folder / f"{path.stem}-{uuid.uuid4().hex}.json")
+            except OSError as error:
+                get_logger().exception(error, "Recovered journal was retained", level=LogLevel.WARNING,
+                                       action="archive_recovery_journal")
+            finally:
+                lease.unlock()
+        self._recovered_sources = []
+
+    def _preserve_legacy_backup(self) -> None:
+        """Retain older, unowned recovery data before updating compatibility data."""
+        if self.owner_id is None or not self.backup_path.exists():
+            return
+        data = self.backup_path.read_bytes()
+        try:
+            payload = json.loads(data)
+            owner = payload.get("recovery_owner") if isinstance(payload, dict) else None
+        except (ValueError, UnicodeError, RecursionError):
+            owner = None
+        if owner == self.owner_id:
+            return
+        if isinstance(owner, str) and (self.backup_path.parent / "sessions" / f"session-{owner}.json").is_file():
+            return
+        folder = self.backup_path.parent / "sessions" / "recovered"
+        folder.mkdir(parents=True, exist_ok=True)
+        archive = folder / f"legacy-{hashlib.sha256(data).hexdigest()}.json"
+        try:
+            with archive.open("xb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except FileExistsError:
+            if archive.read_bytes() != data:
+                raise FileExistsError("Legacy recovery archive differs; original was retained") from None
 
     def load(self) -> UnsavedBackup | None:
         """現在の未保存バックアップから文書を読み込む。"""
@@ -104,6 +208,9 @@ class UnsavedBackupManager:
             text=text,
             encoding=encoding,
             save_file_path=Path(save_file_path) if isinstance(save_file_path, str) else None,
+            marker_state=(load_data["marker_state"] if isinstance(load_data.get("marker_state"), dict)
+                          else {"invalid": load_data["marker_state"]} if load_data.get("marker_state") is not None else None),
+            text_modified=bool(load_data["text_modified"]) if type(load_data.get("text_modified")) is bool else True,
         )
 
     def save(self, backup: UnsavedBackup) -> bool:
@@ -112,6 +219,19 @@ class UnsavedBackupManager:
 
     def save_session(self, session: UnsavedBackupSession) -> bool:
         """複数文書の未保存セッションを保存する。"""
+        try:
+            if not self._acquire_journal():
+                return False
+        except OSError as error:
+            get_logger().exception(error, "Recovery journal unavailable", action="save_recovery_journal")
+            return False
+        if self.journal_path is not None and not self._write_session(self.journal_path, session):
+            return False
+        try:
+            self._preserve_legacy_backup()
+        except OSError as error:
+            get_logger().exception(error, "Legacy recovery data was retained", action="preserve_legacy_recovery")
+            return False
         return self._write_session(self.backup_path, session)
 
     def save_history_snapshot(self, session: UnsavedBackupSession) -> Path | None:
@@ -159,12 +279,15 @@ class UnsavedBackupManager:
         try:
             save_file_path.parent.mkdir(parents=True, exist_ok=True)
             save_data = {
-                "version": 2,
+                "version": 3,
+                "recovery_owner": self.owner_id,
                 "current_index": min(max(session.current_index, 0), len(tabs) - 1),
                 "tabs": [
                     {
                         "text": tab.text,
                         "encoding": tab.encoding,
+                        "marker_state": tab.marker_state,
+                        "text_modified": tab.text_modified,
                         "save_file_path": (
                             str(tab.save_file_path)
                             if tab.save_file_path is not None
@@ -180,12 +303,13 @@ class UnsavedBackupManager:
                 dir=save_file_path.parent,
                 delete=False,
             ) as temporary_file:
+                temporary_file_path = Path(temporary_file.name)
                 json.dump(save_data, temporary_file, ensure_ascii=False, indent=2)
                 temporary_file.flush()
-                temporary_file_path = Path(temporary_file.name)
+                os.fsync(temporary_file.fileno())
 
             temporary_file_path.replace(save_file_path)
-        except OSError as error:
+        except (OSError, UnicodeError, ValueError, TypeError) as error:
             if temporary_file_path is not None:
                 try:
                     temporary_file_path.unlink(missing_ok=True)
@@ -225,8 +349,17 @@ class UnsavedBackupManager:
     def clear(self) -> None:
         """現在の未保存バックアップを消す。"""
         try:
-            self.backup_path.unlink(missing_ok=True)
-        except OSError as error:
+            if self.journal_path is not None:
+                if self.journal_path.exists() and not self._acquire_journal():
+                    return
+                self.journal_path.unlink(missing_ok=True)
+            if self.owner_id is None:
+                self.backup_path.unlink(missing_ok=True)
+            elif self.backup_path.exists():
+                data = json.loads(self.backup_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data.get("recovery_owner") == self.owner_id:
+                    self.backup_path.unlink(missing_ok=True)
+        except (OSError, UnicodeError, ValueError, RecursionError) as error:
             get_logger().exception(
                 error,
                 "Unsaved backup could not be cleared",

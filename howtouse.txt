@@ -1,0 +1,80 @@
+RegexPad - Quick User Guide
+Ver.1.14.2
+Documentation updated: 2026-12-26
+Prepared for the next EXE build. EXE acceptance and publication are pending.
+
+1. START AND SAVE
+Extract the complete ZIP to a writable folder. Keep regex-pad.exe,
+module_cleaner.exe and _internal together. No administrator or separate Python
+installation is required for the complete bundle. Use Ctrl+O to open and Ctrl+S
+to save; use Save As to keep a separate copy. Normal editing works offline.
+
+2. FIND / REPLACE AND CHECKING
+Ctrl+F opens Find / Replace. Select case, whole-word, regex and selected-only
+options as needed. Preview replacements before applying them. Search uses
+Python's re syntax. Finding and grammar checking do not rewrite source text.
+F7 checks the active tab. An unclosed attribute quote is reported separately
+from independent later HTML/CSS errors. Recheck after editing.
+
+3. INSERTION, FRAMES AND PREVIEWS
+Ctrl+Shift+T opens tag/snippet insertion. The editor's right-click menu includes
+HTML/CSS, styled table conversion and document markers. The frame designer
+previews and generates code; Apply changes the intended source range.
+Ctrl+Alt+P opens the simple WordPress preview; Ctrl+Alt+Shift+P opens the theme
+preview. Request a new preview after editing. Static snapshots restrict active
+content and external assets; some material will be absent. Theme/live preview
+and manual link navigation have separate behavior. Check a real WordPress site
+before publishing. A lightweight bundle may download missing preview components
+only after an explicit preview request.
+
+4. RULER AND WRAPPING
+In Options > View, choose the ruler/wrap unit:
+  Half width: advance of 0 (default for old settings).
+  Full width: advance of the Japanese character あ.
+  Logical pixels: Qt logical pixels, not physical screen pixels.
+The selected width is shared by ruler ticks, wrap guide and wrapping. Ruler
+numbers stay 9 pt when the editor font changes. Proportional fonts can show a
+different number of characters at the same width. Wrapping adds no newlines.
+
+5. DOCUMENT MARKERS
+Select text and use the marker actions in the right-click menu. Ranges and
+colors are saved beside the source in <filename>.marker.json. Pending markers
+move with a tab to a new window. Failed JSON writes remain pending; closing a
+tab retries saving, and a new document needs a destination. Cancel keeps the tab.
+
+Same-folder external renames can be followed when saved filesystem identity and
+source content agree. An old-name JSON is retained when the new adjacent JSON is
+created. Copies, ambiguous matches, cross-folder moves and legacy JSON without
+identity are not associated just because text matches. For legacy renamed data,
+retain the original JSON, copy it beside the intended source using the current
+<filename>.marker.json name, and explicitly reassign/delete entries in marker
+repair. Review the displayed old and current names before Apply.
+
+6. ABRUPT EXIT AND RECOVERY
+Recovery checkpoints contain text and pending marker ranges, colors and
+deletions. Each window keeps its own journal in _internal/autosave/sessions/.
+On startup, enable/accept recovery to restore abandoned windows into tabs.
+Running windows are excluded. Restoration alone does not overwrite source files
+or marker JSON. Inspect the recovered text and markers before saving. If either
+original changed externally, use Save As, or explicitly review marker repair.
+
+Editing and marker actions update recovery data. The existing timed snapshot
+interval remains separate. Recovery covers the last successful write; failed
+storage, changes before a checkpoint and sudden power loss can still lose work.
+Previous checkpoint evidence is kept in sessions/recovered/. Keep that directory
+until the recovered work is verified. The old recovery JSON format is readable.
+File > Restore from Backup also provides saved-file copies and session history.
+
+7. PORTABILITY AND LICENSE
+Settings are local (config.json). Keep needed source files, marker JSON and
+recovery data before replacing or cleaning an application folder. Do not run
+module_cleaner while recovery data is still needed.
+RegexPad original code: GPL-3.0-only. Read LICENSE, LICENSE.txt,
+THIRD_PARTY_NOTICES.md and LICENSES/. SOURCE_CODE.md records release/source
+correspondence. No build, tag or release is created by this documentation update.
+
+FULL GUIDES
+docs/HOW_TO_USE.md              English detailed guide
+docs_jp/HOW_TO_USE_jp.md        Japanese detailed guide
+howtouse_jp.txt                Japanese quick guide
+readme.txt / readme_jp.txt      Distribution overview

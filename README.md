@@ -16,7 +16,7 @@ tools. Content and menus live in external HTML/JSON; see the
 [content maintenance guide](resources/help/README.md). This addition has not yet
 been built into the distributed EXE.
 
-**Development target: 1.9.0 (source only; distribution build and acceptance pending)**
+**Prepared for Ver.1.14.2 (distribution build and EXE acceptance pending)**
 
 The Links menu now provides own-site domains, link creation and editing,
 reviewed external attributes, explicit asynchronous HTTP checks and offline link
@@ -59,7 +59,7 @@ for a fee, are permitted under its terms. Read the full [LICENSE](LICENSE),
 [license notice](LICENSE.txt), and [third-party notices](THIRD_PARTY_NOTICES.md).
 Separate third-party terms and copyright notices remain applicable.
 
-[Public source](https://github.com/Flopbrane/regex-mini-pad) and
+[Public source](https://github.com/Flopbrane/regex-pad) and
 [release/source correspondence](SOURCE_CODE.md) explain how to identify the
 source for a distributed EXE. Qt Virtual Keyboard is
 handled under the GPLv3 open-source route when included; its upstream and
@@ -78,6 +78,31 @@ No commercial Qt entitlement or completed dependency-source delivery is assumed.
 | Headings and TOC | Heading outline, configurable TOC and anchor insertion, source-linked quick rendering trace |
 | Preview | Manual-refresh Markdown viewer, simple WordPress pages and live Twenty Twenty-Five pages |
 | Recovery and appearance | Automatic session backups, saved-file generations, restore, ruler, wrapping, visible whitespace, colors |
+
+In Options → View, ruler and fixed wrap widths can use the advance of `0`
+(half width, the existing default), `あ` (full width), or logical pixels.
+Ruler ticks, the wrap guide, and text wrapping use the same unit. Proportional
+fonts still wrap by rendered width; the setting is not a literal character count.
+Ruler labels remain 9 pt when the editor font changes. Logical pixels follow Qt
+display scaling and are distinct from physical screen pixels.
+
+Document markers are stored beside the text as `<filename>.marker.json`.
+Moving a tab to another window retains pending markers. A failed marker save
+returns failure and prevents closing that tab until saving succeeds; a new
+document needs a save destination. Reload and backup restoration require pending
+markers to be saved first. Same-folder external renames are followed when filesystem
+identity and saved source content can be verified. Orphaned old-name JSON is retained
+when a new adjacent sidecar is written. Ambiguous candidates, copies, and legacy
+JSON without identity require review or explicit marker repair.
+
+Recovery checkpoints include unsaved marker ranges, colors, deletions, and the
+source/sidecar evidence needed to detect later conflicts. Each window writes its
+own journal under `_internal/autosave/sessions/`. At startup, abandoned journals
+can be restored together; live windows are excluded. Restoration changes editor
+tabs only. If the original text or JSON changed meanwhile, save to a new filename
+or review the marker repair screen. Previous recovery evidence is retained in
+`sessions/recovered/`. Only the last successful checkpoint is recoverable; failed
+disk writes, power loss, and packaged EXE behavior require separate acceptance.
 
 Regular expression search and replacement use Python's standard-library `re` module.
 The main title bar shows the active file's full path by default. Turn it off under
@@ -349,10 +374,11 @@ close a role block. Put the post title into WordPress's title field and use
 ## Release history
 
 This history includes local builds and versions recorded during development.
-The published Git tags identify Ver.1.0.0.
+For actual binary/source correspondence, consult the release information and SOURCE_CODE.md.
 
 | Version | Main additions and changes |
 | --- | --- |
+| Ver.1.14.2 (build pending) | Verified same-folder rename tracking; per-window recovery of pending document markers; ruler width units; updated distribution guides. EXE acceptance is pending. |
 | Ver.1.0.0 | First Release. |
 | Ver.1.1.0 | Added Unicode normalization to search and replacement, including NFKC conversion of matched text. |
 | Ver.1.2.0 | Added multi-step search/replace presets with a JSON editor and execution preview, an editor for user insertion dictionaries, and configurable shortcuts and text snippets. |

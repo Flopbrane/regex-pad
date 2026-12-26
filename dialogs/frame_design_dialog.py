@@ -8,8 +8,17 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
-from PySide6.QtCore import QEvent, QObject, QSignalBlocker, QSize, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QTextLength, QTextTable
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QSignalBlocker,
+    QSize,
+    Qt,
+    QTimer,
+    QUrl,
+    Signal,
+)
+from PySide6.QtGui import QColor, QResizeEvent, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
     QColorDialog,
@@ -57,7 +66,7 @@ from marker_style_spec import schema
 class _LocalPreview(QTextBrowser):
     resized = Signal()
 
-    def resizeEvent(self, event: object) -> None:
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.resized.emit()
 

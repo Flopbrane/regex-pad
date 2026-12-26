@@ -2,15 +2,26 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
-from typing import Callable
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QListWidget,
-    QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
 )
 
 from editor.script_markers import COLORS
@@ -45,12 +56,13 @@ class MarkerRepairDialog(QDialog):
         sidecar = editor.script_markers.sidecar(path)
         self.sidecar_bytes = sidecar.read_bytes()
         data = json.loads(self.sidecar_bytes.decode('utf-8'))
-        if (not isinstance(data, dict) or data.get('version') != 1 or data.get('source_file') != path.name
-                or set(data) - {'version', 'source_file', 'position_units', 'text_sha256', 'markers'}):
+        if (not isinstance(data, dict) or data.get('version') != 1
+                or not isinstance(data.get('source_file'), str) or Path(data['source_file']).name != data['source_file']
+                or set(data) - {'version', 'source_file', 'position_units', 'text_sha256', 'markers', 'source_identity'}):
             raise ValueError(text('marker_repair.invalid_file'))
         entries = data.get('markers')
         if not isinstance(entries, list):
-            raise ValueError(text('marker_repair.invalid_file'))
+            raise TypeError(text('marker_repair.invalid_file'))
         self.items: list[RepairItem] = []
         for entry in entries:
             if (not isinstance(entry, dict) or entry.get('color') not in COLORS
@@ -62,6 +74,10 @@ class MarkerRepairDialog(QDialog):
         self.resize(1000, 650)
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel(text('marker_repair.instructions')))
+        if data['source_file'] != path.name:
+            notice = QLabel(f"{data['source_file']} → {path.name}")
+            notice.setTextFormat(Qt.TextFormat.PlainText)
+            layout.addWidget(notice)
         splitter = QSplitter(self)
         self.list = QListWidget(splitter)
         splitter.addWidget(self.list)

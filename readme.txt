@@ -1,6 +1,22 @@
 ﻿RegexPad
 ========
-Development target: 1.9.0 (source only; distribution build and acceptance pending)
+Prepared for Ver.1.14.2 (distribution build and EXE acceptance pending)
+Documentation updated: 2026-12-26
+
+VER.1.14.2 CHANGES
+- Pending document markers survive moves to another window and failed JSON saves.
+- Same-folder external renames follow verified filesystem identity and source
+  content. Old JSON is retained; copies and ambiguous/legacy data require review.
+- Recovery checkpoints include text, marker ranges/colors/deletions, and conflict
+  evidence. Per-window journals prevent one window clearing another's recovery.
+- Startup restore reads abandoned journals into tabs without writing original
+  files. If the original text or JSON changed, use Save As or marker repair.
+- Options > View offers half-width (0), full-width (あ), or logical-pixel ruler
+  units shared with fixed wrapping. Ruler numbers remain 9 pt.
+- Existing frame-preview redraw control, quote diagnostics, static-preview
+  restrictions, and marker-repair behavior have been regression tested.
+Quick instructions: howtouse.txt / howtouse_jp.txt. Full guides: docs/ and docs_jp/.
+This documentation prepares the next build; it does not certify an existing EXE.
 
 The Links menu includes own-site domains, link creation/editing, reviewed
 external attributes, explicit asynchronous HTTP checks and offline diagnostics.
@@ -138,7 +154,7 @@ Read the complete LICENSE and explanatory LICENSE.txt beside this file.
 Use, modification and redistribution, including distribution for a fee,
 are permitted under GPL terms. Separate third-party notices remain applicable.
 
-Public source: https://github.com/Flopbrane/regex-mini-pad
+Public source: https://github.com/Flopbrane/regex-pad
 SOURCE_CODE.md explains how a binary release identifies its actual source
 revision or tag. Qt and library corresponding source is recorded separately.
 THIRD_PARTY_NOTICES.md and LICENSES/ preserve upstream terms, including

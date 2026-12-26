@@ -296,7 +296,8 @@ class MainWindow(QMainWindow):
             or os.environ.get("QT_QPA_PLATFORM") != "offscreen"
         )
         self.unsaved_backup_manager = UnsavedBackupManager(
-            unsaved_backup_path or self._unsaved_backup_path()
+            unsaved_backup_path or self._unsaved_backup_path(),
+            owner_id=self.window_id if self.unsaved_backup_enabled else None,
         )
         self.grammar_lint_result_store = GrammarLintResultStore(
             Path(tempfile.gettempdir()) / "regex_pad" / "lint_results"
@@ -394,6 +395,7 @@ class MainWindow(QMainWindow):
         self.visible_newlines_enabled: bool = settings.visible_newlines_enabled
         self.fixed_column_wrap_enabled: bool = settings.fixed_column_wrap_enabled
         self.fixed_column_wrap_column: int = settings.fixed_column_wrap_column
+        self.ruler_width_mode = settings.ruler_width_mode
         self.tab_file_paths: dict[TextEditor, Path | None] = {}
         self.tab_encodings: dict[TextEditor, str] = {}
         self.tab_grammar_result_paths: dict[TextEditor, Path] = {}
@@ -1015,6 +1017,7 @@ class MainWindow(QMainWindow):
         editor.set_fixed_column_wrap_options(
             enabled=self.fixed_column_wrap_enabled,
             column=self.fixed_column_wrap_column,
+            width_mode=self.ruler_width_mode,
         )
         editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         editor.customContextMenuRequested.connect(self._show_editor_context_menu)
@@ -1399,15 +1402,23 @@ class MainWindow(QMainWindow):
         new_window = MainWindow(
             settings_path=self.settings_manager.settings_path,
             restore_unsaved_backup=False,
+            unsaved_backup_path=self.unsaved_backup_manager.backup_path if self.unsaved_backup_enabled else None,
         )
         new_window.remove_tab(0)
-        new_window.create_editor_tab(
+        moved_editor = new_window.create_editor_tab(
             text=editor.toPlainText(),
             save_file_path=self.tab_file_paths.get(editor),
             encoding=self.tab_encodings.get(editor, self.default_encoding),
-            modified=editor.document().isModified(),
+            modified=True,
             edit_mode=editor.edit_mode_override,
         )
+        editor.script_markers.copy_to(moved_editor.script_markers)
+        moved_editor.document().setModified(editor.document().isModified())
+        if not new_window._save_unsaved_backup():
+            new_window.deleteLater()
+            QMessageBox.warning(self, self.translator.text("dialog.autosave_failed.title"),
+                                self.translator.text("dialog.autosave_failed.message"))
+            return None
         new_window.show()
         self.tab_windows.append(new_window)
         self.child_windows[new_window.window_id] = new_window
@@ -1526,6 +1537,7 @@ class MainWindow(QMainWindow):
         self._set_ruler_enabled(settings.ruler_enabled)
         self.fixed_column_wrap_enabled = settings.fixed_column_wrap_enabled
         self.fixed_column_wrap_column = settings.fixed_column_wrap_column
+        self.ruler_width_mode = settings.ruler_width_mode
         self._apply_fixed_column_wrap_options_to_all_tabs()
         self.startup_restore_enabled = settings.startup_restore_enabled
         self.show_full_path_in_title = settings.show_full_path_in_title
@@ -1584,6 +1596,7 @@ class MainWindow(QMainWindow):
             visible_newlines_enabled=self.visible_newlines_enabled,
             fixed_column_wrap_enabled=self.fixed_column_wrap_enabled,
             fixed_column_wrap_column=self.fixed_column_wrap_column,
+            ruler_width_mode=self.ruler_width_mode,
             startup_restore_enabled=self.startup_restore_enabled,
             show_full_path_in_title=self.show_full_path_in_title,
             inline_color_preview_enabled=self.inline_color_preview_enabled,
@@ -1912,22 +1925,36 @@ class MainWindow(QMainWindow):
         except (OSError, UnicodeError, ValueError, TypeError) as error:
             QMessageBox.warning(self, self.translator.text("script_marker.warning"), str(error))
             return
-        dialog.exec()
+        if dialog.exec() == MarkerRepairDialog.DialogCode.Accepted:
+            self._save_unsaved_backup()
 
-    def _save_script_markers(self, editor: TextEditor, path: Path) -> bool:
+    def _save_script_markers(self, editor: TextEditor, path: Path, *, source_saved: bool = False) -> bool:
         try:
+            if not source_saved:
+                path = editor.script_markers.resolve_source_path(path)
+                editor.script_markers.check_save_target(path)
+            else:
+                editor.script_markers._remember_source(path)
             editor.script_markers.save(path)
+            self.tab_file_paths[editor] = path
+            if editor is self.editor:
+                self._set_current_file_state(path, self.tab_encodings.get(editor, self.default_encoding))
             return True
         except (OSError, ValueError) as error:
+            editor.script_markers.dirty = True
             QMessageBox.warning(self, self.translator.text("script_marker.warning"), str(error))
             return False
 
     def _persist_script_marker_change(self, editor: TextEditor) -> None:
+        checkpoint_saved = self._save_unsaved_backup()
         path = self.tab_file_paths.get(editor)
         if path is not None and not editor.document().isModified():
             self._save_script_markers(editor, path)
         else:
             self.statusBar().showMessage(self.translator.text("script_marker.save_pending"), 6000)
+        if not self._save_unsaved_backup() or (not checkpoint_saved and editor.script_markers.dirty):
+            QMessageBox.warning(self, self.translator.text("dialog.autosave_failed.title"),
+                                self.translator.text("dialog.autosave_failed.message"))
 
     def _set_script_marker(self, editor: TextEditor, start: int, end: int, color: str) -> None:
         editor.script_markers.add(start, end, color)
@@ -2318,6 +2345,7 @@ class MainWindow(QMainWindow):
             visible_newlines_enabled=self.visible_newlines_enabled,
             fixed_column_wrap_enabled=self.fixed_column_wrap_enabled,
             fixed_column_wrap_column=self.fixed_column_wrap_column,
+            ruler_width_mode=self.ruler_width_mode,
             startup_restore_enabled=self.startup_restore_enabled,
             show_full_path_in_title=self.show_full_path_in_title,
             inline_color_preview_enabled=self.inline_color_preview_enabled,
@@ -2416,6 +2444,7 @@ class MainWindow(QMainWindow):
         self.visible_newlines_enabled = values.visible_newlines_enabled
         self.fixed_column_wrap_enabled = values.fixed_column_wrap_enabled
         self.fixed_column_wrap_column = values.fixed_column_wrap_column
+        self.ruler_width_mode = values.ruler_width_mode
         self.startup_restore_enabled = values.startup_restore_enabled
         self.show_full_path_in_title = values.show_full_path_in_title
         self.inline_color_preview_enabled = values.inline_color_preview_enabled
@@ -2424,9 +2453,6 @@ class MainWindow(QMainWindow):
         self.auto_indent_enabled = values.auto_indent_enabled
         self.auto_indent_width = values.auto_indent_width
         self._update_edit_mode_indicator()
-        self.unsaved_backup_manager = UnsavedBackupManager(
-            self._unsaved_backup_path()
-        )
         self.file_backup_manager = FileBackupManager(
             self._file_backup_folder_for_folder(self.backup_folder)
         )
@@ -2634,6 +2660,7 @@ class MainWindow(QMainWindow):
             editor.set_fixed_column_wrap_options(
                 enabled=self.fixed_column_wrap_enabled,
                 column=self.fixed_column_wrap_column,
+                width_mode=self.ruler_width_mode,
             )
             editor_tab = self._editor_tab_at(tab_index)
             if editor_tab is not None:
@@ -3996,12 +4023,20 @@ class MainWindow(QMainWindow):
 
     def _confirm_discard_changes(self) -> bool:
         """内容を失う可能性がある操作の前に、未保存の変更を自動保存する。"""
+        if self.editor.script_markers.dirty:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"),
+                                self.translator.text("script_marker.save_before_replace"))
+            return False
         if not self.editor.document().isModified():
             return True
         return self._autosave_before_risky_operation()
 
     def _confirm_reload_current_file(self) -> bool:
         """未保存の本文が置き換わる場合に、ファイルを再読込するか確認する。"""
+        if self.editor.script_markers.dirty:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"),
+                                self.translator.text("script_marker.save_before_replace"))
+            return False
         if not self.editor.document().isModified():
             return True
         if not self._autosave_before_risky_operation():
@@ -4018,6 +4053,14 @@ class MainWindow(QMainWindow):
 
     def _confirm_save_or_discard_editor(self, editor: TextEditor) -> bool:
         """タブを閉じる前に変更内容を自動保存する。"""
+        if editor.script_markers.dirty:
+            for index in range(self.tab_widget.count()):
+                if self._editor_at(index) is editor:
+                    self.tab_widget.setCurrentIndex(index)
+                    break
+            # Text-only autosave cannot recover pending marker changes.
+            if not self.save_file():
+                return False
         if not editor.document().isModified():
             return True
 
@@ -4286,6 +4329,12 @@ class MainWindow(QMainWindow):
         """現在の本文を指定パスに保存し、成功した場合はTrueを返す。"""
         save_data = self.editor.toPlainText()
         selected_encoding = encoding or self.current_encoding
+        try:
+            save_file_path = self.editor.script_markers.resolve_source_path(save_file_path)
+            self.editor.script_markers.check_save_target(save_file_path)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.translator.text("script_marker.warning"), str(error))
+            return False
         if not self._confirm_save_after_grammar_check(save_data, save_file_path):
             return False
 
@@ -4323,11 +4372,11 @@ class MainWindow(QMainWindow):
             return False
 
         self._set_current_file_state(save_file_path, selected_encoding)
-        self._save_script_markers(self.editor, save_file_path)
+        markers_saved = self._save_script_markers(self.editor, save_file_path, source_saved=True)
         self.editor.document().setModified(False)
         self._save_unsaved_backup()
         self._update_window_title()
-        return True
+        return markers_saved
 
     def restore_file_backup(self) -> None:
         """保存済みファイルのバックアップまたは未保存のスナップショットを復元する。"""
@@ -4491,7 +4540,7 @@ class MainWindow(QMainWindow):
         """未保存の変更があるタブが1つでもあればTrueを返す。"""
         for tab_index in range(self.tab_widget.count()):
             editor = self._editor_at(tab_index)
-            if editor is not None and editor.document().isModified():
+            if editor is not None and (editor.document().isModified() or editor.script_markers.dirty):
                 return True
         return False
 
@@ -4524,7 +4573,7 @@ class MainWindow(QMainWindow):
         current_editor = self._current_editor()
         for tab_index in range(self.tab_widget.count()):
             editor = self._editor_at(tab_index)
-            if editor is None or not editor.document().isModified():
+            if editor is None or not (editor.document().isModified() or editor.script_markers.dirty):
                 continue
             save_data = editor.toPlainText()
             if editor is current_editor:
@@ -4534,6 +4583,8 @@ class MainWindow(QMainWindow):
                     text=save_data,
                     encoding=self.tab_encodings.get(editor, self.default_encoding),
                     save_file_path=self.tab_file_paths.get(editor),
+                    marker_state=editor.script_markers.recovery_state(self.tab_file_paths.get(editor)),
+                    text_modified=editor.document().isModified(),
                 )
             )
 
@@ -4549,7 +4600,7 @@ class MainWindow(QMainWindow):
         """未保存バックアップがある場合に、復元するかを確認して読み込む。"""
         if not self.unsaved_backup_enabled:
             return
-        session = self.unsaved_backup_manager.load_session()
+        session = self.unsaved_backup_manager.load_recovery_session()
         if session is None or not session.tabs:
             return
 
@@ -4564,6 +4615,8 @@ class MainWindow(QMainWindow):
             return
 
         self._restore_unsaved_backup_session(session)
+        if self._save_unsaved_backup():
+            self.unsaved_backup_manager.archive_recovered_sources()
 
     def _restore_unsaved_backup_session(self, session: UnsavedBackupSession) -> None:
         """未保存バックアップのセッションをエディターのタブに復元する。"""
@@ -4578,6 +4631,11 @@ class MainWindow(QMainWindow):
                     encoding=backup.encoding,
                     modified=True,
                 )
+                if backup.marker_state is not None:
+                    marker_error = editor.script_markers.restore_recovery(backup.marker_state, backup.save_file_path)
+                    if marker_error:
+                        QMessageBox.warning(self, self.translator.text("script_marker.warning"), marker_error)
+                    editor.document().setModified(backup.text_modified)
                 editor.moveCursor(QTextCursor.MoveOperation.Start)
             self.tab_widget.setCurrentIndex(
                 min(max(session.current_index, 0), self.tab_widget.count() - 1)

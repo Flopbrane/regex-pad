@@ -405,15 +405,15 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 
 `classify_link(href, policy=None)` は入力文字列を保持する不変の `LinkClassification` を返す。Qt・GUI・ファイル・ネットワークへの依存、本文の書き換え、HTML抽出・エンティティ展開、URLの修復や基準URLからの解決は行わない。呼び出し側はHTML属性を抽出し、必要なエンティティ展開を一度だけ行って渡す。
 
-| 分類 | 対象・例 |
-| --- | --- |
-| external | 自サイト設定に一致しないHTTP(S) URL、`//other.test/path` |
-| internal | 自サイト設定に一致するHTTP(S) URL、スキーム省略URL |
-| page | `#heading`、`#`。参照先IDの存在は検査しない |
-| relative | `/article`、`../article`、`article.html`、`?q=value`。基準URL不明なのでinternalに変換しない |
-| special | `mailto:`、`tel:`、`ftp:`、`file:`、`javascript:`、`data:`、その他のスキーム |
-| empty | 空文字列のみ。空白だけの入力はinvalid |
-| invalid | 空白・制御文字・不可視制御文字、バックスラッシュ、不正なパーセント表記、ホスト欠落、資格情報、不正ホスト・ポートなど |
+| 分類     | 対象・例                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| external | 自サイト設定に一致しないHTTP(S) URL、`//other.test/path`                                                             |
+| internal | 自サイト設定に一致するHTTP(S) URL、スキーム省略URL                                                                   |
+| page     | `#heading`、`#`。参照先IDの存在は検査しない                                                                          |
+| relative | `/article`、`../article`、`article.html`、`?q=value`。基準URL不明なのでinternalに変換しない                          |
+| special  | `mailto:`、`tel:`、`ftp:`、`file:`、`javascript:`、`data:`、その他のスキーム                                         |
+| empty    | 空文字列のみ。空白だけの入力はinvalid                                                                                |
+| invalid  | 空白・制御文字・不可視制御文字、バックスラッシュ、不正なパーセント表記、ホスト欠落、資格情報、不正ホスト・ポートなど |
 
 - 自サイト設定の受け口は `SiteDomainPolicy(domains=(...), include_subdomains=False)`。ドメインにはホスト名のみを指定し、URL全体・ポート・パス・資格情報・ワイルドカードは拒否する。不正設定はValueErrorで通知し、黙って無視しない。
 - 大文字小文字、末尾のドット1個、標準ライブラリで往復可能なIDNA表記、IPv4/IPv6を正規化して照合する。HTTP/HTTPSとポートの違いは自サイト判定に使用しない。`www`を含むサブドメインは既定で別ホスト。明示登録または `include_subdomains=True` で含める。ドメイン境界を確認し、`notexample.com` や `example.com.evil.test` を誤って内部扱いしない。IPアドレスは完全一致のみ。
@@ -667,11 +667,11 @@ wp-convは変換時のリンク判定・属性付与を担当し、Regex-Padは�
 
 公開添付：
 
-| ファイル | バイト数 | SHA-256 |
-| --- | ---: | --- |
-| regex-pad_Ver.1.9.0.zip | 145178372 | 74627a844c00a0cfb5117743483fcbb27f0ae748ab41f7ad5a7cd646d8e59c16 |
-| regex-pad-source-v1.9.0.zip | 2992293 | d617297a6a2c7cb6599a47fe4532a393e70d2913556f7a703a643e185c68abc2 |
-| SHA256SUMS.txt | 186 | 2d504522641fd76ed74ec8131f869b2f6b6df94fc9e054a54c70bcd560f01357 |
+| ファイル                    |  バイト数 | SHA-256                                                          |
+| --------------------------- | --------: | ---------------------------------------------------------------- |
+| regex-pad_Ver.1.9.0.zip     | 145178372 | 74627a844c00a0cfb5117743483fcbb27f0ae748ab41f7ad5a7cd646d8e59c16 |
+| regex-pad-source-v1.9.0.zip |   2992293 | d617297a6a2c7cb6599a47fe4532a393e70d2913556f7a703a643e185c68abc2 |
+| SHA256SUMS.txt              |       186 | 2d504522641fd76ed74ec8131f869b2f6b6df94fc9e054a54c70bcd560f01357 |
 
 - **PASS**：公開用ZIPとソースZIPの整合性検査。ソースの初期設定・必須ビルド入力を確認。
 - **PASS**：動作確認済み配布フォルダーに対し、ビルドスクリプトのDLL検証関数だけを実行し、QtCore/Gui/Widgets/Network、qwindows、TLSバックエンドの読み込みを確認した。ビルド本体は実行していない。
@@ -1170,3 +1170,44 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - 静的プレビューHTMLの先頭へCSPを付け、外部画像・CSS・フォント・通信、スクリプト、iframe、オブジェクト、フォーム送信を既定で制限する。外部URL自体は保持し、ローカル資材から埋め込んだdata画像・CSSとインライン装飾を維持する。メタ自動転送を除去する。
 - 外部画像や埋め込み動画が簡易版で表示されない場合がある。リンクの手動移動、外部資材の個別許可、本格版ライブプレビューは今回の改修範囲外。全ての問題を解消したものではない。
 - 関連30テストとRuffが通過。Qt WebEngineの隔離テストで外部画像・CSS・iframe・objectの要求が発生しないことと埋め込み画像・文字・CSSが表示されることを確認した。Windowsのブラウザーと配布EXEは未確認。
+
+
+### 優先順位文書に沿った改修・正本での検証（2026-12-26 JST）
+
+- `AGENTS.md` と `REGEX_PAD_RENOVATION_優先順位.md` を参照し、正本 `D:\PC\Python\regex_pad_project` を直接改修。作業前からある文書の削除・未追跡状態は保持した。別worktreeからの転送はないため、転送ファイル間のSHA-256一致確認は対象外。
+- 優先1: 別ウィンドウへの移動時に未保存マーカー・範囲・色・競合検知状態を引き継ぐ。JSON保存失敗を本文保存成功と区別し、保存待ちを保持。閉じる前の再保存と、保存待ちの再読み込み・バックアップ復元の拒否を追加。新規台本の保存キャンセル、別ウィンドウによる競合、ファイルとJSONの同時移動も検証した。
+- 優先2～6: 既存の枠デザイナー再描画抑制・診断ログ、ルーラー共通幅と9pt文字、引用符診断、静的プレビュー制限、マーカー修復を順に確認・回帰検証。枠テストのリサイズ待機、関連型注釈・importと未使用Ruff抑制を修正した。
+- 優先7: 表示オプションに半角 `0`・全角 `あ`・論理ピクセルの基準幅を追加。目盛り・ガイド線・折返しで共有し、設定の保存・再起動・新規タブへ反映。旧設定・不正値は半角基準。幅入力は1～10,000。文字列の文字数とは区別する。
+- PASS: 指定Python `D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe` の `-m pytest -q` は最終1855件通過（63.03秒、Qt offscreen）。`-m ruff check .` 全件通過。`-m pyright` はエラー・警告0件。`git diff --check` 通過（既存ruler.pyのCRLF→LF予告あり、空白エラーなし）。
+- PASS: `QT_SCALE_FACTOR=1.25` および `1.5` で `tests/test_ruler_layout.py tests/test_ruler_width_modes.py` が各81件通過。これはQt offscreen検証であり、Windows表示設定や実モニター間移動の受入とは区別する。
+- PASS: `node --test tests/wordpress_preview_theme.test.mjs tests/wordpress_preview_boot_cache.test.mjs` は4件通過。新規の依存取得・更新は行っていない。
+- UNVERIFIED: 報告時と同じ台本でのフリーズ再現操作と診断ログ照合、Windows実画面・ブラウザーでの通信観察、IME操作、実モニター間DPI変更、配布EXE。ビルド・コミット・push・PR・リリースは未実施。
+- 制約: 外部改名へのJSON自動追従、修復画面での改名対応、異常終了時の未保存マーカー復旧は未実装。外部改名のJSONは上書きせず保護する。脆弱性対策表RP-01～06の最新依存関係調査は別途必要。速度改善の測定・主張はしない。
+- 変更ファイル一覧、各順位のPASS/UNVERIFIED、互換性と残課題は `REGEX_PAD_RENOVATION_STATUS.md`、操作説明は `README.md` に記録した。
+
+
+### 外部改名追従・未保存マーカーの異常終了復旧とVer.1.14.2配布文書（2026-12-26 JST）
+
+- 正本 `D:\PC\Python\regex_pad_project` で、前回の未コミット変更を保持して追加改修した。最初に同一フォルダー内の改名追従、次にマーカー復旧を実装し、その後のユーザー依頼により配布文書をVer.1.14.2向けに更新した。
+- `editor/script_markers.py`、`main.py`、`dialogs/marker_repair_dialog.py`: ファイル識別情報と保存時本文で同一フォルダー内の外部改名を照合。本文のみ・本文とJSONの同時改名・開いたままの改名に対応。旧名が別ファイルに再利用された場合や候補の重複・コピー・外部本文変更では自動保存を拒否する。新名JSONは排他的に作成し、旧JSONを保持。識別情報のない旧形式は自動推測せず、原本を残したコピーを修復画面で明示的に再指定できる。
+- `fileio/unsaved_backup_manager.py`、上記マーカー管理とmain: 復旧形式version 3へ、範囲・色・削除・本文ハッシュ・元JSONバイト列・元本文照合情報を追加。旧形式は読込互換。マーカーだけの保存待ちも復旧対象。マーカー操作前後と既存の本文編集イベント・バックアップ機構で記録し、新しい定期タイマーは追加しない。
+- 復旧記録はウィンドウ別の `autosave/sessions/session-<window-id>.json` とし、QLockFileで使用中を判定。別ウィンドウの記録を消さず、異常終了した複数ウィンドウを起動時にまとめてタブへ復旧する。チェックポイントをflush/fsyncして置換し、新しい記録が保存できた後も旧記録を `sessions/recovered/` に保持。所有者のない旧バックアップも互換ファイル更新前に保全する。
+- 復旧時は元本文・JSONを書き換えない。保存前に元本文・JSONの外部変更を照合して拒否し、別名保存を可能にする。不正な範囲・絵文字のサロゲート途中・色・対象・base64等は適用せず、本文と元の復旧ペイロードを保持。別名本文保存後のJSON失敗でも範囲を復旧できることを確認した。
+- 追加テスト: `tests/test_marker_rename.py`、`tests/test_marker_recovery.py`。更新: `tests/test_marker_transfer.py`。実際の子プロセスを `os._exit(37)` で終了し、1・2ウィンドウ分の日本語・絵文字・マーカーの再起動復旧を確認。移行先JSONの同時作成、元名の再利用、JSON競合、チェックポイント失敗時の保持も確認した。
+- 配布文書: `readme.txt`、`readme_jp.txt`、新規 `howtouse.txt` / `howtouse_jp.txt`、`LICENSE.txt`、`SOURCE_CODE.md`、`README.md` / `README_jp.md`、日英 `HOW_TO_USE`、`release_notes_draft.md` をVer.1.14.2向けに更新。Git remoteで確認したリポジトリURLへ統一。GPLの `LICENSE` と第三者原文の変更はない。
+- `build.ps1` は使い方テキスト2点のコピー対象だけを追加。`tests/test_build_packaging.py` の仮フォルダー検証も更新。PyInstaller・build.ps1全体は実行していない。既存distやZIPは更新しない。
+- PASS: 指定 `D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe -m pytest -q` は最終1,881件通過（68.81秒、Qt offscreen）。`-m ruff check .` 全件通過。`-m pyright` エラー・警告0件。関連検証52件も通過。`git diff --check` 通過（CRLF→LF予告のみ）。
+- PASS: 実際の正本を入力に `Copy-ReleaseDocumentation` 関数のみを一時フォルダーで実行。readme2点、howtouse2点、LICENSE、LICENSE.txt、SOURCE_CODE、README2点、詳細ガイド2点、リリースノートの計12点について、コピー元・先のSHA-256一致を確認した。
+- UNVERIFIED: 配布EXE、実画面での操作、実電源断・ストレージ障害。自動追従は同一フォルダー内の確実な照合に限定し、別フォルダーへの移動は自動推測しない。復旧対象は最後に保存できた記録。ビルド・コミット・push・PR・タグ・Release作成は未実施。変更一覧と制約は `REGEX_PAD_RENOVATION_STATUS.md` に更新した.
+
+
+### regex-pad.spec / build.ps1 の収録漏れ再点検（2026-12-26 JST）
+
+- 正本 `D:\PC\Python\regex_pad_project` を点検。既存の未コミット変更・文書の追加削除状態は保持した。新しいマーカー復旧等のモジュールは通常のimportで到達し、QLockFileは既存のQtCoreに含まれるためhidden import追加は不要と判断した。
+- `regex-pad.spec`: 直接実行時にはbuild.ps1の文書コピーが行われない漏れを修正。COLLECT出力へREADME・howtouse日英・LICENSE/説明・SOURCE_CODE・日英詳細ガイド・第三者通知等をコピーする。全コピー元を事前確認し、コピー後SHA-256一致を検証。runtimeデータの_internal配置は維持する。
+- `build.ps1`: resources / dictionaries / assetsのJSON以外のHTML・CSS・JS・MJS・画像・フォント等も検証するAssert-ResourceFilesCopiedを追加。対象が欠落・不一致ならビルドを失敗させる。マーカーJSONやマーカーバックアップの除外条件は維持する。
+- `tests/test_build_packaging.py` / `tests/test_pyinstaller_spec.py`: 非JSONの欠落・破損検知、マーカー除外、両経路の文書一覧一致、必須文書欠落時の事前停止、実spec全体をビルダーのスタブで実行した文書配置とruntimeデータ収録を確認するテストを追加した。
+- PASS: 実際の正本を入力にspecのデータ選択を実行し、静的リソース63点を収録確認。選択先は重複を除く402箇所。resources / dictionaries / assetsのコピー関数と検証関数だけを一時フォルダーへ実行し、SHA-256一致を確認した。
+- PASS: specとPowerShellの実配布文書コピー結果40ファイルがSHA-256一致。既存のWordPressランタイムを `-m preview.package_runtime --verify --runtime-root runtime/wordpress-preview` で検証し234ファイルを確認。資材の取得・更新は行っていない。
+- PASS: 指定Python環境の関連pytest44件、全件pytest1,895件（76.48秒、Qt offscreen）、全件Ruff、Pyright（エラー・警告0件）、git diff --check。CRLF→LFの予告のみで空白エラーはない。
+- UNVERIFIED: 実際のEXEビルド・配布EXEでの起動とGUI操作。PyInstallerやbuild.ps1のトップレベルを実行せず、既存dist・EXE・ZIPは変更していない。コミット・push・PR・リリースも未実施。詳細はREGEX_PAD_RENOVATION_STATUS.mdに追記した。

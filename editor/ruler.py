@@ -88,11 +88,15 @@ class Ruler(QWidget):
         first = max(0, math.floor((viewport_left - origin) / unit))
         last = max(first, math.ceil((self.width() - origin) / unit))
         for column in range(first, last + 1):
-            x = origin + column * unit
+            step = 10 if self.editor.ruler_width_mode == "pixel" else 1
             guide = self.editor.fixed_column_wrap_enabled and column == self.editor.fixed_column_wrap_column
+            if column % step and not guide:
+                continue
+            x = origin + column * unit
             painter.setPen(QColor("#1f9d55" if guide else "#606060"))
             tick_height = metrics.height() * (0.6 if column % 10 == 0 else 0.3)
             painter.drawLine(QPointF(x, 0 if guide else self.height() - tick_height - 1), QPointF(x, self.height() - 1))
-            if column > 0 and column % 10 == 0:
+            label_step = 100 if self.editor.ruler_width_mode == "pixel" else 10
+            if column > 0 and column % label_step == 0:
                 painter.setPen(QColor("#606060"))
                 painter.drawText(QPointF(x + 2, 2 + metrics.ascent()), str(column))

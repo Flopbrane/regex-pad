@@ -11,7 +11,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QLineEdit
 
 from dialogs.frame_design_dialog import FrameDesignDialog
 from editor.edit_mode import EditMode
@@ -123,29 +123,40 @@ def test_dialog_preview_reflects_frame_width_and_height(app: QApplication) -> No
         rect = dialog.preview.document().documentLayout().frameBoundingRect(table)
         return rect.width(), rect.height()
 
-    dialog.fields["width"].setText("120px")
-    dialog.fields["height"].setText("70px")
+    for name in ("width", "height", "font-size"):
+        assert isinstance(dialog.fields[name], QLineEdit)
+
+    def set_field(name: str, value: str) -> None:
+        field = dialog.fields[name]
+        assert isinstance(field, QLineEdit)
+        field.setText(value)
+
+    set_field("width", "120px")
+    set_field("height", "70px")
     app.processEvents()
     assert rendered_size() == pytest.approx((120, 70))
-    dialog.fields["width"].setText("300px")
-    dialog.fields["height"].setText("180px")
+    set_field("width", "300px")
+    set_field("height", "180px")
     app.processEvents()
     assert rendered_size() == pytest.approx((300, 180))
     assert "width: 300px" in dialog.outputs["CSS"].toPlainText()
     assert "height: 180px" in dialog.outputs["HTML"].toPlainText()
     dialog.preview_width.setCurrentIndex(1)  # 320 px viewport
-    dialog.fields["width"].setText("900px")
+    set_field("width", "900px")
     app.processEvents()
     assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width())
-    dialog.fields["width"].setText("50%")
+    set_field("width", "50%")
     app.processEvents()
     assert rendered_size()[0] == pytest.approx(dialog.preview.viewport().width() / 2)
     dialog.preview_width.setCurrentIndex(0)
-    dialog.fields["font-size"].setText("32px")
-    dialog.fields["width"].setText("10em")
+    # Allow the queued resize refresh to release the previous 320 px cap.
+    dialog.resize(1300, 680)
+    QTest.qWait(20)
+    set_field("font-size", "32px")
+    set_field("width", "10em")
     app.processEvents()
     assert rendered_size()[0] == pytest.approx(320)
-    dialog.fields["width"].setText("50%")
+    set_field("width", "50%")
     dialog.resize(1300, 680)
     for _ in range(3):
         app.processEvents()
@@ -246,6 +257,7 @@ def test_frame_diagnostics_record_stages_without_document_text(
     monkeypatch.setattr(dialog.preview, "setHtml", fail)
     with pytest.raises(RuntimeError):
         dialog._refresh_with_diagnostics("test_failure")
-    assert any(record[1].get("status") == "failed" and record[1].get("context", {}).get("error_type") == "RuntimeError" for record in records)
+    assert any(record[1].get("status") == "failed" and isinstance(context := record[1].get("context"), dict)
+               and context.get("error_type") == "RuntimeError" for record in records)
     assert secret not in repr(records)
     dialog.close()

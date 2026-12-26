@@ -1,8 +1,8 @@
 # RegexPad User Guide
 
-**Release: 1.0.0 (Stable)**
+**Prepared for Ver.1.14.2 (EXE build and acceptance pending)**
 
-Release date: October 25, 2026
+Documentation updated: December 26, 2026. Plain-text quick guide: `../howtouse.txt`.
 
 [README](../README.md) · [日本語の使い方](../docs_jp/HOW_TO_USE_jp.md)
 
@@ -520,6 +520,30 @@ you are reading is also available in Japanese.
 
 ## Backups and recovery
 
+In Ver.1.14.2, recovery includes pending marker ranges, colors, and deletions,
+including marker-only edits to otherwise saved text. Each window keeps a separate
+journal under `_internal/autosave/sessions/`. Abandoned windows can be restored
+together at startup; journals owned by live windows are skipped. Confirm startup
+restoration, inspect each recovered tab, then save. Original files and adjacent
+marker JSON are never rewritten just by restoring. If either changed externally,
+Save is refused before replacing the text; use Save As or explicitly review marker
+repair. Failed disk writes leave the previous checkpoint and current edits intact.
+Recovery covers the last successful checkpoint, not guaranteed recovery of every
+keystroke or sudden power loss. After a durable new checkpoint, old records are
+retained in `sessions/recovered/`; keep them until the recovered work is verified.
+
+Markers use `<filename>.marker.json` beside the source. Same-folder renames can be
+followed when filesystem identity and saved content agree. Old-name JSON is kept
+when publishing a new adjacent JSON. A copied file, ambiguous match, cross-folder
+move, or legacy rename without identity is not inferred from matching text alone.
+For legacy data, retain the original JSON, copy it beside the intended file using
+the current `<filename>.marker.json` name, then explicitly reassign or remove each
+entry in the marker repair screen and Apply. Inspect the displayed old/new names.
+
+Options > View selects the ruler/wrap unit: the width of `0`, the width of `あ`,
+or a Qt logical pixel. Ruler ticks and the wrap guide use the same width; ruler
+labels stay 9 pt. Proportional text wraps by rendered width, not literal count.
+
 Two kinds of backup serve different purposes:
 
 | Kind | Default location | Purpose |
@@ -654,10 +678,10 @@ RegexPad's original application code is **GPL-3.0-only**. Read the full
 and redistribution, including distribution for a fee; separate dependency and
 material notices remain in force.
 
-The [public repository](https://github.com/Flopbrane/regex-mini-pad) is the
+The [public repository](https://github.com/Flopbrane/regex-pad) is the
 source entry point. [SOURCE_CODE.md](../SOURCE_CODE.md) describes matching an
 EXE to its actual source commit/tag and providing build/dependency source
-information. The planned `v1.0.0` tag and a matching binary have not been
+information. The planned `v1.14.2` tag and a matching binary have not been
 published by this documentation task. Qt Virtual Keyboard is handled under
 the GPLv3 route when included, with [upstream texts and notices](../LICENSES/qt-virtual-keyboard/SOURCES.md).
 Do not treat a Public repository alone as proof of complete source delivery.

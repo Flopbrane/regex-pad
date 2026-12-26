@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -126,7 +127,7 @@ def test_portable_path_rewrite_retains_link_settings_and_external_executable(tmp
 
 
 def release_documents(root: Path) -> None:
-    files = ["readme.txt", "readme_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
+    files = ["readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
              "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
              "release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"]
     licenses = ["qt-for-python/LGPL-3.0-only.txt", "qt-for-python/GPL-3.0-only.txt",
@@ -154,7 +155,8 @@ def test_release_document_copy_includes_new_guides_and_release_notes(tmp_path: P
     if missing_guide:
         assert not list(output.iterdir())  # Validate the complete set before copying.
     else:
-        for name in ("release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"):
+        for name in ("readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE.txt",
+                     "release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"):
             assert (output / name).read_bytes() == (root / name).read_bytes()
 
 
@@ -197,3 +199,78 @@ def test_frozen_dll_probe_fails_on_network_dependency_error(tmp_path: Path, monk
     monkeypatch.setattr(sys, "argv", ["probe", str(tmp_path)])
     with pytest.raises(OSError, match="missing network dependency"):
         exec(qt_probe(), {})  # noqa: S102
+
+
+@pytest.mark.parametrize("name", ["help/index.html", "help/css/help_style.css", "wordpress_preview/bridge.mjs", "icons/app.ico"])
+@pytest.mark.parametrize("fault", ["missing", "corrupted"])
+def test_non_json_resource_verification_detects_omissions(tmp_path: Path, name: str, fault: str) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    path = source / name
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"required static data")
+    shutil.copytree(source, output)
+    if fault == "missing":
+        (output / name).unlink()
+    else:
+        (output / name).write_bytes(b"incomplete")
+    result = run_build_helper("Assert-ResourceFilesCopied",
+                              "Assert-ResourceFilesCopied -SourcePath $env:REGEXPAD_TEST_SOURCE -DestinationPath $env:REGEXPAD_TEST_OUTPUT",
+                              SOURCE=source, OUTPUT=output)
+    assert result.returncode != 0
+    assert "resource" in result.stderr
+    assert path.read_bytes() == b"required static data"
+
+
+def test_non_json_verification_keeps_marker_exclusions(tmp_path: Path) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    source.mkdir()
+    output.mkdir()
+    (source / "bridge.mjs").write_bytes(b"script")
+    (output / "bridge.mjs").write_bytes(b"script")
+    for name in ("private.txt.marker.json", "marker/private.json", "marker-install-backup-test/personal.json"):
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"private")
+    result = run_build_helper("Assert-ResourceFilesCopied",
+                              "Assert-ResourceFilesCopied -SourcePath $env:REGEXPAD_TEST_SOURCE -DestinationPath $env:REGEXPAD_TEST_OUTPUT",
+                              SOURCE=source, OUTPUT=output)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def spec_documentation_namespace() -> dict[str, object]:
+    tree = ast.parse((PROJECT_ROOT / "regex-pad.spec").read_text(encoding="utf-8"))
+    names = {"RELEASE_DOCUMENT_FILES", "RELEASE_DOCUMENT_FOLDERS"}
+    definitions: list[ast.stmt] = [node for node in tree.body
+                   if (isinstance(node, ast.FunctionDef) and node.name == "_copy_release_documentation")
+                   or (isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id in names for target in node.targets))]
+    namespace: dict[str, object] = {"Path": Path, "shutil": shutil, "hashlib": hashlib}
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), "<spec documentation helper>", "exec"), namespace)  # noqa: S102
+    return namespace
+
+
+@pytest.mark.parametrize("missing", [None, "howtouse_jp.txt", "LICENSE.txt"])
+def test_direct_spec_document_copy_is_complete_and_checks_before_copying(tmp_path: Path, missing: str | None) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    release_documents(source)
+    output.mkdir()
+    namespace = spec_documentation_namespace()
+    copy_documents = cast(Callable[[Path, Path], None], namespace["_copy_release_documentation"])
+    if missing is not None:
+        (source / missing).unlink()
+        with pytest.raises(RuntimeError, match="Required release document"):
+            copy_documents(source, output)
+        assert not list(output.iterdir())
+    else:
+        copy_documents(source, output)
+        for path in source.rglob("*"):
+            if path.is_file():
+                assert (output / path.relative_to(source)).read_bytes() == path.read_bytes()
+
+
+def test_spec_and_powershell_release_document_lists_agree() -> None:
+    namespace = spec_documentation_namespace()
+    script = (PROJECT_ROOT / "build.ps1").read_text(encoding="utf-8")
+    for variable, constant in (("DocumentFiles", "RELEASE_DOCUMENT_FILES"), ("DocumentFolders", "RELEASE_DOCUMENT_FOLDERS")):
+        match = re.search(r"\$" + variable + r"\s*=\s*@\((.*?)\)", script, re.DOTALL)
+        assert match is not None
+        assert set(re.findall(r'"([^"\n]+)"', match[1])) == set(cast(tuple[str, ...], namespace[constant]))

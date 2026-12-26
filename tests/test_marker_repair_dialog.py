@@ -97,7 +97,7 @@ def test_changed_color_and_old_json_without_text(tmp_path: Path) -> None:
 
 def test_refuses_if_file_changed_before_dialog(tmp_path: Path) -> None:
     import pytest
-    dialog, path, editor = make_dialog(tmp_path)
+    _dialog, path, editor = make_dialog(tmp_path)
     path.write_text('other data', encoding='utf-8')
     with pytest.raises(ValueError, match='marker_repair.source_changed'):
         MarkerRepairDialog(editor, path, lambda key: key)

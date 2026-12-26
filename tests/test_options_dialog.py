@@ -133,8 +133,8 @@ def test_options_dialog_groups_items_by_tabs(app: QApplication) -> None:
     )
     assert dialog.line_numbers_checkbox.text() == "行番号"
     assert dialog.word_wrap_checkbox.text() == "折り返し"
-    assert dialog.fixed_column_wrap_checkbox.text() == "設定文字数で折り返す"
-    assert dialog.ruler_checkbox.text() == "文字数ルーラー"
+    assert dialog.fixed_column_wrap_checkbox.text() == "設定幅で折り返す"
+    assert dialog.ruler_checkbox.text() == "幅ルーラー"
     assert dialog.visible_spaces_checkbox.text() == "空白を表示"
     assert dialog.visible_tabs_checkbox.text() == "TABを表示"
     assert dialog.visible_newlines_checkbox.text() == "改行を表示"

@@ -40,12 +40,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QPlainTextEdit, QTextEdit
 
-from editor.script_markers import COLORS, ScriptMarkers
 from editor.edit_mode import HTML_MODES, EditMode
 from editor.inline_color import ColorContext, find_colors, markdown_marker_colors
 from editor.javascript_syntax import JavaScriptState, javascript_spans
 from editor.json_syntax import JsonState, json_syntax_spans
 from editor.line_number_area import LineNumberArea
+from editor.script_markers import COLORS, ScriptMarkers
 from editor.search_marker_area import SearchMarkerArea
 from editor.syntax_colors import normalize_syntax_profiles, syntax_palette
 from html_attribute_quotes import find_unclosed_attribute_quotes
@@ -381,6 +381,7 @@ class TextEditor(QPlainTextEdit):
         self.word_wrap_enabled = False
         self.fixed_column_wrap_enabled = False
         self.fixed_column_wrap_column = 80
+        self.ruler_width_mode = "half"
         self.editor_background_color = "#ffffff"
         self.editor_text_color = "#202124"
         self.html_tag_color = "#0b5cad"
@@ -407,10 +408,11 @@ class TextEditor(QPlainTextEdit):
         self.word_wrap_enabled: bool = enabled
         self._apply_line_wrap_mode()
 
-    def set_fixed_column_wrap_options(self, *, enabled: bool, column: int) -> None:
+    def set_fixed_column_wrap_options(self, *, enabled: bool, column: int, width_mode: str = "half") -> None:
         """固定カラムラップの有効/無効とカラム数を設定するメソッド"""
         self.fixed_column_wrap_enabled: bool = enabled
         self.fixed_column_wrap_column: int = max(1, column)
+        self.ruler_width_mode = width_mode if width_mode in {"half", "full", "pixel"} else "half"
         self._apply_line_wrap_mode()
         self.update_editor_margins()
         self.viewport().update()
@@ -531,7 +533,10 @@ class TextEditor(QPlainTextEdit):
 
     def reference_character_width(self) -> float:
         """文書と同じ描画デバイスで半角基準文字の幅を測る。"""
-        return max(1.0, QFontMetricsF(self.document().defaultFont(), self.viewport()).horizontalAdvance("0"))
+        if self.ruler_width_mode == "pixel":
+            return 1.0
+        character = "あ" if self.ruler_width_mode == "full" else "0"
+        return max(1.0, QFontMetricsF(self.document().defaultFont(), self.viewport()).horizontalAdvance(character))
 
     def text_origin_x(self) -> float:
         """viewport座標における本文左端（文書余白・スクロールを含む）。"""

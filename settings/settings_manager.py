@@ -23,6 +23,7 @@ class EditorSettings:
     visible_newlines_enabled: bool = False
     fixed_column_wrap_enabled: bool = False
     fixed_column_wrap_column: int = 80
+    ruler_width_mode: str = "half"
     startup_restore_enabled: bool = True
     show_full_path_in_title: bool = True
     inline_color_preview_enabled: bool = False
@@ -94,7 +95,9 @@ class SettingsManager:
             return EditorSettings()
 
         link_domains, link_error = _link_domains(load_data)
+        width_mode = _setting_str(load_data, "ruler_width_mode", "half")
         return EditorSettings(
+            ruler_width_mode=width_mode if width_mode in {"half", "full", "pixel"} else "half",
             syntax_color_profiles=normalize_syntax_profiles(load_data.get("syntax_color_profiles")),
             link_site_domains=link_domains,
             link_include_subdomains=_setting_bool(load_data, "link_include_subdomains", False),
@@ -214,6 +217,7 @@ class SettingsManager:
         visible_newlines_enabled: bool,
         fixed_column_wrap_enabled: bool,
         fixed_column_wrap_column: int,
+        ruler_width_mode: str = "half",
         startup_restore_enabled: bool,
         show_full_path_in_title: bool = True,
         inline_color_preview_enabled: bool = False,
@@ -280,6 +284,7 @@ class SettingsManager:
             "visible_newlines_enabled": visible_newlines_enabled,
             "fixed_column_wrap_enabled": fixed_column_wrap_enabled,
             "fixed_column_wrap_column": max(1, fixed_column_wrap_column),
+            "ruler_width_mode": ruler_width_mode if ruler_width_mode in {"half", "full", "pixel"} else "half",
             "startup_restore_enabled": startup_restore_enabled,
             "show_full_path_in_title": show_full_path_in_title,
             "inline_color_preview_enabled": inline_color_preview_enabled,

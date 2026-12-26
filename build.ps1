@@ -108,7 +108,7 @@ function Copy-ReleaseDocumentation {
     )
 
     $DocumentFiles = @(
-        "readme.txt", "readme_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
+        "readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
         "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
         "release_notes_draft.md"
     )
@@ -186,6 +186,32 @@ function Assert-JsonFilesCopied {
         }
         if ((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $CopiedPath -Algorithm SHA256).Hash) {
             throw "Copied JSON does not match its source: $CopiedPath"
+        }
+    }
+}
+
+function Assert-ResourceFilesCopied {
+    param(
+        [Parameter(Mandatory = $true)][string] $SourcePath,
+        [Parameter(Mandatory = $true)][string] $DestinationPath
+    )
+
+    # JSON-only checks miss help HTML/CSS/JS, preview .mjs, fonts and images.
+    Get-ChildItem -LiteralPath $SourcePath -Recurse -File | ForEach-Object {
+        $RelativePath = [System.IO.Path]::GetRelativePath($SourcePath, $_.FullName)
+        $RelativeParts = $RelativePath -split "[\\/]"
+        if ($_.Name.EndsWith(".marker.json", [System.StringComparison]::OrdinalIgnoreCase)) {
+            return
+        }
+        if (@($RelativeParts | Where-Object { $_ -ieq "marker" -or $_.StartsWith("marker-install-backup-", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) {
+            return
+        }
+        $CopiedPath = Join-Path $DestinationPath $RelativePath
+        if (-not (Test-Path -LiteralPath $CopiedPath -PathType Leaf)) {
+            throw "Required resource was not copied: $CopiedPath"
+        }
+        if ((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $CopiedPath -Algorithm SHA256).Hash) {
+            throw "Copied resource does not match its source: $CopiedPath"
         }
     }
 }
@@ -428,6 +454,12 @@ try {
     Assert-JsonFilesCopied `
         -SourcePath $DictionarySourcePath `
         -DestinationPath (Join-Path $InternalPath "dictionaries")
+    Assert-ResourceFilesCopied `
+        -SourcePath $ResourceSourcePath `
+        -DestinationPath (Join-Path $InternalPath "resources")
+    Assert-ResourceFilesCopied `
+        -SourcePath $DictionarySourcePath `
+        -DestinationPath (Join-Path $InternalPath "dictionaries")
 
     # Verify every JSON selected by regex-pad.spec, including pseudo-macro,
     # WordPress Linter references and root-level verification records.
@@ -477,6 +509,9 @@ try {
     # assets が無い構成でもビルドを止めないよう、存在する場合だけコピーします。
     if (Test-Path -LiteralPath $AssetSourcePath) {
         Copy-DirectoryFresh `
+            -SourcePath $AssetSourcePath `
+            -DestinationPath (Join-Path $InternalPath "assets")
+        Assert-ResourceFilesCopied `
             -SourcePath $AssetSourcePath `
             -DestinationPath (Join-Path $InternalPath "assets")
     }

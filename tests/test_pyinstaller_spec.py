@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -252,3 +253,30 @@ def test_exe_prefers_complete_bundled_runtime(tmp_path: Path, monkeypatch: pytes
     assert wordpress_runtime.default_runtime_root() == root
     (root / "ready.json").unlink()
     assert wordpress_runtime.default_runtime_root() == tmp_path / "runtime/wordpress-preview"
+
+
+def test_direct_spec_places_actual_documents_beside_executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise spec wiring while replacing all PyInstaller builders with stubs."""
+    monkeypatch.setenv("REGEXPAD_SKIP_WORDPRESS_RUNTIME", "1")
+    root = Path.cwd()
+    output = tmp_path / "distribution"
+
+    def analysis(*_args: object, **kwargs: object) -> SimpleNamespace:
+        return SimpleNamespace(binaries=[], pure=[], scripts=[], datas=kwargs["datas"])
+
+    namespace: dict[str, object] = {
+        "SPECPATH": str(root), "Analysis": analysis, "PYZ": lambda *_args: None,
+        "EXE": lambda *_args, **_kwargs: None,
+        "COLLECT": lambda *_args, **_kwargs: SimpleNamespace(name=str(output)),
+    }
+    exec((root / "regex-pad.spec").read_text(encoding="utf-8"), namespace)  # noqa: S102 - No real builder runs.
+    for name in ("readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE", "LICENSE.txt",
+                 "SOURCE_CODE.md", "README.md", "README_jp.md", "docs/HOW_TO_USE.md", "docs_jp/HOW_TO_USE_jp.md"):
+        assert (output / name).read_bytes() == (root / name).read_bytes()
+    assert (output / "LICENSES/qt-for-python/LGPL-3.0-only.txt").is_file()
+    datas = cast(list[tuple[str, str]], namespace["DATAS"])
+    bundled = {(Path(destination) / Path(source).name).as_posix() for source, destination in datas}
+    for name in ("resources/help/index.html", "resources/help/css/help_style.css", "resources/help/js/help_tools.js",
+                 "resources/wordpress_preview/bridge.mjs", "resources/wordpress_preview/boot-cache.mjs",
+                 "resources/wordpress_preview/theme.mjs", "dictionaries/marker_style_schema.json"):
+        assert name in bundled

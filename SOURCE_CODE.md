@@ -1,9 +1,9 @@
 # RegexPad source code and release correspondence
 
 **Application license: GPL-3.0-only**  
-Documentation updated: 2026-10-25
+Prepared for Ver.1.14.2. Documentation updated: 2026-12-26
 
-[Public source repository](https://github.com/Flopbrane/regex-mini-pad) ·
+[Public source repository](https://github.com/Flopbrane/regex-pad) ·
 [GPLv3 text](LICENSE) · [License notice](LICENSE.txt) ·
 [Third-party notices](THIRD_PARTY_NOTICES.md)
 
@@ -20,9 +20,9 @@ must point to the revision from which it was actually built.
 
 | Item | Release policy / current status |
 |---|---|
-| Application version | 1.0.0 |
+| Intended documentation / release version | Ver.1.14.2; binary build and acceptance pending |
 | SPDX identifier | GPL-3.0-only |
-| Intended release tag | `v1.0.0`; planned, not created or published by this documentation task |
+| Intended release tag | `v1.14.2`; planned, not created or published by this documentation task |
 | Actual binary source commit | Record at build/release time; not assigned to an older EXE by this document |
 | Binary/source publication | Separate release work; this task changes local documents only |
 
@@ -73,7 +73,7 @@ RegexPad本体の独自コードはGPL-3.0-onlyで提供します。公開GitHub
 許諾はLICENSEと本体のライセンス通知に明示しています。
 
 EXE配布時には、実際にビルドしたコミットとタグを記録し、対応するソース・ビルド手順へ
-たどれるようにします。`v1.0.0`は予定するタグ名で、今回作成・公開したものではありません。
+たどれるようにします。`v1.14.2`は予定するタグ名で、今回作成・公開したものではありません。
 既存EXEに後からそのタグ名だけを付けて、対応済みと扱うこともしません。
 
 ライセンス関連文書とソース変更を確定・コミットし、その版をタグ付けしてビルドしたうえで、

@@ -1,8 +1,8 @@
 ﻿RegexPad - license and source-code notice
 ========================================
-Release: 1.0.0 (Stable)
+Prepared for Ver.1.14.2 (binary build and release pending)
 SPDX-License-Identifier: GPL-3.0-only
-Updated: 2026-10-25
+Updated: 2026-12-26
 
 REGEXPAD APPLICATION
 RegexPad's original application source code is free software distributed
@@ -23,10 +23,10 @@ See GPL version 3 for the complete warranty and liability provisions.
 
 SOURCE CODE
 Public repository:
-https://github.com/Flopbrane/regex-mini-pad
+https://github.com/Flopbrane/regex-pad
 
 Read SOURCE_CODE.md for the release/source correspondence procedure.
-The proposed 1.0.0 release tag is v1.0.0. This document does not assert that the
+The proposed 1.14.2 release tag is v1.14.2. This document does not assert that the
 tag is already published or that an existing EXE was built from it.
 A binary release must identify the actual source commit/tag and make its
 Corresponding Source, including needed build instructions, available in the
@@ -59,6 +59,6 @@ Qt Virtual Keyboardを含め、QtのGPL経路で必要な表示・対応ソー�
 商用契約を取得したという意味ではありません。
 
 公開ソースは上記GitHubです。EXEと対応するコミット・タグの確定方法はSOURCE_CODE.mdに記載します。
-v1.0.0は予定するタグ名で、作成済み・公開済み、既存EXEと一致すると断定しません。
+本書はVer.1.14.2向けです。v1.14.2は予定するタグ名で、作成済み・公開済み、既存EXEと一致すると断定しません。
 必要なビルド手順やQt等の対応ソースも含め、実際の配布物に対応した提供が必要です。
 今回の文書更新だけで、それらの準備やGitHub公開が完了したとは扱いません。
