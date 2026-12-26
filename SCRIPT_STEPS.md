@@ -1211,3 +1211,16 @@ editor/custom_table.py（新規）、editor/wordpress_markdown_converter.py、ed
 - PASS: specとPowerShellの実配布文書コピー結果40ファイルがSHA-256一致。既存のWordPressランタイムを `-m preview.package_runtime --verify --runtime-root runtime/wordpress-preview` で検証し234ファイルを確認。資材の取得・更新は行っていない。
 - PASS: 指定Python環境の関連pytest44件、全件pytest1,895件（76.48秒、Qt offscreen）、全件Ruff、Pyright（エラー・警告0件）、git diff --check。CRLF→LFの予告のみで空白エラーはない。
 - UNVERIFIED: 実際のEXEビルド・配布EXEでの起動とGUI操作。PyInstallerやbuild.ps1のトップレベルを実行せず、既存dist・EXE・ZIPは変更していない。コミット・push・PR・リリースも未実施。詳細はREGEX_PAD_RENOVATION_STATUS.mdに追記した。
+
+
+### 枠デザイナーの角丸・ホバーヒントとMarkdownメニュー優先順（2026-12-26 JST）
+
+- 正本 `D:\PC\Python\regex_pad_project` を直接改修。画像では生成CSSにborder-radiusが既に含まれており、Qtの簡易プレビューだけが角丸を描画していないことを確認した。
+- `dialogs/frame_preview.py` を追加し、既存のQTextDocumentによる文字レイアウト・選択・スクロールを使いながら、背景・四辺の線・角丸をQPainterで描画する。Qtの単一セル表が返す本文原点とpadding/borderの差を補正。1～4値、px/em/rem/%、重なり合う半径の縮小、0と空欄、実線・破線・点線・二重線・辺別設定を扱う。複雑なCSSレイアウトや最終WordPress表示の完全再現はしない。
+- `dialogs/frame_design_dialog.py` はプレビュー用の背景・線だけを透明にして上記描画と組み合わせる。実際に生成・適用するCSS/HTML/WP_HTML/Markdown、本文・選択範囲の扱いは維持。新しいタイマーや依存ライブラリは追加しない。
+- `resources/app_text_ja.json` / `app_text_en.json` に全項目の短い説明と入力規則・単位のヒントを追加。項目ラベル・入力欄・選択欄・辺別の太さ/線種/色・各ボタンへ設定。pxのみの枠線、%を受け付けないletter-spacing/tab-size、単位なし倍率のline-height、font-sizeのpt非対応などを既存validatorに合わせて案内する。
+- 追加依頼に対応し、`main.py` の共通カテゴリメニュー生成でMarkdownの@@@マーカーだけを先頭（テキストの上）へ移動。辞書やテンプレートは変更せず、ほかのカテゴリの相対順とマーカー内9項目を保持。コンテキストとメニューバー双方へ適用される。
+- テスト: 新規 `tests/test_frame_preview.py`、更新 `tests/test_tag_insert.py`。角丸指定0/35px/2em/2rem/25%の実ピクセル、角別半径、描画原点と内側余白、選択・スクロール、日英ヒントの欠落、メニュー順・重複なしと既存の挿入動作を確認した。`howtouse.txt` / `howtouse_jp.txt` に操作説明を追記。
+- PASS: 指定Pythonの全件pytest1,908件（最終78.80秒、Qt offscreen）。関連127件、Qt150%相当の角丸・枠デザイナー25件、変更PythonファイルのRuff、全件Pyright（エラー・警告0件）、git diff --check。
+- FAIL（既存・今回未変更）: 全件Ruffは `editor/tag_insert.py:2` の未使用 `# ruff: noqa: E501` によるRUF100が1件。変更ファイルのRuffは通過し、この無関係な既存ファイルは変更していない。
+- UNVERIFIED: 実際のWindows画面でのポインター操作、WordPress本番テーマ、配布EXE。Qt offscreenの描画画像は確認したが、通常デスクトップ上の受入とは区別する。新モジュールは通常import、追加文言は既存JSON内なのでspec/buildの変更は不要。EXEビルド・コミット・push・公開は行っていない。

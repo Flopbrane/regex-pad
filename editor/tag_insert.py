@@ -56,7 +56,7 @@ WORDPRESS_HIGH_SECURITY_LABEL_KEYS: set[str] = {
 WORDPRESS_DICTIONARY_FILE_NAME = "wordpress_html_dict.json"
 JAVASCRIPT_DICTIONARY_FILE_NAME = "javascript_dict.json"
 _EDITORIAL_LABEL_PREFIX = "tag.markdown.policy."
-_EDITORIAL_STYLE_PREFIXES = (_EDITORIAL_LABEL_PREFIX + "style_", _EDITORIAL_LABEL_PREFIX + "frame_")
+_EDITORIAL_STYLE_PREFIXES: tuple[Literal['tag.markdown.policy.style_'], Literal['tag.markdown.policy.frame_']] = (_EDITORIAL_LABEL_PREFIX + "style_", _EDITORIAL_LABEL_PREFIX + "frame_")
 
 
 @dataclass(frozen=True)

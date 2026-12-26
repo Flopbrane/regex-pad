@@ -20,6 +20,10 @@ from independent later HTML/CSS errors. Recheck after editing.
 Ctrl+Shift+T opens tag/snippet insertion. The editor's right-click menu includes
 HTML/CSS, styled table conversion and document markers. The frame designer
 previews and generates code; Apply changes the intended source range.
+The quick preview draws rounded corners (border-radius). Hover over setting
+labels or controls for short explanations; numeric fields list accepted units.
+This remains a quick preview, not full browser layout.
+In the Markdown insertion submenu, @@@ markers appear first, above Text.
 Ctrl+Alt+P opens the simple WordPress preview; Ctrl+Alt+Shift+P opens the theme
 preview. Request a new preview after editing. Static snapshots restrict active
 content and external assets; some material will be absent. Theme/live preview

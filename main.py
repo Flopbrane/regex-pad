@@ -1885,6 +1885,10 @@ class MainWindow(QMainWindow):
                 self._set_tag_menu_tooltips_visible(category_menu)
                 category_menus[category_key] = category_menu
             category_menu.addAction(self._create_tag_snippet_action(snippet))
+        if group_label_key == "tag.group.markdown":
+            marker_menu = category_menus.get("tag.category.markdown_markers")
+            if marker_menu is not None and root_menu.actions()[0] != marker_menu.menuAction():
+                root_menu.insertAction(root_menu.actions()[0], marker_menu.menuAction())
 
     def _set_tag_menu_tooltips_visible(self, menu: QMenu) -> None:
         """タグメニューの説明をマウス位置に応じて表示するか設定する。"""

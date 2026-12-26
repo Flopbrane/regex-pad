@@ -15,10 +15,8 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     QTimer,
-    QUrl,
-    Signal,
 )
-from PySide6.QtGui import QColor, QResizeEvent, QTextLength, QTextTable
+from PySide6.QtGui import QColor, QTextLength, QTextTable
 from PySide6.QtWidgets import (
     QApplication,
     QColorDialog,
@@ -37,12 +35,13 @@ from PySide6.QtWidgets import (
     QSlider,
     QSplitter,
     QTabWidget,
-    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
 
 from app_logging import get_logger
+from dialogs.frame_preview import LocalFramePreview as _LocalPreview
+from dialogs.frame_preview import preview_pixels as _preview_pixels
 from editor.edit_mode import EditMode
 from editor.existing_frame import ExistingFrame, FrameEdit, find_existing_frame
 from editor.frame_designer import (
@@ -61,28 +60,6 @@ from editor.frame_designer import (
 from fileio.file_manager import FileManager
 from localization.translator import Translator
 from marker_style_spec import schema
-
-
-class _LocalPreview(QTextBrowser):
-    resized = Signal()
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self.resized.emit()
-
-    def loadResource(self, type: int, name: QUrl) -> object:
-        """Preview plain sample text and generated styles without loading assets."""
-        return None
-
-
-def _preview_pixels(value: str, reference: float, font_size: float, root_size: float) -> float | None:
-    """Resolve the length units accepted by FrameDesign for a local preview."""
-    if value == "0":
-        return 0.0
-    for unit, factor in (("px", 1.0), ("rem", root_size), ("em", font_size), ("%", reference / 100)):
-        if value.endswith(unit):
-            return float(value[:-len(unit)]) * factor
-    return None
 
 
 class FrameDesignDialog(QDialog):
@@ -134,12 +111,14 @@ class FrameDesignDialog(QDialog):
         splitter.setSizes([445, 545])
         controls = QVBoxLayout(settings)
         self.presets = QComboBox()
+        self.presets.setToolTip(self.text("frame_designer.hint.presets"))
         for preset in ("standard", "accent", "lines", "heading"):
             self.presets.addItem(self.text("frame_designer." + preset), preset)
         preset_row = QHBoxLayout()
         preset_row.addWidget(self.presets, 1)
         for label, save in (("import", False), ("export", True)):
             button = QPushButton(self.text("frame_designer." + label))
+            button.setToolTip(self.text("frame_designer.hint." + label))
             button.clicked.connect(lambda _checked=False, save=save: self._preset_file(save))
             preset_row.addWidget(button)
         controls.addLayout(preset_row)
@@ -152,24 +131,27 @@ class FrameDesignDialog(QDialog):
         self.mixed.setWordWrap(True)
         border_form.addRow(self.mixed)
         reset_edges = QPushButton(self.text("frame_designer.reset_edges"))
+        reset_edges.setToolTip(self.text("frame_designer.hint.reset_edges"))
         reset_edges.clicked.connect(self._reset_edges)
         border_form.addRow(reset_edges)
         layout_form = self._form("layout")
         self.alignment = QComboBox()
+        self.alignment.setToolTip(self.text("frame_designer.hint.alignment"))
         for side in ("left", "center", "right"):
             self.alignment.addItem(self.text("frame_designer." + side), side)
         if self.existing is not None and self.existing.outer is None:
             self.alignment.setEnabled(False)
             self.alignment.setToolTip(self.text("frame_designer.existing_alignment"))
-        layout_form.addRow(self.text("frame_designer.alignment"), self.alignment)
+        self._hint_row(layout_form, self.text("frame_designer.alignment"), self.alignment, self.alignment.toolTip())
         self.marker_role = QComboBox()
+        self.marker_role.setToolTip(self.text("frame_designer.hint.marker"))
         if mode == EditMode.MARKDOWN:
             for role in ("BOX", *(key for key in schema()["roles"] if key != "BOX")):
                 self.marker_role.addItem(f"@@@{role}", role)
             if self.existing is not None:
                 self.marker_role.setCurrentIndex(self.marker_role.findData(self.existing.role))
                 self.marker_role.setEnabled(False)
-            layout_form.addRow(self.text("frame_designer.marker"), self.marker_role)
+            self._hint_row(layout_form, self.text("frame_designer.marker"), self.marker_role, self.marker_role.toolTip())
         typography = self._form("typography")
         for name in DEFAULT_FIELDS:
             form = typography if name.startswith(("font-", "text-", "line-", "letter-")) else layout_form
@@ -178,27 +160,33 @@ class FrameDesignDialog(QDialog):
                 for value in FIELD_CHOICES[name]:
                     widget.addItem(value or self.text("frame_designer.unset"), value)
                 widget.currentIndexChanged.connect(self._refresh)
-                form.addRow(name, widget)
             else:
                 widget = QLineEdit()
                 widget.textChanged.connect(self._refresh)
-                form.addRow(name, self._color_control(widget) if name.endswith("color") else widget)
+            hint = self._field_hint(name)
+            widget.setToolTip(hint)
+            widget.setAccessibleDescription(hint)
+            control = self._color_control(widget) if isinstance(widget, QLineEdit) and name.endswith("color") else widget
+            self._hint_row(form, name, control, hint)
             self.fields[name] = widget
 
         output_layout = QVBoxLayout(review)
         preview_top = QHBoxLayout()
         preview_top.addWidget(QLabel(self.text("frame_designer.preview")), 1)
         self.preview_width = QComboBox()
+        self.preview_width.setToolTip(self.text("frame_designer.hint.preview_width"))
         self.preview_width.addItem(self.text("frame_designer.full_width"), 0)
         for width in (320, 480, 720, 960):
             self.preview_width.addItem(f"{width} px", width)
         preview_top.addWidget(self.preview_width)
         output_layout.addLayout(preview_top)
         self.sample = QPlainTextEdit(self.body or self.text("frame_designer.sample"))
+        self.sample.setToolTip(self.text("frame_designer.hint.sample"))
         self.sample.setAccessibleName(self.text("frame_designer.sample_label"))
         self.sample.setMaximumHeight(75)
         output_layout.addWidget(self.sample)
         self.preview = _LocalPreview()
+        self.preview.setToolTip(self.text("frame_designer.hint.preview"))
         self.preview.setAccessibleName(self.text("frame_designer.preview"))
         self.preview.setOpenLinks(False)
         self.preview.setOpenExternalLinks(False)
@@ -210,6 +198,7 @@ class FrameDesignDialog(QDialog):
             formats = ("CSS", "Markdown")
         for format_name in formats:
             output = QPlainTextEdit()
+            output.setToolTip(self.text("frame_designer.hint.code"))
             output.setReadOnly(True)
             self.code_tabs.addTab(output, format_name)
             self.outputs[format_name] = output
@@ -220,13 +209,17 @@ class FrameDesignDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.apply_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.apply_button.setText(self.text("frame_designer.apply"))
+        self.apply_button.setToolTip(self.text("frame_designer.hint.apply"))
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(self.text("frame_designer.cancel"))
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setToolTip(self.text("frame_designer.hint.cancel"))
         for key, role, action in (
             ("copy", QDialogButtonBox.ButtonRole.ActionRole, self._copy),
             ("reset_existing" if self.existing is not None else "reset",
              QDialogButtonBox.ButtonRole.ResetRole, self._reset_design),
         ):
-            buttons.addButton(self.text("frame_designer." + key), role).clicked.connect(action)
+            button = buttons.addButton(self.text("frame_designer." + key), role)
+            button.setToolTip(self.text("frame_designer.hint." + ("copy" if key == "copy" else "reset")))
+            button.clicked.connect(action)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -308,6 +301,7 @@ class FrameDesignDialog(QDialog):
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(line, 1)
         pick = QPushButton(self.text("frame_designer.color"))
+        pick.setToolTip(line.toolTip() or self.text("frame_designer.hint.units.color"))
         row.addWidget(pick)
         pick.clicked.connect(lambda: self._pick_color(line))
         line.textChanged.connect(lambda value: pick.setStyleSheet(
@@ -315,6 +309,22 @@ class FrameDesignDialog(QDialog):
         ))
         self.color_buttons[line] = pick
         return pane
+
+    def _field_hint(self, name: str) -> str:
+        hint = self.text("frame_designer.hint.field." + name)
+        if name in FIELD_CHOICES:
+            return hint
+        unit = {"color": "color", "background-color": "color", "font-family": "family",
+                "margin": "margin", "padding": "box", "border-radius": "corners", "gap": "gap",
+                "letter-spacing": "spacing", "line-height": "line", "tab-size": "tab", "font-size": "font"}.get(name, "size")
+        return hint + "\n" + self.text("frame_designer.hint.units." + unit)
+
+    @staticmethod
+    def _hint_row(form: QFormLayout, title: str, control: QWidget, hint: str) -> None:
+        label = QLabel(title)
+        label.setToolTip(hint)
+        control.setToolTip(hint)
+        form.addRow(label, control)
 
     def _pick_color(self, line: QLineEdit) -> None:
         selected = QColorDialog.getColor(QColor(line.text()), self)
@@ -334,6 +344,12 @@ class FrameDesignDialog(QDialog):
         width.setSuffix(" px")
         width.setAccessibleName("border-width")
         slider.setAccessibleName("border-width")
+        width_hint = self.text("frame_designer.hint.border_width")
+        for control in (width, width.lineEdit(), slider):
+            if control is not None:
+                control.setToolTip(width_hint)
+        style.setToolTip(self.text("frame_designer.hint.border_style"))
+        color.setToolTip(self.text("frame_designer.hint.units.color"))
         edge = "all" if side is None else SIDES[side]
         for control in (width, width.lineEdit(), slider):
             if control is not None:
@@ -351,7 +367,8 @@ class FrameDesignDialog(QDialog):
         row.addWidget(self._color_control(color), 1)
         self.border_controls.append((width, style, color))
         self.border_sliders.append(slider)
-        form.addRow(self.text("frame_designer." + ("all" if side is None else SIDES[side])), panel)
+        self._hint_row(form, self.text("frame_designer." + ("all" if side is None else SIDES[side])), panel,
+                       self.text("frame_designer.hint.border_all" if side is None else "frame_designer.hint.border_side"))
         width.valueChanged.connect(lambda value: self._border_changed(side, "width", value))
         style.currentTextChanged.connect(lambda value: self._border_changed(side, "style", value))
         color.textChanged.connect(lambda value: self._border_changed(side, "color", value))
@@ -461,7 +478,11 @@ class FrameDesignDialog(QDialog):
         preview_body = escape(self.sample.toPlainText()).replace("\n", "<br>")
         # Qt's rich-text engine supports borders on table cells, while it
         # ignores several browser box properties on ordinary div elements.
-        preview_style = escape(inner, quote=True)
+        # Native Qt table geometry remains authoritative for text; its square
+        # decoration is transparent so the viewport can paint rounded corners.
+        preview_design = replace(self.design, fields=fields | {"background-color": "transparent"},
+                                 borders=tuple(replace(border, color="transparent") for border in self.design.borders))
+        preview_style = escape(preview_design.css()[1], quote=True)
         preview_html = (
             f'<table align="{self.design.alignment}" cellspacing="0" style="margin: 0;">'
             f'<tr><td style="{preview_style}">{preview_body}</td></tr></table>'
@@ -474,6 +495,7 @@ class FrameDesignDialog(QDialog):
             self._diagnostic("preview_html", status="completed")
             self._diagnostic("preview_geometry", status="started")
         self._apply_preview_dimensions(fields)
+        self.preview.set_design(self.design)
         if self._diagnostic_active:
             self._diagnostic("preview_geometry", status="completed")
         if self.existing is not None:

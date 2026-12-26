@@ -154,6 +154,7 @@ def test_insert_tag_menu_has_groups_and_parameter_hints(app: QApplication) -> No
 
     markdown_category_menus = child_menus(group_menus[1])
     assert [menu.title() for menu in markdown_category_menus] == [
+        "@@@マーカー",
         "テキスト",
         "リンク / 画像",
         "コード",
@@ -161,10 +162,9 @@ def test_insert_tag_menu_has_groups_and_parameter_hints(app: QApplication) -> No
         "レイアウト",
         "ユーティリティ",
         "記事の編集方針",
-        "@@@マーカー",
         "記事の配色・枠",
     ]
-    assert [action.text() for action in markdown_category_menus[0].actions()] == [
+    assert [action.text() for action in markdown_category_menus[1].actions()] == [
         "見出し1",
         "見出し2",
         "見出し3",
@@ -391,6 +391,8 @@ def test_markdown_context_menu_groups_and_inserts_role_markers(app: QApplication
     tag_menu = next(menu for menu in child_menus(context_menu) if menu.title() == window.insert_tag_menu.title())
     markdown_menu = next(menu for menu in child_menus(tag_menu) if menu.title() == "Markdown")
     markers = next(menu for menu in child_menus(markdown_menu) if menu.title() == "@@@マーカー")
+    assert child_menus(markdown_menu)[0] is markers
+    assert sum(menu is markers for menu in child_menus(markdown_menu)) == 1
     assert len(markers.actions()) == 9
     assert {action.text().rsplit("（", 1)[1].rstrip("）") for action in markers.actions()} == {
         "@@@", "@@@IMPORTANT", "@@@INFO", "@@@ADVICE", "@@@CAUTION", "@@@WARNING", "@@@BOX", "@@@TABLE", "@@@END",
