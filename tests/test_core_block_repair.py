@@ -63,12 +63,20 @@ def test_verified_json_class_and_style_candidates() -> None:
     f"<!-- wp:html -->\n{HEADING}\n<!-- /wp:html -->",
     f"<textarea>{HEADING}</textarea>",
     f"<![unknown]>\n{HEADING}",
+    f"<!unknown>\n{HEADING}",
     TABLE.replace("</figure>", "</figure><figure>別要素</figure>"),
     PARAGRAPH.replace("'custom'", "'custom has-fit-text' style='font:normal 16px serif'"),
 ])
 def test_uncertain_or_conflicting_sources_have_no_candidates(source: str) -> None:
     """根拠が曖昧なまたは競合するの入力原稿がなしの候補を持つことを確認する。"""
     assert find_core_block_repairs(source) == []
+
+
+def test_ordinary_comment_resembling_declaration_keeps_verified_candidate() -> None:
+    """A real HTML comment is not a bogus declaration, even with brackets."""
+    source = f"<!-- [unknown] -->\n{HEADING}"
+    candidate, = find_core_block_repairs(source)
+    assert candidate.block == "heading" and candidate.reason == "level"
 
 
 @pytest.mark.parametrize(("fixture", "removed", "reason", "expected"), [

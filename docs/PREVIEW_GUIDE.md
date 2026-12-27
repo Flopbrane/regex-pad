@@ -1,5 +1,11 @@
 # Preview and release checks / プレビューと配布確認
 
+Normal local packaging: `build.ps1`. Source/security validation: `build312.ps1`
+or `build314.ps1`. Normal packaging does not certify that known Qt issues are fixed.
+通常のローカル作成は`build.ps1`、ソース・監査を含む検証は`build312.ps1`または`build314.ps1`です。
+通常作成でも資材・データ保全の確認は維持し、既知のQt問題を修正済みとは扱いません。
+検証用の2スクリプトは現在ローカル専用です。公開用build.ps1はそれらに依存しません。
+
 This guide describes source behavior. Check the release notes for EXE availability.
 Previews use a disposable local WordPress environment and do not rewrite the editor source.
 Keep a copy of important documents and verify the final result on your actual site.

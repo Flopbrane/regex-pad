@@ -710,7 +710,19 @@ folder, use the specified interpreter:
 ```
 
 `./build.ps1` prepares WordPress and portable Node, then builds the full
-`dist/regex-pad/` folder. `./build.ps1 -SkipWordPressRuntime` skips the preview
+`dist/v1_14_2-rc312/regex-pad/` folder as local version `1.14.2-rc`.
+Normal packaging does not run pytest, linting or dependency audits. Resource,
+license, portable-data and frozen Qt import checks remain enabled.
+
+The validation scripts named below are optional local tools, currently excluded
+from the public checkout. Public packaging does not call them; it uses
+`regex-pad.spec` and `build_metadata.py` from the project.
+Use
+`./build312.ps1 -DistSubdirectory verified312` to retain the full source/security
+gate, including the Qt advisory HOLD. `build314.ps1` delegates to that validated
+path. A normal local build retains the known Qt issue and is not a security-cleared
+release. `-BuildVersion` can label a different version and `-DistSubdirectory`
+selects a separate output. `./build.ps1 -SkipWordPressRuntime` skips the preview
 bundle. The default build includes a portable Node even when the build machine
 already has Node; recipients need no global Node installation. Initial
 preparation needs network access. Runtime/component license files accompany

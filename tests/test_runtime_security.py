@@ -131,3 +131,54 @@ def test_clean_python_audit_does_not_override_qt_advisory(
     monkeypatch.setattr(security_checks.subprocess, "run",
                         lambda command, **kwargs: security_checks.subprocess.CompletedProcess(command, 0))
     assert security_checks.run_checks(tmp_path) == expected
+
+
+@pytest.mark.parametrize(("python_version", "qt_version", "command_exit", "expected", "status"), [
+    ((3, 12), "6.11.2", 0, 0, "PASS_WITH_WARNINGS"),
+    ((3, 12), "6.12.1", 0, 0, "PASS_WITH_WARNINGS"),
+    ((3, 12), "6.12.2", 0, 0, "PASS"),
+    ((3, 12), "6.11.2", 1, 1, "HOLD"),
+    ((3, 12), "invalid", 0, 1, "HOLD"),
+    ((3, 12), "6.0.0", 0, 1, "HOLD"),
+    ((3, 14), "6.12.1", 0, 1, "HOLD"),
+])
+def test_explicit_local312_qt_warning_preserves_other_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    python_version: tuple[int, int], qt_version: str, command_exit: int, expected: int, status: str,
+) -> None:
+    monkeypatch.setattr(security_checks, "version", lambda name: qt_version)
+    monkeypatch.setattr(security_checks, "check_commands", lambda *args: [
+        ("environment-audit", ["fixture-audit"]), ("pytest", ["fixture-pytest"])])
+    calls = []
+
+    def check(command, **kwargs):
+        calls.append(command)
+        return security_checks.subprocess.CompletedProcess(command, command_exit)
+
+    monkeypatch.setattr(security_checks.subprocess, "run", check)
+    with monkeypatch.context() as context:
+        context.setattr(security_checks.sys, "version_info", python_version)
+        assert security_checks.run_checks(tmp_path, allow_known_qt_advisory=True) == expected
+    result = json.loads((tmp_path / "result.json").read_text())
+    assert result["status"] == status
+    assert result["allow_known_qt_advisory"] is True
+    assert calls == [["fixture-audit"], ["fixture-pytest"]]
+    assert result["pytest"] == command_exit
+    if command_exit:
+        assert "pytest" in result["hold_reasons"] and "environment-audit" in result["hold_reasons"]
+    output = capsys.readouterr().out
+    assert f"pytest: {'PASS' if command_exit == 0 else 'HOLD'}" in output
+    assert ("Held by:" in output) == bool(result["hold_reasons"])
+
+
+@pytest.mark.parametrize("shiboken_version", [None, "6.12.1"])
+def test_local_qt_exception_rejects_missing_or_inconsistent_packages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shiboken_version: str | None,
+) -> None:
+    monkeypatch.setattr(security_checks, "version", lambda name: shiboken_version if name == "shiboken6" else "6.11.2")
+    monkeypatch.setattr(security_checks, "check_commands", lambda *args: [])
+    with monkeypatch.context() as context:
+        context.setattr(security_checks.sys, "version_info", (3, 12))
+        assert security_checks.run_checks(tmp_path, allow_known_qt_advisory=True) == 1
+    result = json.loads((tmp_path / "result.json").read_text())
+    assert result["status"] == "HOLD" and "qt_native_advisory" in result["hold_reasons"]

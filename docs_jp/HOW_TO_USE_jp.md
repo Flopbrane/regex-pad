@@ -657,7 +657,15 @@ Publicであることだけで、すべてのソース提供義務を満たし�
 ```
 
 `./build.ps1`はWordPressとポータブルNodeを準備し、
-完全同梱版を`dist/regex-pad/`へ作成します。
+ローカル用の`1.14.2-rc`を`dist/v1_14_2-rc312/regex-pad/`へ作成します。
+通常用ではpytest・静的検査・依存監査を実行しません。
+検証用`build312.ps1`・`build314.ps1`は当面ローカル専用で、公開ソースには含めません。
+通常用はこの2ファイルを参照せず、公開ソースの`regex-pad.spec`と`build_metadata.py`を使います。
+資材・ライセンス・利用者データ保全・EXEのQt読み込み確認は維持します。
+検証込みは`./build312.ps1 -DistSubdirectory verified312`を使います。
+検証用と`build314.ps1`はQtのHOLDを維持します。
+通常用のローカルRCには既知のQt問題が残り、安全確認済みの正式公開版とは扱いません。
+別の版は`-BuildVersion`、別の出力先は`-DistSubdirectory`で指定できます。
 `./build.ps1 -SkipWordPressRuntime`ではプレビュー環境を省きます。
 標準ビルドは、作成PCにNodeがあっても配布用Nodeを含めるため、利用者のグローバル導入は不要です。
 初回の資材取得にはネット接続が必要です。各実行部品のライセンスファイルも同梱します。

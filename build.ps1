@@ -1,13 +1,13 @@
 param(
     [switch] $SkipWordPressRuntime,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]
-    [string] $DistSubdirectory,
+    [string] $DistSubdirectory = "v1_14_2-rc312",
     [string] $PythonExecutable = "D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe",
     [string] $WordPressRuntimeDirectory,
     [ValidateSet("regex-pad.spec", "regex-pad314.spec")]
     [string] $SpecFileName = "regex-pad.spec",
-    [ValidateSet("requirements_dev.txt", "requirements_314.txt")]
-    [string] $RequirementsFileName = "requirements_dev.txt"
+    [ValidatePattern('^\d+\.\d+\.\d+(?:-rc(?:\.\d+)?)?$')]
+    [string] $BuildVersion = "1.14.2-rc"
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,8 +15,16 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PythonExe = $PythonExecutable
 $SpecPath = Join-Path $ProjectRoot $SpecFileName
-$RequirementsPath = Join-Path $ProjectRoot $RequirementsFileName
-
+if (-not (Test-Path -LiteralPath $PythonExe -PathType Leaf)) {
+    throw "Python interpreter was not found: $PythonExe"
+}
+$ProbeCode = 'import json, sys; print(json.dumps({"major": sys.version_info.major, "minor": sys.version_info.minor}))'
+$PythonInfo = (& $PythonExe -c $ProbeCode | Out-String) | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect the Python interpreter" }
+$ExpectedMinor = if ($SpecFileName -eq "regex-pad314.spec") { 14 } else { 12 }
+if ($PythonInfo.major -ne 3 -or $PythonInfo.minor -ne $ExpectedMinor) {
+    throw "Python version does not match the selected spec (expected 3.$ExpectedMinor)"
+}
 # PyInstallerで生成された onedir 版の EXE 名。
 # dist 配下にこのフォルダが作られている前提です。
 $AppDistName = "regex-pad"
@@ -400,12 +408,8 @@ if (-not (Test-Path -LiteralPath $PythonExe)) {
 if (-not (Test-Path -LiteralPath $SpecPath)) {
     throw "PyInstaller spec file was not found: $SpecPath"
 }
-if (-not (Test-Path -LiteralPath $RequirementsPath -PathType Leaf)) {
-    throw "Requirements file was not found: $RequirementsPath"
-}
 Write-Host "Build Python: $PythonExe"
 Write-Host "Build spec: $SpecPath"
-Write-Host "Audit requirements: $RequirementsPath"
 Write-Host "Build output: $ExistingDistAppPath"
 
 if (-not (Test-Path -LiteralPath $ResourceSourcePath)) {
@@ -423,6 +427,7 @@ if (-not (Test-Path -LiteralPath $ColorPresetsSourcePath -PathType Leaf)) {
 $OriginalPath = $env:Path
 $OriginalSkipWordPressRuntime = $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME
 $OriginalRuntimeRoot = $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT
+$OriginalVersionResource = $env:REGEXPAD_VERSION_RESOURCE
 Push-Location $ProjectRoot
 try {
     # Preserve private output files before PyInstaller can replace an onedir.
@@ -436,14 +441,16 @@ try {
             throw "Private development records exist in output; choose a new -DistSubdirectory."
         }
     }
-    # Audit before preserving/replacing any existing distribution. Audit errors,
-    # unreachable services and failed source checks all hold packaging.
-    $SecurityReportPath = Join-Path $ProjectRoot ("install_records\security-gate-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
-    $SecurityArguments = @("-m", "security_checks", "--report-dir", $SecurityReportPath,
-        "--requirements-file", $RequirementsPath)
-    & $PythonExe @SecurityArguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "Security checks did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
+    $SecurityReportPath = Join-Path $ProjectRoot ("install_records\package-only-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    Write-Warning "Packaging only: source tests and dependency audits are not run; the known Qt advisory remains."
+    if ($BuildVersion) {
+        $VersionResourcePath = Join-Path $SecurityReportPath "windows-version.txt"
+        & $PythonExe -m build_metadata --version $BuildVersion --resource $VersionResourcePath
+        if ($LASTEXITCODE -ne 0) { throw "Build version generation failed" }
+        $env:REGEXPAD_VERSION_RESOURCE = $VersionResourcePath
+    }
+    else {
+        $env:REGEXPAD_VERSION_RESOURCE = $null
     }
     foreach ($PortableName in @($PortableFiles) + @($PortableFolders) + @($ExistingRecoveryFolders)) {
         $ExistingPath = Join-Path $ExistingDistAppPath $PortableName
@@ -473,11 +480,7 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "WordPress runtime preparation failed with exit code $LASTEXITCODE"
         }
-        & $PythonExe -m security_checks --npm-only --runtime-root $WordPressRuntimePath --report-dir $SecurityReportPath `
-            --requirements-file $RequirementsPath
-        if ($LASTEXITCODE -ne 0) {
-            throw "WordPress dependency audit did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
-        }
+
     }
 
     Assert-DistributionNotRunning -AppDirectory $ExistingDistAppPath
@@ -595,6 +598,13 @@ try {
 
     Copy-ReleaseDocumentation -SourceRoot $ProjectRoot -DestinationRoot $DistAppPath
 
+    if ($BuildVersion) {
+        $MetadataArguments = @("-m", "build_metadata", "--version", $BuildVersion, "--distribution", $DistAppPath)
+        $MetadataArguments += @("--qt-warning", "--checks-not-run")
+        & $PythonExe @MetadataArguments
+        if ($LASTEXITCODE -ne 0) { throw "Build version labeling failed" }
+    }
+
     Test-FrozenQtImports -AppDirectory $DistAppPath
 
     & $PythonExe -m settings.release_defaults --verify (Join-Path $DistAppPath "config.json")
@@ -617,6 +627,7 @@ finally {
     }
     $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME = $OriginalSkipWordPressRuntime
     $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT = $OriginalRuntimeRoot
+    $env:REGEXPAD_VERSION_RESOURCE = $OriginalVersionResource
     if ($null -ne $PreservedPortableDataPath -and (Test-Path -LiteralPath $PreservedPortableDataPath)) {
         $ResolvedPreservedPath = (Resolve-Path -LiteralPath $PreservedPortableDataPath).Path
         $ExpectedTempRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())

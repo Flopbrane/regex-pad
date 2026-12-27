@@ -17,9 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def wrapper_fixture(tmp_path: Path) -> tuple[Path, Path]:
+    if not (ROOT / "build314.ps1").is_file():
+        pytest.skip("Optional local Python 3.14 validation entry is not included")
     shutil.copy2(ROOT / "build314.ps1", tmp_path / "build314.ps1")
     # Only record delegation. No application build, audit or install is run.
-    (tmp_path / "build.ps1").write_text('''param(
+    (tmp_path / "build312.ps1").write_text('''param(
         $PythonExecutable, $DistSubdirectory, $SpecFileName, $RequirementsFileName,
         [switch] $SkipWordPressRuntime, $WordPressRuntimeDirectory)
         $PSBoundParameters | ConvertTo-Json | Set-Content -LiteralPath $env:REGEXPAD_314_TEST_RESULT -Encoding utf8

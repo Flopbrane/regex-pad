@@ -86,7 +86,8 @@ SCRIPT_STEPS.md
 SCRIPT_STEP.md
 SECURITY.md
 benchmark_minimum_profile.py
-
+build312.ps1
+build314.ps1
 
 # Temporary files
 /Temp/WordPressPreview/
@@ -101,6 +102,8 @@ DELET_ITEMS_LIST_TEMPLATE.md
 /install_records/
 /SCRIPT_STEPS.md
 /docs/SECURITY_CHECKS.md
+/build312.ps1
+/build314.ps1
 
 # User-owned marker sidecars
 *.marker.json

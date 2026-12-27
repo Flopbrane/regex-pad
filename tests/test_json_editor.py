@@ -114,13 +114,20 @@ def test_invalid_input_error_jump_recovery_and_duplicates(window: MainWindow) ->
     window._set_edit_mode(EditMode.JSON)
     editor = window.editor
     panel = window.heading_outline.json_panel
-    editor.setPlainText('{\n "😀":1,\n}')
+    source = '{\n "😀":1,\n}'
+    editor.setPlainText(source)
+    # 3.12 points at the closing brace; 3.14 points at the trailing comma.
+    with pytest.raises(json.JSONDecodeError) as caught:
+        json.loads(source)
+    expected = caught.value
     assert panel.structure is None
     assert not panel.error_button.isHidden()
     assert not panel.apply_button.isEnabled()
-    assert '3' in panel.status.text()
+    assert f'{expected.lineno}行 {expected.colno}列' in panel.status.text()
+    assert panel.error_position == expected.pos
     panel.jump_error()
-    assert editor.textCursor().blockNumber() == 2
+    assert editor.textCursor().blockNumber() == expected.lineno - 1
+    assert editor.textCursor().position() == len(source[:expected.pos].encode('utf-16-le')) // 2
     editor.setPlainText('{"x":1,"x":2}')
     assert panel.structure is not None and panel.structure.duplicates
     select_path(window, '$["x"]')

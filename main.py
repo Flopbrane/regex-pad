@@ -17,7 +17,7 @@ import uuid
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from hashlib import sha256
 from html import escape, unescape
 from pathlib import Path
@@ -2235,7 +2235,7 @@ class MainWindow(QMainWindow):
             deleted_folder = load_file_path.parent / ".deleted_presets"
             deleted_folder.mkdir(exist_ok=True)
             archived_name = (
-                f"{load_file_path.stem}.{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}."
+                f"{load_file_path.stem}.{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}."
                 f"{uuid.uuid4().hex[:8]}.json"
             )
             load_file_path.rename(deleted_folder / archived_name)
@@ -3026,7 +3026,7 @@ class MainWindow(QMainWindow):
                 source_hash=self._source_hash(source_text),
                 document_label=self._grammar_document_label(editor),
                 save_file_path=self.tab_file_paths.get(editor),
-                checked_at=datetime.now(timezone.utc),
+                checked_at=datetime.now(UTC),
             ),
         )
 
@@ -4548,7 +4548,7 @@ class MainWindow(QMainWindow):
         """保存済みファイルのバックアップを画面に表示する名前を返す。"""
         modified_at = datetime.fromtimestamp(
             backup_path.stat().st_mtime,
-            timezone.utc,
+            UTC,
         ).astimezone()
         return self.translator.text(
             "dialog.file_backup_restore.item",
@@ -4560,7 +4560,7 @@ class MainWindow(QMainWindow):
         """未保存の自動バックアップを画面に表示する名前を返す。"""
         modified_at = datetime.fromtimestamp(
             backup_path.stat().st_mtime,
-            timezone.utc,
+            UTC,
         ).astimezone()
         return self.translator.text(
             label_key,

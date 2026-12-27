@@ -1,7 +1,11 @@
 # RegexPad
 
 The December 27 source changes add private-network restrictions for link checks, bounded configuration JSON, staged runtime preparation, and pre-build security checks.
-Build checks hold packaging when required verification fails. These changes are not in the released EXE. [Checks and remaining limitations (Japanese)](docs/PREVIEW_GUIDE.md).
+`build312.ps1` and `build314.ps1` hold packaging when required security checks fail. The normal `build.ps1` packages a local build without those source checks or dependency audits. These changes are not in the released EXE. [Preview and release guidance](docs/PREVIEW_GUIDE.md).
+
+The two validation scripts are currently maintained locally and are not part of
+the public checkout. Public `build.ps1` does not depend on them. Include the
+maintained `regex-pad.spec` and `build_metadata.py` with the project sources.
 
 Custom HTML tables now use content width, bold text, vertically centered cells
 and 5px vertical padding. Ruler labels stay at 9pt, and fixed-width wrapping
@@ -326,6 +330,12 @@ Run checks with the same environment:
 ```
 
 `./build.ps1` prepares and bundles the WordPress environment by default.
+It creates a local `1.14.2-rc` under `dist/v1_14_2-rc312/regex-pad/`, keeping the
+old distribution separate. It does not run pytest, linting or dependency audits.
+Use `./build312.ps1 -DistSubdirectory verified312` for the full validation path;
+that path retains the Qt advisory HOLD. Both paths verify packaging resources,
+licenses, portable data and frozen Qt imports. The local RC retains the known Qt
+issue and is not a security-cleared release.
 `./build.ps1 -SkipWordPressRuntime` produces a smaller build that prepares it
 on demand. First preparation requires internet access. See
 [Development and packaging](docs/HOW_TO_USE.md#development-and-packaging)

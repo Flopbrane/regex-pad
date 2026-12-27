@@ -13,7 +13,7 @@ import uuid
 from collections.abc import Mapping
 from contextvars import ContextVar
 from dataclasses import asdict, is_dataclass
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 from enum import Enum
 from pathlib import Path
 from types import FrameType, TracebackType
@@ -89,7 +89,7 @@ class AppLogger:
         if value is None or isinstance(value, (int, float, bool)):
             return value
         if isinstance(value, datetime):
-            return value.astimezone(timezone.utc).isoformat()
+            return value.astimezone(UTC).isoformat()
         if isinstance(value, date):
             return value.isoformat()
         if isinstance(value, time):
@@ -123,7 +123,7 @@ class AppLogger:
         ログ記録の成否は処理の戻り値に含めない。呼び出し元はエラーを記録した後、戻り値、例外、失敗結果を別途決める。
         """
         try:
-            timestamp = datetime.now(timezone.utc)
+            timestamp = datetime.now(UTC)
             resolved_output = output or self.default_output
             what: LogWhat = {"message": message}
             if action is not None:

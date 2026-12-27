@@ -92,6 +92,7 @@ class _BlockScanner(HTMLParser):
         self.lines = lines
         self.stack: list[_Block] = []
         self.completed: list[tuple[_Block, int]] = []
+        self.unsupported_declaration = False
 
     def _position(self) -> int:
         """パーサーの現在位置を原文のオフセットに戻す。"""
@@ -100,6 +101,11 @@ class _BlockScanner(HTMLParser):
 
     def handle_comment(self, data: str) -> None:
         """WordPressの開始・終了コメントを対応付ける。"""
+        # Python 3.14 reports bogus declarations as comments rather than
+        # raising the AssertionError seen on 3.12. Never repair such a source.
+        if not self.source.startswith("<!--", self._position()):
+            self.unsupported_declaration = True
+            return
         match = BLOCK_COMMENT_PATTERN.fullmatch(f"<!--{data}-->")
         if match is None:
             return
@@ -722,7 +728,7 @@ def find_core_block_repairs(source: str) -> list[RepairCandidate]:
     except AssertionError:
         # HTMLParser rejects unsupported marked sections, such as <![unknown]>.
         return []
-    if not scanner.completed:
+    if scanner.unsupported_declaration or not scanner.completed:
         return []
     errors = sorted(
         item.line_number for item in lint_html_typos(source)

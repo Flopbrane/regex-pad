@@ -226,6 +226,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name=APP_NAME,
+    version=os.environ.get("REGEXPAD_VERSION_RESOURCE") or None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
