@@ -2,9 +2,10 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: /
-    # Keep the working Python 3.12 environment snapshot unchanged.
+    # Keep captured Python 3.12 and 3.14 environment snapshots unchanged.
     exclude-paths:
       - "requirements_312.txt"
+      - "requirements_314.txt"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
