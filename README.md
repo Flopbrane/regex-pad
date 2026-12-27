@@ -1,5 +1,11 @@
 # RegexPad
 
+Large-document protection (source version): opening, reloading and restoring saved-document text backups asks for confirmation at 10 MiB and above, and refuses files over 64 MiB (1 MiB = 1,048,576 bytes). No is the default. Cancellation or refusal preserves the current text and edit history. Size is checked again after approval, and files that grow past the unapproved threshold are refused. Small ordinary documents get no extra prompt. Unsaved-session JSON restoration retains its separate existing protections.
+
+A Python MemoryError during input cancels the read with a warning. Direct inputs with font extensions (ttf/otf/ttc/otc/woff/woff2/fon/fnt) are refused as text documents. This is not font validation or a guarantee against native Qt crashes or OS vulnerabilities. Font-family text in manuscripts and normal font settings remain unchanged.
+
+In Save As, choose All files (*) to save with an arbitrary extension or no extension. This filter adds no automatic suffix; the content remains text in the selected encoding. Existing overwrite confirmation remains enabled. The EXE has not been rebuilt for these source checks and changes.
+
 The December 27 source changes add private-network restrictions for link checks, bounded configuration JSON, staged runtime preparation, and pre-build security checks.
 `build312.ps1` and `build314.ps1` hold packaging when required security checks fail. The normal `build.ps1` packages a local build without those source checks or dependency audits. These changes are not in the released EXE. [Preview and release guidance](docs/PREVIEW_GUIDE.md).
 

@@ -102,6 +102,7 @@ def test_startup_reports_file_errors_and_opens_later_files(
     good.write_text("# 本文", encoding="utf-8")
     errors: list[str] = []
     monkeypatch.setattr(QMessageBox, "critical", lambda _parent, _title, message: errors.append(message))
+    monkeypatch.setattr(QMessageBox, "warning", lambda _parent, _title, message: errors.append(message))
 
     window.open_startup_files([str(unreadable)])
     assert window.tab_widget.count() == 1

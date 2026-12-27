@@ -1392,5 +1392,11 @@
   "wordpress_preview.external_menu": "Preview external access",
   "wordpress_preview.external_assets": "Allow external images and CSS (this window only)",
   "wordpress_preview.external_links": "Allow external HTTP(S) links (this window only)",
-  "wordpress_preview.external_help": "Enable only for trusted content. Changing this stops current work and applies to the next preview. Close and reopen existing static pages."
+  "wordpress_preview.external_help": "Enable only for trusted content. Changing this stops current work and applies to the next preview. Close and reopen existing static pages.",
+  "dialog.read_guard.title": "Document read confirmation",
+  "dialog.read_guard.confirm": "\"{path}\" is {size} MiB. Reading it may use substantial memory. Open it?\n\nChoose No to keep the current document.",
+  "dialog.read_guard.size": "The file size ({size} MiB) exceeds the permitted read limit ({limit} MiB). Reading was stopped, including if the file grew after confirmation. The current document is retained.",
+  "dialog.read_guard.font": "Font files cannot be opened as text documents. Reading was stopped. The current document is retained.",
+  "dialog.read_guard.not_regular": "This is not a regular file. Reading was stopped. The current document is retained.",
+  "dialog.read_guard.memory": "Reading was stopped because memory could not be allocated. Save other work and close unnecessary windows before trying again."
 }

@@ -170,6 +170,7 @@ from editor.wordpress_markdown_converter import (
 )
 from fileio.file_backup_manager import FileBackupManager
 from fileio.file_manager import FileManager
+from fileio import read_policy
 from fileio.grammar_lint_result_store import (
     GrammarLintResult,
     GrammarLintResultStore,
@@ -4175,11 +4176,42 @@ class MainWindow(QMainWindow):
         if discard_initial_tab and self.tab_widget.count() > 1:
             self._remove_tab(0)
 
+    def _read_document_file(self, load_file_path: Path, encoding: str) -> str | None:
+        """Approve input before reading; refusal never changes an editor."""
+        try:
+            size = read_policy.inspect_text_file(load_file_path)
+            maximum = read_policy.WARN_TEXT_FILE_BYTES - 1
+            if size >= read_policy.WARN_TEXT_FILE_BYTES:
+                answer = QMessageBox.question(
+                    self,
+                    self.translator.text("dialog.read_guard.title"),
+                    self.translator.text("dialog.read_guard.confirm", path=str(load_file_path),
+                                         size=f"{size / (1024 * 1024):.1f}"),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if answer != QMessageBox.StandardButton.Yes:
+                    return None
+                maximum = read_policy.MAX_TEXT_FILE_BYTES
+            return self.file_manager.load_text(load_file_path, encoding, max_bytes=maximum)
+        except (read_policy.FileReadRejected, MemoryError) as error:
+            rejected = error if isinstance(error, read_policy.FileReadRejected) else read_policy.FileReadRejected("memory")
+            LOGGER(error, "Document read refused", action="read_document_guard",
+                   context={"load_file_path": load_file_path, "reason": rejected.reason})
+            message = self.translator.text(
+                "dialog.read_guard." + rejected.reason,
+                size=f"{rejected.size / (1024 * 1024):.1f}",
+                limit=f"{rejected.limit / (1024 * 1024):.1f}",
+            )
+            QMessageBox.warning(self, self.translator.text("dialog.read_guard.title"),
+                                f"{load_file_path}\n\n{message}")
+            return None
+
     def _open_file_path(self, load_file_path: Path, encoding: str | None = None) -> bool:
         """Read a file into a new tab and report failures without creating a tab."""
         selected_encoding = encoding or self.default_encoding
         try:
-            load_data = self.file_manager.load_text(load_file_path, selected_encoding)
+            load_data = self._read_document_file(load_file_path, selected_encoding)
         except (OSError, UnicodeError, LookupError) as error:
             LOGGER(
                 error,
@@ -4201,6 +4233,8 @@ class MainWindow(QMainWindow):
             )
             return False
 
+        if load_data is None:
+            return False
         editor = self._create_editor_tab(
             text=load_data,
             save_file_path=load_file_path,
@@ -4225,7 +4259,7 @@ class MainWindow(QMainWindow):
 
         selected_encoding = encoding or self.current_encoding
         try:
-            load_data = self.file_manager.load_text(
+            load_data = self._read_document_file(
                 self.current_save_file_path,
                 selected_encoding,
             )
@@ -4250,6 +4284,8 @@ class MainWindow(QMainWindow):
             )
             return
 
+        if load_data is None:
+            return
         self.current_encoding = selected_encoding
         self.editor.setPlainText(load_data)
         marker_error = self.editor.script_markers.load(self.current_save_file_path)
@@ -4511,7 +4547,7 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            load_data = self.file_manager.load_text(backup_path, self.current_encoding)
+            load_data = self._read_document_file(backup_path, self.current_encoding)
         except (OSError, UnicodeError) as error:
             LOGGER(
                 error,
@@ -4533,6 +4569,8 @@ class MainWindow(QMainWindow):
             )
             return
 
+        if load_data is None:
+            return
         self.editor.setPlainText(load_data)
         self.editor.moveCursor(QTextCursor.MoveOperation.Start)
         self.editor.document().setModified(True)

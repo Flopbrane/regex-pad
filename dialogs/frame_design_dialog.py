@@ -58,6 +58,7 @@ from editor.frame_designer import (
     wp_html,
 )
 from fileio.file_manager import FileManager
+from fileio.read_policy import FileReadRejected
 from localization.translator import Translator
 from marker_style_spec import schema
 
@@ -597,7 +598,7 @@ class FrameDesignDialog(QDialog):
                 FileManager().save_text(path, self.design.to_json())
             else:
                 self._load_design(FrameDesign.from_json(FileManager().load_text(path)))
-        except (OSError, UnicodeError, FrameError):
+        except (OSError, UnicodeError, FrameError, FileReadRejected):
             self.status.setText(self.text("frame_designer.preset_error"))
 
     def _copy(self) -> None:

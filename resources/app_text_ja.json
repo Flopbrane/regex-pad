@@ -1392,5 +1392,11 @@
   "wordpress_preview.external_menu": "プレビューの外部アクセス",
   "wordpress_preview.external_assets": "外部の画像・CSS等を許可（このウィンドウのみ）",
   "wordpress_preview.external_links": "外部HTTP(S)リンクを許可（このウィンドウのみ）",
-  "wordpress_preview.external_help": "信頼できる内容で必要な場合だけ選びます。変更時は現在の処理を停止し、次回プレビューから反映します。すでに開いた静的ページは閉じて再表示してください。"
+  "wordpress_preview.external_help": "信頼できる内容で必要な場合だけ選びます。変更時は現在の処理を停止し、次回プレビューから反映します。すでに開いた静的ページは閉じて再表示してください。",
+  "dialog.read_guard.title": "原稿の読み込み確認",
+  "dialog.read_guard.confirm": "「{path}」は {size} MiB あります。読み込むとメモリーを多く使用する場合があります。開きますか？\n\n「いいえ」で現在の原稿を保持します。",
+  "dialog.read_guard.size": "ファイルサイズ {size} MiB が読込上限 {limit} MiB を超えたため、中止しました。確認後にファイルが大きくなった場合も中止します。現在の原稿は保持しています。",
+  "dialog.read_guard.font": "フォントファイルはテキスト原稿として読み込めません。ファイルの読み込みを中止しました。現在の原稿は保持しています。",
+  "dialog.read_guard.not_regular": "通常のファイルではないため、読み込みを中止しました。現在の原稿は保持しています。",
+  "dialog.read_guard.memory": "読み込みに必要なメモリーを確保できなかったため、中止しました。ほかの作業を保存し、不要なウィンドウを閉じてから再度お試しください。"
 }

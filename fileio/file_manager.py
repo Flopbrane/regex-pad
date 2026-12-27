@@ -2,17 +2,33 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
+from fileio import read_policy
+
 
 class FileManager:
     """文字コードと改行を扱うテキストファイル操作。"""
-    def load_text(self, load_file_path: Path, encoding: str = "utf-8") -> str:
+    def load_text(
+        self, load_file_path: Path, encoding: str = "utf-8", *, max_bytes: int | None = None,
+    ) -> str:
         """指定された文字コードで本文を読み込む。"""
-        return load_file_path.read_text(encoding=encoding)
+        try:
+            read_policy.check_size(read_policy.inspect_text_file(load_file_path), max_bytes)
+            maximum = read_policy.MAX_TEXT_FILE_BYTES if max_bytes is None else min(max_bytes, read_policy.MAX_TEXT_FILE_BYTES)
+            with load_file_path.open("rb") as stream:
+                # Validate the opened file too, and cap the read if it grows.
+                read_policy.check_size(os.fstat(stream.fileno()).st_size, maximum)
+                load_data = stream.read(maximum + 1)
+            read_policy.check_size(len(load_data), maximum)
+            text = load_data.decode(encoding)
+            return text.replace("\r\n", "\n").replace("\r", "\n")
+        except MemoryError as error:
+            raise read_policy.FileReadRejected("memory") from error
 
     def save_text(
         self,
