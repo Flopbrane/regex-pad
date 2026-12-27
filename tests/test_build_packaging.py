@@ -42,6 +42,8 @@ def run_build_helper(name: str, call: str, **paths: Path) -> subprocess.Complete
     # run build.ps1: its top-level body invokes PyInstaller and modifies dist.
     script = r'''
 $ErrorActionPreference = 'Stop'
+# Match Python's explicit decoder even when the caller uses a legacy console.
+$OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $tokens = $null
 $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile(
@@ -56,6 +58,23 @@ if ($definitions.Count -ne 1) { throw 'Expected one build helper' }
 '''
     return subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", script + call],
                           env=environment, capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+
+
+def test_build_helper_decodes_japanese_error_from_legacy_console(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A CP932 console must not corrupt the captured failure diagnostics."""
+    original_run = subprocess.run
+
+    def run_with_legacy_console(arguments: list[str], **kwargs):
+        arguments = list(arguments)
+        arguments[-1] = "[Console]::OutputEncoding = [System.Text.Encoding]::GetEncoding(932);\n" + arguments[-1]
+        return original_run(arguments, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run_with_legacy_console)
+    result = run_build_helper("Copy-ReleaseDocumentation", "throw '配布文書の検査エラー'")
+    assert result.returncode != 0
+    assert "配布文書の検査エラー" in result.stderr
 
 
 @pytest.fixture

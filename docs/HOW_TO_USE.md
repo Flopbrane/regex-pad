@@ -716,6 +716,29 @@ already has Node; recipients need no global Node installation. Initial
 preparation needs network access. Runtime/component license files accompany
 the bundle. Keep the complete onedir folder when distributing it.
 
+For Python 3.14, use the separate entry point:
+
+```powershell
+./build314.ps1
+# Optional: another output, smaller bundle, or a different 3.14 interpreter
+./build314.ps1 -DistSubdirectory py314-rc1 -SkipWordPressRuntime
+./build314.ps1 -PythonExecutable "D:\Dev\venvs\venv_txt_edit314\Scripts\python.exe"
+```
+
+It defaults to that 3.14 interpreter, checks its actual major/minor version,
+audits `requirements_314.txt`, and delegates to the shared build with
+`regex-pad314.spec`. Default output is `dist/py314/regex-pad/`; custom output
+names must start with `py314-` or `py314_`. The EXE name remains `regex-pad.exe`.
+Pyright uses the selected interpreter and Python language version, rather than
+the repository's default 3.12 target. The inherited Qt/audit checks can still
+hold the build. No packages are upgraded and no application version is changed
+by this entry point. Verify the actual packaged application separately.
+
+For direct use of `regex-pad314.spec`, run PyInstaller with Python 3.14 and a
+separate `--distpath` such as `dist/py314`. Complete the security checks and
+runtime preparation first. The spec shares collection rules with `regex-pad.spec`;
+it is not a standalone copy and requires the existing project files.
+
 The build places `readme.txt`, `readme_jp.txt`, and the supplied `LICENSE.txt`
 at the same level as `regex-pad.exe`. It also copies both Markdown READMEs,
 public files in `docs/` (including images) and `docs_jp/`, preserving relative

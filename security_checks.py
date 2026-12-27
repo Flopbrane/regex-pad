@@ -13,17 +13,21 @@ from pathlib import Path
 from preview.wordpress_runtime import _npm_cli, find_node
 
 
-def check_commands(report_dir: Path, runtime_root: Path | None) -> list[tuple[str, list[str]]]:
+def check_commands(
+    report_dir: Path, runtime_root: Path | None,
+    requirements_file: Path = Path("requirements_dev.txt"),
+) -> list[tuple[str, list[str]]]:
     python = sys.executable
     audit = [python, "-m", "pip_audit", "--strict", "--progress-spinner", "off",
              "--timeout", "15", "--cache-dir", str(report_dir / "audit-cache"), "-f", "json"]
     commands = [
         ("pip-check", [python, "-m", "pip", "check"]),
         ("environment-audit", [*audit, "-o", str(report_dir / "environment-audit.json")]),
-        ("requirements-audit", [*audit, "--disable-pip", "--no-deps", "-r", "requirements_dev.txt",
+        ("requirements-audit", [*audit, "--disable-pip", "--no-deps", "-r", str(requirements_file),
                                 "-o", str(report_dir / "requirements-audit.json")]),
         ("ruff", [python, "-m", "ruff", "check", "."]),
-        ("pyright", [python, "-m", "pyright"]),
+        ("pyright", [python, "-m", "pyright", "--pythonpath", python,
+                     "--pythonversion", f"{sys.version_info.major}.{sys.version_info.minor}"]),
         ("bandit", [python, "-m", "bandit", "-r", "app_logging", "dialogs", "editor", "fileio", "links",
                     "localization", "macro", "preview", "search", "settings", "main.py", "portable_runtime.py",
                     "module_cleaner.py", "module_installer.py", "security_checks.py", "-ll", "-f", "json",
@@ -41,7 +45,10 @@ def check_commands(report_dir: Path, runtime_root: Path | None) -> list[tuple[st
     return commands
 
 
-def run_checks(report_dir: Path, runtime_root: Path | None = None, *, npm_only: bool = False) -> int:
+def run_checks(
+    report_dir: Path, runtime_root: Path | None = None, *, npm_only: bool = False,
+    requirements_file: Path = Path("requirements_dev.txt"),
+) -> int:
     report_dir = report_dir.resolve()
     report_dir.mkdir(parents=True, exist_ok=True)
     results: dict[str, object] = {}
@@ -52,6 +59,9 @@ def run_checks(report_dir: Path, runtime_root: Path | None = None, *, npm_only: 
         except PackageNotFoundError:
             packages[name] = None
     results["environment"] = {"python": sys.version, "executable": sys.executable, "packages": packages}
+    if not requirements_file.is_absolute():
+        requirements_file = Path(__file__).resolve().parent / requirements_file
+    results["requirements_file"] = str(requirements_file)
     # pip-audit does not cover the Qt/native advisory. Hold affected builds even
     # when Python package advisories happen to report zero findings.
     qt_versions = [packages[name] for name in ("PySide6", "PySide6_Addons", "PySide6_Essentials", "shiboken6")]
@@ -65,8 +75,14 @@ def run_checks(report_dir: Path, runtime_root: Path | None = None, *, npm_only: 
     results["qt_native_advisory"] = "PASS" if qt_ok else "HOLD: affected or inconsistent Qt; review CVE-2026-124650"
     environment = os.environ.copy()
     environment["QT_QPA_PLATFORM"] = "offscreen"
+    # Audit this interpreter even when the invoking shell has another venv active.
+    environment["PIPAPI_PYTHON_LOCATION"] = sys.executable
+    if sys.prefix != sys.base_prefix:
+        environment["VIRTUAL_ENV"] = sys.prefix
+    else:
+        environment.pop("VIRTUAL_ENV", None)
     try:
-        commands = check_commands(report_dir, runtime_root)
+        commands = check_commands(report_dir, runtime_root, requirements_file)
         if npm_only:
             if runtime_root is None:
                 raise ValueError("--npm-only requires --runtime-root")
@@ -99,8 +115,10 @@ def main() -> None:
     parser.add_argument("--report-dir", type=Path, default=Path("install_records/security-gate"))
     parser.add_argument("--runtime-root", type=Path)
     parser.add_argument("--npm-only", action="store_true")
+    parser.add_argument("--requirements-file", type=Path, default=Path("requirements_dev.txt"))
     arguments = parser.parse_args()
-    raise SystemExit(run_checks(arguments.report_dir, arguments.runtime_root, npm_only=arguments.npm_only))
+    raise SystemExit(run_checks(arguments.report_dir, arguments.runtime_root, npm_only=arguments.npm_only,
+                                requirements_file=arguments.requirements_file))
 
 
 if __name__ == "__main__":

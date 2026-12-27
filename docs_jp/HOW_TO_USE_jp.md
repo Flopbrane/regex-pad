@@ -663,6 +663,28 @@ Publicであることだけで、すべてのソース提供義務を満たし�
 初回の資材取得にはネット接続が必要です。各実行部品のライセンスファイルも同梱します。
 配布する際は、onedirフォルダー全体を保持してください。
 
+Python 3.14用は、次の専用入口を使います。
+
+```powershell
+./build314.ps1
+# 別の試験出力・軽量版にする場合
+./build314.ps1 -DistSubdirectory py314-rc1 -SkipWordPressRuntime
+# Python 3.14の場所を指定する場合
+./build314.ps1 -PythonExecutable "D:\Dev\venvs\venv_txt_edit314\Scripts\python.exe"
+```
+
+既定のPythonは上記の3.14環境です。実際のメジャー・マイナー版を検査し、
+`requirements_314.txt`を監査して、`regex-pad314.spec`で共通ビルドを実行します。
+出力先は`dist/py314/regex-pad/`、EXE名は`regex-pad.exe`です。
+試験用の別出力名には`py314-`または`py314_`で始まる名前を指定してください。
+型検査も選択したPythonとその言語バージョンを使い、既定の3.12設定へ取り違えません。
+Qt・依存監査等の保留条件は維持し、パッケージの更新やアプリのバージョン変更は行いません。
+実際にできたEXEの動作確認は別途必要です。
+
+`regex-pad314.spec`を直接使う場合も、Python 3.14で実行し、
+`--distpath dist/py314`など別の配布先を指定します。先にセキュリティー検査と資材準備を行ってください。
+収録規則は`regex-pad.spec`と共用しているため、既存のプロジェクトファイルも必要です。
+
 ビルド時に`readme.txt`・`readme_jp.txt`・既存の`LICENSE.txt`を、
 `regex-pad.exe`と同じ階層へコピーします。
 Markdown版READMEの両言語版、画像を含む公開用の`docs/`、`docs_jp/`もコピーし、

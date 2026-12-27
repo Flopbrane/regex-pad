@@ -331,6 +331,13 @@ on demand. First preparation requires internet access. See
 [Development and packaging](docs/HOW_TO_USE.md#development-and-packaging)
 for direct-spec builds and optional real-engine checks.
 
+For the separate Python 3.14 environment, run `./build314.ps1`. It defaults to
+`D:\Dev\venvs\venv_txt_edit314\Scripts\python.exe`, verifies Python 3.14,
+audits `requirements_314.txt`, and writes to `dist/py314/regex-pad/`.
+Use `-DistSubdirectory py314-rc1` for another isolated output. The shared
+`regex-pad314.spec` entry retains the existing resource, privacy and security
+checks; a HOLD still prevents packaging. The application version is unchanged.
+
 The build also copies `readme.txt`, `readme_jp.txt`, and the existing
 `LICENSE.txt` beside `regex-pad.exe`. Markdown READMEs, `docs/`, `docs_jp/`,
 `THIRD_PARTY_NOTICES.md`, and `LICENSES/` are included there

@@ -287,6 +287,13 @@ JSONの記録も保存します。共有される可能性のある参照先は�
 直接specを使う場合や実エンジン検証については、
 [開発と配布](docs_jp/HOW_TO_USE_jp.md#開発と配布)をご覧ください。
 
+Python 3.14用は`./build314.ps1`を使います。
+既定のPythonは`D:\Dev\venvs\venv_txt_edit314\Scripts\python.exe`です。
+3.14であることを確認し、`requirements_314.txt`を監査して、
+`dist/py314/regex-pad/`へ出力します。別の試験先は`-DistSubdirectory py314-rc1`で指定します。
+`regex-pad314.spec`は既存specの収録・私用文書除外を共用し、セキュリティー検査のHOLDも維持します。
+アプリのバージョン番号は変更しません。
+
 ビルド時に`readme.txt`・`readme_jp.txt`と既存の`LICENSE.txt`も、
 `regex-pad.exe`の横へコピーします。画像・リンクを保持するため、Markdown版README、
 `docs/`・`docs_jp/`も同じ配布フォルダーへ含めます。

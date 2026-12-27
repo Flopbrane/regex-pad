@@ -3,14 +3,19 @@ param(
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]*$')]
     [string] $DistSubdirectory,
     [string] $PythonExecutable = "D:\Dev\venvs\venv_txt_edit312\Scripts\python.exe",
-    [string] $WordPressRuntimeDirectory
+    [string] $WordPressRuntimeDirectory,
+    [ValidateSet("regex-pad.spec", "regex-pad314.spec")]
+    [string] $SpecFileName = "regex-pad.spec",
+    [ValidateSet("requirements_dev.txt", "requirements_314.txt")]
+    [string] $RequirementsFileName = "requirements_dev.txt"
 )
 
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PythonExe = $PythonExecutable
-$SpecPath = Join-Path $ProjectRoot "regex-pad.spec"
+$SpecPath = Join-Path $ProjectRoot $SpecFileName
+$RequirementsPath = Join-Path $ProjectRoot $RequirementsFileName
 
 # PyInstallerで生成された onedir 版の EXE 名。
 # dist 配下にこのフォルダが作られている前提です。
@@ -395,6 +400,13 @@ if (-not (Test-Path -LiteralPath $PythonExe)) {
 if (-not (Test-Path -LiteralPath $SpecPath)) {
     throw "PyInstaller spec file was not found: $SpecPath"
 }
+if (-not (Test-Path -LiteralPath $RequirementsPath -PathType Leaf)) {
+    throw "Requirements file was not found: $RequirementsPath"
+}
+Write-Host "Build Python: $PythonExe"
+Write-Host "Build spec: $SpecPath"
+Write-Host "Audit requirements: $RequirementsPath"
+Write-Host "Build output: $ExistingDistAppPath"
 
 if (-not (Test-Path -LiteralPath $ResourceSourcePath)) {
     throw "resources directory was not found: $ResourceSourcePath"
@@ -427,7 +439,8 @@ try {
     # Audit before preserving/replacing any existing distribution. Audit errors,
     # unreachable services and failed source checks all hold packaging.
     $SecurityReportPath = Join-Path $ProjectRoot ("install_records\security-gate-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
-    $SecurityArguments = @("-m", "security_checks", "--report-dir", $SecurityReportPath)
+    $SecurityArguments = @("-m", "security_checks", "--report-dir", $SecurityReportPath,
+        "--requirements-file", $RequirementsPath)
     & $PythonExe @SecurityArguments
     if ($LASTEXITCODE -ne 0) {
         throw "Security checks did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
@@ -460,7 +473,8 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "WordPress runtime preparation failed with exit code $LASTEXITCODE"
         }
-        & $PythonExe -m security_checks --npm-only --runtime-root $WordPressRuntimePath --report-dir $SecurityReportPath
+        & $PythonExe -m security_checks --npm-only --runtime-root $WordPressRuntimePath --report-dir $SecurityReportPath `
+            --requirements-file $RequirementsPath
         if ($LASTEXITCODE -ne 0) {
             throw "WordPress dependency audit did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
         }
