@@ -5,6 +5,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from PyInstaller.config import CONF
+
 # ======================================================
 # regex-pad PyInstaller spec
 # ======================================================
@@ -46,24 +48,36 @@ DIST_FOLDER_NAME = "regex-pad"
 RELEASE_DOCUMENT_FILES = (
     "readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt",
     "LICENSE", "LICENSE.txt", "SOURCE_CODE.md", "README.md", "README_jp.md",
-    "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md", "release_notes_draft.md",
+    "THIRD_PARTY_NOTICES.md", "release_notes_draft.md",
 )
 RELEASE_DOCUMENT_FOLDERS = ("docs", "docs_jp", "LICENSES")
+PRIVATE_RELEASE_DOCUMENT_NAMES = ("script_steps.md", "script_step.md", "security_checks.md", "security.md", "脆弱性対策.md")
+
+
+def _is_private_release_document(path):
+    name = path.name.casefold()
+    return any(name == private or name.startswith(private + ".") for private in PRIVATE_RELEASE_DOCUMENT_NAMES)
 
 
 def _copy_release_documentation(source_root, destination_root):
     """Copy complete documentation to the COLLECT output without running a build."""
     source_root, destination_root = Path(source_root), Path(destination_root)
+    if destination_root.exists() and any(_is_private_release_document(path) for path in destination_root.rglob("*") if path.is_file()):
+        raise RuntimeError("Private development records exist in output; choose a clean distribution directory")
     for name in RELEASE_DOCUMENT_FILES:
         if not (source_root / name).is_file():
             raise RuntimeError(f"Required release document was not found: {source_root / name}")
     for name in RELEASE_DOCUMENT_FOLDERS:
         if not (source_root / name).is_dir():
             raise RuntimeError(f"Required release documentation folder was not found: {source_root / name}")
+    if not (source_root / "docs/PREVIEW_GUIDE.md").is_file():
+        raise RuntimeError("Required release document was not found: docs/PREVIEW_GUIDE.md")
     paths = [source_root / name for name in RELEASE_DOCUMENT_FILES]
     for name in RELEASE_DOCUMENT_FOLDERS:
         paths.extend(path for path in (source_root / name).rglob("*") if path.is_file())
     for source in paths:
+        if _is_private_release_document(source):
+            continue
         destination = destination_root / source.relative_to(source_root)
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
@@ -260,6 +274,11 @@ cleaner_exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
+
+# COLLECT can remove an existing onedir. Refuse before it touches private files.
+existing_output = Path(CONF["distpath"]) / DIST_FOLDER_NAME
+if existing_output.exists() and any(_is_private_release_document(path) for path in existing_output.rglob("*") if path.is_file()):
+    raise RuntimeError("Private development records exist in output; choose a clean distribution directory")
 
 coll = COLLECT(
     exe,

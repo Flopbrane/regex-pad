@@ -29,6 +29,7 @@ from editor.dictionary_edit_service import (
     DictionaryEditError,
     DictionaryEditService,
 )
+from fileio.bounded_json import bounded_json_loads
 from localization.translator import Translator
 
 
@@ -220,8 +221,8 @@ class DictionaryEditorDialog(QDialog):
             self._loading = False
         elif self._tab_index == 1 and index == 0:
             try:
-                self.current_data = json.loads(self.raw_edit.toPlainText())
-            except json.JSONDecodeError as error:
+                self.current_data = bounded_json_loads(self.raw_edit.toPlainText())
+            except ValueError as error:
                 self._warning(str(error))
                 self.tabs.blockSignals(True)
                 self.tabs.setCurrentIndex(1)
@@ -234,8 +235,8 @@ class DictionaryEditorDialog(QDialog):
         """現在の編集内容から検証対象の辞書データを取得する。"""
         if self.tabs.currentIndex() == 1:
             try:
-                return json.loads(self.raw_edit.toPlainText())
-            except json.JSONDecodeError as error:
+                return bounded_json_loads(self.raw_edit.toPlainText())
+            except ValueError as error:
                 raise DictionaryEditError(str(error)) from error
         return self.current_data
 

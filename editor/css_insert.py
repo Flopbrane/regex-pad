@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from editor.tag_insert import CURSOR_PLACEHOLDER, PLACEHOLDER_PATTERN
+from fileio.bounded_json import read_json
 from portable_runtime import bundled_base_dir
 from search.css_lint import parse_inline_style_values
 
@@ -38,8 +38,8 @@ def parse_css_insert_snippets(data: object) -> tuple[CssInsertSnippet, ...]:
     snippets: list[CssInsertSnippet] = []
     labels: set[str] = set()
     resources = bundled_base_dir() / "resources"
-    translated_labels = set(json.loads((resources / "app_text_ja.json").read_text(encoding="utf-8"))) & set(
-        json.loads((resources / "app_text_en.json").read_text(encoding="utf-8"))
+    translated_labels = set(read_json(resources / "app_text_ja.json")) & set(
+        read_json(resources / "app_text_en.json")
     )
     for index, row in enumerate(data, 1):
         if not isinstance(row, dict) or row.keys() - {"label", "label_key", "template", "category"}:
@@ -83,13 +83,13 @@ def parse_css_insert_snippets(data: object) -> tuple[CssInsertSnippet, ...]:
 def load_css_insert_snippets(user_folder: Path | None = None) -> tuple[CssInsertSnippet, ...]:
     """同梱項目の分類を引き継ぎ、独自の項目をユーザー追加に分類する。"""
     bundled_path = bundled_base_dir() / "dictionaries" / CSS_INSERT_DICTIONARY
-    bundled = parse_css_insert_snippets(json.loads(bundled_path.read_text(encoding="utf-8")))
+    bundled = parse_css_insert_snippets(read_json(bundled_path))
     if user_folder is None:
         return bundled
     load_file_path = user_folder / CSS_INSERT_DICTIONARY
     if not load_file_path.is_file():
         return bundled
-    user_snippets = parse_css_insert_snippets(json.loads(load_file_path.read_text(encoding="utf-8")))
+    user_snippets = parse_css_insert_snippets(read_json(load_file_path))
     categories = {snippet.identifier: snippet.category for snippet in bundled}
     return tuple(
         replace(snippet, category=categories.get(snippet.identifier, "user"))

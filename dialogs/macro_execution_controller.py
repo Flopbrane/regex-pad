@@ -8,11 +8,13 @@ from shiboken6 import isValid
 
 from app_logging import AppLogger
 from dialogs.macro_run_preview_dialog import MacroRunPreviewDialog
+from dialogs.operation_guard import DocumentOperationGuard
 from editor.text_editor import TextEditor
 from localization.translator import Translator
 from macro.json_data_model import MacroJsonData
 from macro.macro_manager import MacroManager
 from macro.macro_preview import MacroPreview
+from search.isolated_execution import ExecutionStopped
 
 
 class MacroExecutionController:
@@ -47,6 +49,10 @@ class MacroExecutionController:
         document = editor.document()
         revision = document.revision()
         source_text = editor.toPlainText()
+        self.manager.runner.operation_guard = lambda: DocumentOperationGuard(
+            self.parent, editor, self.translator, current_editor=self.current_editor,
+        )
+        self.manager.operation_guard = self.manager.runner.operation_guard
         try:
             preview = self.manager.preview_macro(
                 model,
@@ -54,6 +60,10 @@ class MacroExecutionController:
                 self.selected_bounds(editor),
                 self.visible_bounds(editor),
             )
+        except ExecutionStopped as error:
+            QMessageBox.information(self.parent, self.translator.text("macro.run.title"),
+                                    self.translator.text("search.operation_stopped", error=str(error)))
+            return False
         except Exception as error:  # noqa: BLE001 - Preserve the document at the Qt boundary.
             self._unexpected(error)
             return False

@@ -47,7 +47,7 @@ def test_cached_runtime_preparation_needs_no_network(tmp_path: Path, monkeypatch
         path.write_bytes(b"cached")
     node = tmp_path / "node.exe"
     monkeypatch.setattr(wordpress_runtime, "find_node", lambda root: node)
-    monkeypatch.setattr(wordpress_runtime, "urlopen", lambda *args, **kwargs: pytest.fail("unexpected network"))
+    monkeypatch.setattr(wordpress_runtime, "open_download", lambda *args, **kwargs: pytest.fail("unexpected network"))
     assert wordpress_runtime.prepare_runtime(tmp_path, lambda stage: None, threading.Event()) == node
 
 
@@ -71,7 +71,7 @@ def test_portable_node_skips_prereleases(tmp_path: Path, monkeypatch: pytest.Mon
             return io.BytesIO(json.dumps(releases).encode())
         raise wordpress_runtime.PreparationCancelled()
 
-    monkeypatch.setattr(wordpress_runtime, "urlopen", response)
+    monkeypatch.setattr(wordpress_runtime, "open_download", response)
     with pytest.raises(wordpress_runtime.PreparationCancelled):
         wordpress_runtime._portable_node(tmp_path, threading.Event())
     assert urls[-1] == "https://nodejs.org/dist/v26.15.1/SHASUMS256.txt"
@@ -90,7 +90,7 @@ def test_cancelled_download_preserves_previous_archive(tmp_path: Path, monkeypat
             cancel.set()
             return super().read(size)
 
-    monkeypatch.setattr(wordpress_runtime, "urlopen", lambda *args, **kwargs: Response(b"incomplete"))
+    monkeypatch.setattr(wordpress_runtime, "open_download", lambda *args, **kwargs: Response(b"incomplete"))
     with pytest.raises(wordpress_runtime.PreparationCancelled):
         wordpress_runtime._download("https://wordpress.org/latest.zip", save_file_path, cancel)
     assert save_file_path.read_bytes() == b"original"

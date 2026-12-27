@@ -41,6 +41,15 @@ def verify(runtime_root: Path) -> dict[str, object]:
         if failures:
             raise RuntimeError(failures[-1])
 
+    def wait_stopped(preview: WordPressPreview) -> None:
+        """Stop is asynchronous; wait for its process/workers without blocking Qt."""
+        deadline = time.monotonic() + 10
+        while preview._stop_pending or preview.process.state() != QProcess.ProcessState.NotRunning:
+            if time.monotonic() > deadline:
+                raise TimeoutError("WordPress did not finish stopping")
+            app.processEvents()
+            QThread.msleep(10)
+
     with tempfile.TemporaryDirectory(prefix="regexpad-preview-check-") as temporary:
         output_root = Path(temporary)
         bridge = bundled_base_dir() / "resources/wordpress_preview/bridge.mjs"
@@ -114,6 +123,7 @@ def verify(runtime_root: Path) -> dict[str, object]:
                 assert not simple.running and theme.running
                 assert "PRESTART_FIXED" in Path(opened[-1].toLocalFile()).read_text(encoding="utf-8")
                 theme.stop()
+                wait_stopped(theme)
                 assert theme.process.state() == QProcess.ProcessState.NotRunning
                 try:
                     with urlopen(live_url, timeout=2):
@@ -139,6 +149,8 @@ def verify(runtime_root: Path) -> dict[str, object]:
         finally:
             simple.stop()
             theme.stop()
+            wait_stopped(simple)
+            wait_stopped(theme)
             app.processEvents()
 
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final, cast
 
+from fileio.bounded_json import MAX_MACRO_STEPS
 from macro.json_data_model import MacroJsonData, MacroJsonStepData
 from unicode_normalize import NormalizationForm
 
@@ -67,6 +68,8 @@ class MacroJsonBridge:
         raw_steps: object = root[STEPS_KEY]
         if not isinstance(raw_steps, list):
             raise MacroJsonBridgeError(f"{STEPS_KEY} must be list")
+        if len(raw_steps) > MAX_MACRO_STEPS:
+            raise MacroJsonBridgeError("Macro exceeds 1000 steps")
 
         steps: tuple[MacroJsonStepData, ...] = tuple(
             cls._step_from_dict(step_data, step_index, cast(int, root[FORMAT_VERSION_KEY]))

@@ -8,12 +8,14 @@ import re
 from collections import Counter
 from typing import Any, Final
 
+from fileio.bounded_json import MAX_MACRO_STEPS
 from macro.json_data_model import MacroJsonData, MacroJsonStepData
 from macro.validation_types import (
     MacroDiagnostic,
     MacroDiagnosticSeverity,
     MacroValidationResult,
 )
+from search.isolated_execution import MAX_PATTERN_CHARS, MAX_REPLACEMENT_CHARS
 from search.search_engine import SearchEngine, SearchOptions
 
 SUPPORTED_FORMAT_VERSIONS: Final = frozenset({1, 2, 3})
@@ -30,6 +32,10 @@ class MacroValidator:
             raise TypeError("load_data must be MacroJsonData")
 
         diagnostics: list[MacroDiagnostic] = []
+        if len(load_data.steps) > MAX_MACRO_STEPS:
+            return MacroValidationResult((cls._error(
+                "input_limit", "macro.validation.input_limit", field_name="steps", values={"limit": MAX_MACRO_STEPS},
+            ),))
         if load_data.format_version not in SUPPORTED_FORMAT_VERSIONS:
             diagnostics.append(
                 cls._error(
@@ -88,6 +94,12 @@ class MacroValidator:
     ) -> list[MacroDiagnostic]:
         """単一のステップを検証し、診断結果を返す。"""
         diagnostics: list[MacroDiagnostic] = []
+        for name, value, limit in (("search_text", step.search_text, MAX_PATTERN_CHARS),
+                                    ("exclusion_text", step.exclusion_text or "", MAX_PATTERN_CHARS),
+                                    ("replacement_text", step.replacement_text or "", MAX_REPLACEMENT_CHARS)):
+            if len(value) > limit:
+                return [cls._error("input_limit", "macro.validation.input_limit", step_index=step_index,
+                                   field_name=name, values={"limit": limit})]
         if not step.step_name.strip():
             diagnostics.append(
                 cls._error(

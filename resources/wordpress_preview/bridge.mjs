@@ -7,12 +7,21 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { installNeutralTheme, NEUTRAL_THEME } from './theme.mjs';
 import { createBootCache, DB_PATH } from './boot-cache.mjs';
+import { installDisplaySecurity, previewHeaders, sanitizePreviewHtml, MAX_HTML_BYTES } from './display-security.mjs';
 
 const root = resolve(process.argv[2]);
 // Optional backend-only selector keeps standard-theme comparison possible.
 // The editor uses Neutral Preview unless a future UI explicitly selects a theme.
 const previewTheme = process.argv[3] ?? NEUTRAL_THEME;
 const cacheRoot = resolve(process.argv[4] ?? join(root, 'preview-cache'));
+const flags = process.argv.slice(5);
+if (flags.some((flag) => !['--allow-external-assets', '--allow-external-links'].includes(flag))) {
+    throw new Error('Unsupported preview security option');
+}
+const securityOptions = Object.freeze({
+    allowExternalAssets: flags.includes('--allow-external-assets'),
+    allowExternalLinks: flags.includes('--allow-external-links'),
+});
 const require = createRequire(join(root, 'package.json'));
 const load = (name) => import(pathToFileURL(require.resolve(name).replace(/\.cjs$/, '.js')).href);
 const { bootWordPressAndRequestHandler } = await load('@wp-playground/wordpress');
@@ -20,6 +29,8 @@ const { loadPHPRuntime } = await load('@php-wasm/universal');
 const { getPHPLoaderModule } = await load('@php-wasm/node-8-3');
 const send = (data) => process.stdout.write(`REGEXPAD_PREVIEW ${JSON.stringify(data)}\n`);
 let handler;
+let displayPhp;
+let previewOrigin;
 let queue = Promise.resolve();
 let closing = false;
 const enqueue = (callback) => {
@@ -31,23 +42,42 @@ const enqueue = (callback) => {
 // The HTTP listener is always loopback-only. Updates arrive through private stdin,
 // never through a website, query string, or unauthenticated HTTP write endpoint.
 const server = createServer((request, response) => {
-    if (!handler) { response.writeHead(503); response.end('WordPress is starting.'); return; }
+    if (!handler || !displayPhp) { response.writeHead(503, previewHeaders({})); response.end('WordPress is starting.'); return; }
     if (!['GET', 'HEAD'].includes(request.method)) {
-        response.writeHead(405); response.end(); return;
+        response.writeHead(405, previewHeaders({})); response.end(); return;
     }
     if (request.headers.host !== `127.0.0.1:${server.address().port}`) {
-        response.writeHead(403); response.end(); return;
+        response.writeHead(403, previewHeaders({})); response.end(); return;
+    }
+    let requestTarget;
+    try { requestTarget = new URL(request.url, previewOrigin); }
+    catch { response.writeHead(400, previewHeaders({})); response.end(); return; }
+    if (requestTarget.origin !== previewOrigin || requestTarget.username || requestTarget.password) {
+        response.writeHead(403, previewHeaders({})); response.end(); return;
     }
     enqueue(async () => {
         const result = await handler.request({
-            url: request.url, method: request.method,
+            url: requestTarget.pathname + requestTarget.search, method: request.method,
             headers: Object.fromEntries(Object.entries(request.headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(', ') : value ?? ''])),
         });
-        response.writeHead(result.httpStatusCode, { ...result.headers, 'cache-control': 'no-store' });
-        response.end(request.method === 'HEAD' ? undefined : result.bytes);
+        const headers = previewHeaders(result.headers, securityOptions);
+        const location = Object.entries(result.headers).find(([name]) => name.toLowerCase() === 'location');
+        if (location) {
+            const target = new URL(String(location[1]), previewOrigin);
+            if (target.origin !== previewOrigin || target.username || target.password) {
+                response.writeHead(403, previewHeaders({})); response.end('Preview redirect blocked.'); return;
+            }
+            headers.location = target.href;
+        }
+        let bytes = result.bytes;
+        if (request.method !== 'HEAD' && headers['content-type'].toLowerCase().includes('text/html')) {
+            bytes = await sanitizePreviewHtml(displayPhp, bytes, new URL(request.url, previewOrigin).href, securityOptions);
+        }
+        response.writeHead(result.httpStatusCode, headers);
+        response.end(request.method === 'HEAD' ? undefined : bytes);
     }).catch((error) => {
         console.error(error);
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) response.writeHead(500, previewHeaders({}));
         response.end('WordPress preview failed.');
     });
 });
@@ -70,6 +100,7 @@ try {
         server.listen(0, '127.0.0.1', done);
     });
     const siteUrl = `http://127.0.0.1:${server.address().port}`;
+    previewOrigin = siteUrl;
     const bootCache = await createBootCache(root, cacheRoot);
     send({ event: 'progress', stage: 'boot' });
     handler = await bootWordPressAndRequestHandler({
@@ -87,6 +118,7 @@ try {
         },
     });
     const php = await handler.getPrimaryPhp();
+    await installDisplaySecurity(php);
     await bootCache.save(php);
     await installNeutralTheme(php);
     const info = await php.run({ code: `<?php require '/wordpress/wp-load.php';
@@ -99,6 +131,7 @@ try {
         update_option('blog_public', 0);
         echo json_encode(['version' => get_bloginfo('version'), 'theme' => get_stylesheet()]);` });
     if (info.exitCode !== 0) throw new Error(info.errors || 'WordPress initialization failed');
+    displayPhp = php;
     send({ event: 'ready', ...JSON.parse(info.text), origin: siteUrl, bootCache: bootCache.restored });
 
     for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
@@ -106,6 +139,11 @@ try {
         if (command.command === 'shutdown') break;
         if (command.command !== 'render') continue;
         try {
+            if (typeof command.title !== 'string' || typeof command.content !== 'string'
+                || Buffer.byteLength(command.content, 'utf8') > MAX_HTML_BYTES
+                || Buffer.byteLength(command.title, 'utf8') > 64 * 1024) {
+                throw new Error('Preview input exceeds the supported limits');
+            }
             await enqueue(async () => {
                 const payload = Buffer.from(JSON.stringify({ title: command.title, content: command.content })).toString('base64');
                 // Base64 contains no PHP quoting characters. User source is always data.
@@ -134,9 +172,10 @@ try {
                 const page = await handler.request({ url: url.pathname + url.search });
                 send({ event: 'feedback', id: command.id, status: page.httpStatusCode, warnings: page.errors });
                 if (page.httpStatusCode >= 400) throw new Error(page.errors || `WordPress HTTP ${page.httpStatusCode}`);
-                send({ event: 'rendered', id: command.id, url: url.href,
-                    ...(command.snapshot ? { html: Buffer.from(page.bytes).toString('base64') } : {}),
-                });
+                const extra = command.snapshot ? {
+                    html: (await sanitizePreviewHtml(php, page.bytes, url.href, securityOptions)).toString('base64'),
+                } : {};
+                send({ event: 'rendered', id: command.id, url: url.href, ...extra });
             });
         } catch (error) {
             send({ event: 'error', id: command.id, message: String(error.message ?? error) });

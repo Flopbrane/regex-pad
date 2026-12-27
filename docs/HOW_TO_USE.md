@@ -1,5 +1,8 @@
 # RegexPad User Guide
 
+Source update, December 27: link checks block private destinations by default. Enable the per-dialog private-network option only for trusted intranet checks.
+Checks allow at most 200 URLs and two minutes overall. Configuration and dictionary JSON now have resource limits. [Details and build restrictions (Japanese)](PREVIEW_GUIDE.md). The released EXE is unchanged.
+
 **Prepared for Ver.1.14.2 (EXE build and acceptance pending)**
 
 Documentation updated: December 26, 2026. Plain-text quick guide: `../howtouse.txt`.
@@ -417,8 +420,8 @@ replace the structural findings: a page can render despite damaged markup.
 When transferring an article to a real site, keep your source copy and inspect
 the code editor and visual result before saving. Gutenberg's **Attempt
 Recovery** belongs to WordPress; its recovered serialization can differ from
-the original text. See the [development record](../SCRIPT_STEPS.md)
-for the current diagnostic and repair scope.
+the original text. See the [preview and release guidance](PREVIEW_GUIDE.md)
+for operating and verification notes.
 
 ## WordPress previews
 
@@ -433,7 +436,14 @@ site's templates, plugins, and database to be present.
 | Shortcut | `Ctrl+Alt+P` | `Ctrl+Alt+Shift+P` |
 | Layout | Neutral article-only theme, core block CSS, inline styles | Standard Twenty Twenty-Five theme page |
 | Process lifetime | Stops after export, before browser opening | Remains running until Exit WordPress or its editor window closes |
-| Use | Text, colors, layout, borders, and spacing | Theme influence and available frontend script behavior |
+| Use | Text, colors, layout, borders, and spacing | Theme layout and static display |
+
+Both modes omit scripts and event handlers and restrict active embeds and forms.
+External assets and HTTP(S) navigation are restricted by default. **View > Preview
+external access** grants resources and links separately for this window only.
+Changing permission stops current work. Close and regenerate existing static pages.
+Permission does not enable scripts, frames or form submission. The editor source
+and undo history are unchanged. These changes describe source behavior awaiting an EXE build.
 
 ### Simple preview
 
@@ -444,8 +454,9 @@ characters). It does not add a site header, author/category, More Posts, or
 footer. A block explicitly in the article, such as Latest Posts, still renders.
 
 The export is under `Temp/WordPressPreview/`. Local display CSS, CSS imports,
-fonts, and images are embedded where exported. External URLs are retained in
-the HTML but automatic external resource loading is blocked by the snapshot policy.
+fonts, and images are embedded where exported. Unpermitted external asset and link
+attributes are omitted; CSP also restricts external loading. Explicitly permitted
+assets are loaded by the browser and require the corresponding network connection.
 Scripts, frames, embedded objects, form submission, and automatic refresh are blocked.
 JavaScript and event handlers are omitted; native HTML `details` controls can
 still operate. The page remains viewable after WordPress exits. Copy a needed
@@ -454,8 +465,8 @@ export elsewhere before cleaning preview data.
 ### Live theme preview
 
 Request Live Preview for the standard theme page. Keep RegexPad open while
-checking interactions that need the local server. Available theme/core scripts
-can run; scripts or widgets from absent production plugins cannot be verified.
+checking display that needs the local server. Theme/core scripts are blocked, as
+are article scripts. Widgets requiring JavaScript or production plugins cannot be verified.
 Some interactions are pure browser behavior and do not themselves require
 WordPress, but live pages and server-backed requests need the running engine.
 
@@ -707,7 +718,7 @@ the bundle. Keep the complete onedir folder when distributing it.
 
 The build places `readme.txt`, `readme_jp.txt`, and the supplied `LICENSE.txt`
 at the same level as `regex-pad.exe`. It also copies both Markdown READMEs,
-`docs/` (including images), `docs_jp/`, and `SCRIPT_STEPS.md`, preserving relative
+public files in `docs/` (including images) and `docs_jp/`, preserving relative
 links. Missing required release documents fail the copy step. Existing license
 text is copied from the maintained notice without changing upstream terms.
 `LICENSE`, `SOURCE_CODE.md`, `THIRD_PARTY_NOTICES.md`, and `LICENSES/` are also copied; missing required
@@ -730,7 +741,7 @@ and startup cache contracts:
 node --test tests/wordpress_preview_theme.test.mjs tests/wordpress_preview_boot_cache.test.mjs
 ```
 
-Keep release validation records in [SCRIPT_STEPS.md](../SCRIPT_STEPS.md), with
+Keep detailed release validation records locally, with
 automated, packaged, physical GUI, and real-site checks distinguished. Existing
 behavior reports and broken/fixed test materials are useful regression baselines;
 recovery output is observation data, not automatically a correct-source fixture.

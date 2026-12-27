@@ -8,6 +8,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fileio.bounded_json import read_json
+
 
 class ShortcutSettingsError(ValueError):
     """ショートカットの設定を安全に読み込みまたは保存できない場合に発生する。"""
@@ -36,8 +38,8 @@ def load_shortcut_settings(load_file_path: Path) -> ShortcutSettings:
     if not load_file_path.exists():
         return ShortcutSettings()
     try:
-        load_data = json.loads(load_file_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        load_data = read_json(load_file_path)
+    except (OSError, UnicodeError, ValueError) as error:
         raise ShortcutSettingsError(f"Cannot read {load_file_path}: {error}") from error
     if not isinstance(load_data, dict) or load_data.get("version") != 1:
         raise ShortcutSettingsError("Shortcut settings require version 1.")

@@ -21,6 +21,7 @@ from typing import Any, cast
 
 from app_logging.log_storage import append_log_record
 from app_logging.log_types import LogLevel, LogOutput, LogRecord, LogWhat, LogWhere
+from links.network_policy import redact_urls
 from portable_runtime import app_base_dir
 
 
@@ -83,7 +84,9 @@ class AppLogger:
 
     def _safe(self, value: Any) -> Any:
         """ログ用の値を安全に直列化する。"""
-        if value is None or isinstance(value, (str, int, float, bool)):
+        if isinstance(value, str):
+            return redact_urls(value)
+        if value is None or isinstance(value, (int, float, bool)):
             return value
         if isinstance(value, datetime):
             return value.astimezone(timezone.utc).isoformat()
@@ -94,14 +97,14 @@ class AppLogger:
         if isinstance(value, Path):
             return str(value)
         if isinstance(value, Enum):
-            return value.value
+            return self._safe(value.value)
         if is_dataclass(value) and not isinstance(value, type):
             return self._safe(asdict(value))
         if isinstance(value, Mapping):
-            return {str(key): self._safe(item) for key, item in value.items()}
+            return {redact_urls(str(key)): self._safe(item) for key, item in value.items()}
         if isinstance(value, (list, tuple, set, frozenset)):
             return [self._safe(item) for item in value]
-        return str(value)
+        return redact_urls(str(value))
 
     def log(
         self,
@@ -145,13 +148,13 @@ class AppLogger:
             save_data = cast(dict[str, Any], self._safe(record))
             if resolved_output in (LogOutput.CONSOLE, LogOutput.BOTH):
                 print(
-                    f"[{record['level']}] [{record['trace_id']}] {message}",
+                    f"[{save_data['level']}] [{save_data['trace_id']}] {redact_urls(message)}",
                     file=sys.stderr,
                 )
             if resolved_output in (LogOutput.FILE, LogOutput.BOTH):
                 append_log_record(self._log_file(timestamp), save_data)
         except Exception as error:  # noqa: BLE001 - the logger must never stop the app.
-            print(f"[LOGGER ERROR] {error}", file=sys.stderr)
+            print(f"[LOGGER ERROR] {type(error).__name__}", file=sys.stderr)
 
     def exception(
         self,

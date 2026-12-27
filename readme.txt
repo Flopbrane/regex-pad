@@ -1,7 +1,7 @@
 ﻿RegexPad
 ========
 Prepared for Ver.1.14.2 (distribution build and EXE acceptance pending)
-Documentation updated: 2026-12-26
+Documentation updated: 2026-12-27
 
 VER.1.14.2 CHANGES
 - Pending document markers survive moves to another window and failed JSON saves.
@@ -108,6 +108,10 @@ Simple mode stops its WordPress process after export; live mode stays running
 until Exit WordPress or its editor window closes. Simple export does not stop
 a separate live preview. Preview preparation starts when you request a
 preview. Watch the WP status at right.
+Both preview modes block scripts, active embeds and form submission. External
+assets and HTTP(S) navigation are restricted by default. View > Preview external
+access permits assets and links separately for this window. Changing permission
+stops current work; close and regenerate existing static pages.
 
 DOCUMENTATION
 The following files are beside this EXE:
@@ -117,7 +121,8 @@ The following files are beside this EXE:
 - docs/HOW_TO_USE.md: English user guide.
 - docs_jp/HOW_TO_USE_jp.md: Japanese user guide.
 - docs/images/: Screenshots used by the guides.
-- SCRIPT_STEPS.md: Development and verification record.
+- docs/PREVIEW_GUIDE.md: Preview and release guidance.
+Detailed development and audit records are kept locally and excluded from releases.
 
 The built-in Markdown Viewer displays headings, tables, and relative images
 from saved files. It is read-only and does not reproduce WordPress rendering.

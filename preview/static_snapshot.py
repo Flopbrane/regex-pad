@@ -6,25 +6,30 @@ import hashlib
 import json
 import re
 import threading
+import time
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
-CSS_URL = re.compile(r'''url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)''', re.IGNORECASE)
-CSS_IMPORT = re.compile(r'''(@import\s+)(["'])([^"']+)\2''', re.IGNORECASE)
+from preview.css_assets import rewrite_css_assets
+from preview.html_policy import (
+    MAX_HTML_BYTES,
+    allowed_attributes,
+    content_security_policy,
+    policy,
+    safe_url,
+    srcset_candidates,
+)
+
 MAX_ASSET_BYTES = 20 * 1024 * 1024
 MAX_TOTAL_BYTES = 80 * 1024 * 1024
 MAX_ASSETS = 128
 
 # Restrict the standalone snapshot before any untrusted markup is parsed.
 # Locally embedded data resources and inline CSS remain available.
-SNAPSHOT_CSP = (
-    "default-src 'none'; script-src 'none'; object-src 'none'; frame-src 'none'; "
-    "connect-src 'none'; base-uri 'none'; form-action 'none'; "
-    "style-src 'unsafe-inline' data:; img-src data:; font-src data:; media-src data:"
-)
+SNAPSHOT_CSP = content_security_policy()
 
 
 class SnapshotCancelled(Exception):
@@ -48,39 +53,40 @@ class LocalAssetRedirect(HTTPRedirectHandler):
 
 class SnapshotAssets:
     """プレビューに埋め込むCSSと関連資材を収集する。"""
-    def __init__(self, origin: str, cancel: threading.Event) -> None:
+    def __init__(self, origin: str, cancel: threading.Event, *, allow_external_assets: bool = False) -> None:
         """資材の取得元と中止条件を設定する。"""
         self.origin = origin
         self.cancel = cancel
+        self.allow_external_assets = allow_external_assets
         self.cached: dict[str, str] = {}
         self.visiting: set[str] = set()
         self.total_bytes = 0
-        self.opener = build_opener(LocalAssetRedirect(origin))
+        self.deadline = time.monotonic() + 30
+        self.opener = build_opener(ProxyHandler({}), LocalAssetRedirect(origin))
 
     def check_cancel(self) -> None:
         """プレビューの書き出しが中止されたか確認する。"""
         if self.cancel.is_set():
             raise SnapshotCancelled()
+        if time.monotonic() > self.deadline:
+            raise TimeoutError("Preview asset export timed out")
 
     def css(self, text: str, base_url: str) -> str:
         """CSSを取得し、依存する資材の参照を解決する。"""
-        text = CSS_IMPORT.sub(
-            lambda match: f'{match[1]}"{self.asset(match[3], base_url)}"', text,
-        )
-        return CSS_URL.sub(
-            lambda match: f'url("{self.asset(next(value for value in match.groups() if value is not None).strip(), base_url)}")',
-            text,
-        )
+        return rewrite_css_assets(text, lambda value: self.asset(value, base_url), self.check_cancel)
 
     def asset(self, value: str, base_url: str) -> str:
         """プレビューに含める資材を取得する。"""
         self.check_cancel()
-        if not value or value.startswith(("data:", "#")):
-            return value
-        url = urljoin(base_url, value)
+        permitted = safe_url(value, base_url, resource=True, allow_external=self.allow_external_assets)
+        if permitted is None:
+            return ""
+        if permitted.startswith(("data:", "#")):
+            return permitted
+        url = permitted
         parts = urlsplit(url)
         if (parts.scheme, parts.netloc) != (urlsplit(self.origin).scheme, urlsplit(self.origin).netloc):
-            return url  # External images/styles stay external; never fetch them here.
+            return url  # Explicitly allowed resources are fetched by the browser only.
         if url in self.cached:
             return self.cached[url]
         if url in self.visiting:
@@ -118,13 +124,14 @@ class SnapshotAssets:
 class SnapshotHTML(HTMLParser):
     """表示用HTMLとネイティブのコントロールを保持し、実行されるスクリプトは除く。"""
 
-    def __init__(self, page_url: str, assets: SnapshotAssets) -> None:
+    def __init__(self, page_url: str, assets: SnapshotAssets, *, allow_external_links: bool = False) -> None:
         """プレビューHTMLの出力と解析状態を初期化する。"""
         super().__init__(convert_charrefs=False)
         self.page_url = page_url
         self.assets = assets
         self.output: list[str] = []
-        self.in_script = False
+        self.allow_external_links = allow_external_links
+        self.suppressed: list[str] = []
         self.in_style = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -138,46 +145,58 @@ class SnapshotHTML(HTMLParser):
     def _tag(self, tag: str, attrs: list[tuple[str, str | None]], self_closing: bool) -> None:
         """タグと属性を静的プレビュー用に変換する。"""
         self.assets.check_cancel()
-        if tag == "script":
-            self.in_script = not self_closing
+        definitions = policy()
+        if self.suppressed:
+            if tag == self.suppressed[-1] and not self_closing:
+                self.suppressed.append(tag)
             return
-        if self.in_script or tag == "base":
+        if tag in definitions["drop_contents"]:
+            if not self_closing:
+                self.suppressed.append(tag)
             return
-        attributes = dict(attrs)
-        # A refresh directive can navigate away without a user action. Keep
-        # ordinary metadata while preventing automatic page redirection.
-        if tag == "meta" and any(
-            name == "http-equiv" and (value or "").strip().lower() == "refresh"
-            for name, value in attrs
-        ):
+        if tag not in definitions["tags"]:
             return
-        if tag == "link" and any(
-            rel in (attributes.get("rel") or "").split()
-            for rel in ("preload", "modulepreload", "prefetch")
-        ):
+        cleaned = allowed_attributes(tag, attrs)
+        attributes = dict(cleaned)
+        if tag in {"meta", "input"} and not cleaned:
+            return
+        if tag == "link" and (attributes.get("rel") or "").lower() not in {"stylesheet", "icon"}:
             return
         rendered: list[str] = []
-        for name, value in attrs:
-            if name.startswith("on"):
-                continue
+        external_link = False
+        for name, value in cleaned:
             if value is None:
                 rendered.append(name)
                 continue
             if name == "style":
                 value = self.assets.css(value, self.page_url)
-            elif name == "src" or (
-                tag == "link" and name == "href"
-                and any(rel in (attributes.get("rel") or "").split() for rel in ("stylesheet", "icon"))
-            ) or tag == "video" and name == "poster":
+            elif tag == "a" and name == "href":
+                permitted = safe_url(value, self.page_url, resource=False, allow_external=self.allow_external_links)
+                if permitted is None:
+                    continue
+                value = permitted
+                external_link = not value.startswith("#")
+            elif name in {"target", "rel"} and tag == "a":
+                continue
+            elif tag == "use" and name in {"href", "xlink:href"}:
+                if not value.startswith("#"):
+                    continue
+            elif name in {"src", "poster"} or tag == "link" and name == "href":
                 value = self.assets.asset(value, self.page_url)
-            elif name == "srcset" and "data:" not in value:
+                if not value:
+                    continue
+            elif name == "srcset":
                 candidates = []
-                for candidate in value.split(","):
-                    parts = candidate.strip().split(maxsplit=1)
-                    if parts:
-                        candidates.append(self.assets.asset(parts[0], self.page_url) + (" " + parts[1] if len(parts) == 2 else ""))
+                for candidate, descriptor in srcset_candidates(value):
+                    resource = self.assets.asset(candidate, self.page_url)
+                    if resource:
+                        candidates.append(resource + (" " + descriptor if descriptor else ""))
                 value = ", ".join(candidates)
+                if not value:
+                    continue
             rendered.append(f'{name}="{escape(value, quote=True)}"')
+        if external_link:
+            rendered.extend(['target="_blank"', 'rel="noopener noreferrer"'])
         suffix = " /" if self_closing else ""
         self.output.append(f"<{tag}{' ' if rendered else ''}{' '.join(rendered)}{suffix}>")
         if tag == "style":
@@ -185,48 +204,56 @@ class SnapshotHTML(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         """終了タグを処理し、表示用の出力を組み立てる。"""
-        if tag == "script":
-            self.in_script = False
-        elif not self.in_script:
+        if self.suppressed:
+            if tag == self.suppressed[-1]:
+                self.suppressed.pop()
+            return
+        if tag in policy()["tags"] and tag not in policy()["void_tags"]:
             self.output.append(f"</{tag}>")
         if tag == "style":
             self.in_style = False
 
     def handle_data(self, data: str) -> None:
         """表示に必要な本文を出力に加える。"""
-        if not self.in_script:
-            self.output.append(self.assets.css(data, self.page_url) if self.in_style else data)
+        if not self.suppressed:
+            if self.in_style:
+                self.output.append(self.assets.css(data, self.page_url).replace("<", "\\3C "))
+            else:
+                self.output.append(escape(data, quote=False))
 
     def handle_entityref(self, name: str) -> None:
         """名前付き文字参照を出力に加える。"""
-        if not self.in_script:
+        if not self.suppressed:
             self.output.append(f"&{name};")
 
     def handle_charref(self, name: str) -> None:
         """数値文字参照を出力に加える。"""
-        if not self.in_script:
+        if not self.suppressed:
             self.output.append(f"&#{name};")
 
     def handle_comment(self, data: str) -> None:
         """HTMLコメントを解析したときの処理を行う。"""
-        if not self.in_script:
-            self.output.append(f"<!--{data}-->")
+        # Comments are not required for already-rendered WordPress display.
 
     def handle_decl(self, decl: str) -> None:
         """文書型などの宣言を処理する。"""
-        self.output.append(f"<!{decl}>")
+        # Emit only the fixed HTML doctype in write_snapshot.
 
 
 def write_snapshot(
     html: str, page_url: str, save_file_path: Path,
     metadata: dict[str, object], cancel: threading.Event,
+    *, allow_external_assets: bool = False, allow_external_links: bool = False,
 ) -> None:
     """WordPressから得たHTMLを静的プレビューとして書き出す。"""
     parts = urlsplit(page_url)
-    if parts.scheme != "http" or parts.hostname != "127.0.0.1" or not parts.port:
+    if (parts.scheme != "http" or parts.hostname != "127.0.0.1" or not parts.port
+            or parts.username is not None or parts.password is not None):
         raise ValueError("Unexpected WordPress snapshot origin")
-    assets = SnapshotAssets(f"{parts.scheme}://{parts.netloc}", cancel)
-    parser = SnapshotHTML(page_url, assets)
+    if len(html.encode("utf-8")) > MAX_HTML_BYTES:
+        raise ValueError("Preview HTML exceeds the size limit")
+    assets = SnapshotAssets(f"{parts.scheme}://{parts.netloc}", cancel, allow_external_assets=allow_external_assets)
+    parser = SnapshotHTML(page_url, assets, allow_external_links=allow_external_links)
     parser.feed(html)
     parser.close()
     assets.check_cancel()
@@ -234,17 +261,22 @@ def write_snapshot(
     # A CSP meta tag is enforced only in the document head. A leading meta
     # causes HTML parsers to create the head before reading untrusted markup.
     rendered = re.sub(r"^\s*<!doctype\s+html\s*>", "", rendered, count=1, flags=re.IGNORECASE)
-    policy = escape(SNAPSHOT_CSP, quote=True)
-    data = f'<!doctype html><meta http-equiv="Content-Security-Policy" content="{policy}">{rendered}'.encode()
+    csp = escape(content_security_policy(allow_external_assets=allow_external_assets), quote=True)
+    data = f'<!doctype html><meta http-equiv="Content-Security-Policy" content="{csp}">{rendered}'.encode()
     save_file_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = save_file_path.with_suffix(".html.tmp")
-    temporary.write_bytes(data)
-    assets.check_cancel()
-    temporary.replace(save_file_path)
-    saved = {**metadata, "sha256": hashlib.sha256(data).hexdigest()}
+    saved = {**metadata, "sha256": hashlib.sha256(data).hexdigest(),
+             "allow_external_assets": allow_external_assets, "allow_external_links": allow_external_links}
     metadata_path = save_file_path.with_suffix(".json")
-    temporary = metadata_path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(metadata_path)
+    html_temporary = save_file_path.with_suffix(".html.tmp")
+    metadata_temporary = metadata_path.with_suffix(".json.tmp")
+    try:
+        html_temporary.write_bytes(data)
+        metadata_temporary.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
+        assets.check_cancel()
+        html_temporary.replace(save_file_path)
+        metadata_temporary.replace(metadata_path)
+    finally:
+        html_temporary.unlink(missing_ok=True)
+        metadata_temporary.unlink(missing_ok=True)
 
 

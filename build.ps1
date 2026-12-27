@@ -114,11 +114,21 @@ function Copy-ReleaseDocumentation {
 
     $DocumentFiles = @(
         "readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
-        "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
+        "README.md", "README_jp.md", "THIRD_PARTY_NOTICES.md",
         "release_notes_draft.md"
     )
     $DocumentFolders = @("docs", "docs_jp", "LICENSES")
-    $RequiredGuideFiles = @("docs\LINKS.md", "docs_jp\LINKS.md", "docs\LINK_COMPATIBILITY.md")
+    $RequiredGuideFiles = @("docs\LINKS.md", "docs_jp\LINKS.md", "docs\LINK_COMPATIBILITY.md", "docs\PREVIEW_GUIDE.md")
+    $PrivateNames = @("script_steps.md", "script_step.md", "security_checks.md", "security.md", "脆弱性対策.md")
+    if (Test-Path -LiteralPath $DestinationRoot) {
+        $PrivateExisting = @(Get-ChildItem -LiteralPath $DestinationRoot -File -Recurse -Force | Where-Object {
+            $CandidateName = $_.Name.ToLowerInvariant()
+            @($PrivateNames | Where-Object { $CandidateName -eq $_ -or $CandidateName.StartsWith($_ + ".") }).Count -gt 0
+        })
+        if ($PrivateExisting.Count -gt 0) {
+            throw "Private development records exist in output; choose a clean distribution directory."
+        }
+    }
 
     $RequiredLicenseFiles = @(
         "qt-for-python\LGPL-3.0-only.txt", "qt-for-python\GPL-3.0-only.txt",
@@ -161,8 +171,13 @@ function Copy-ReleaseDocumentation {
     foreach ($Name in $DocumentFolders) {
         $DestinationFolder = Join-Path $DestinationRoot $Name
         New-Item -ItemType Directory -Path $DestinationFolder -Force | Out-Null
-        Get-ChildItem -LiteralPath (Join-Path $SourceRoot $Name) -Force | ForEach-Object {
-            Copy-Item -LiteralPath $_.FullName -Destination $DestinationFolder -Recurse -Force
+        Get-ChildItem -LiteralPath (Join-Path $SourceRoot $Name) -File -Recurse -Force | ForEach-Object {
+            $CandidateName = $_.Name.ToLowerInvariant()
+            if (@($PrivateNames | Where-Object { $CandidateName -eq $_ -or $CandidateName.StartsWith($_ + ".") }).Count -gt 0) { return }
+            $RelativeDocument = [System.IO.Path]::GetRelativePath($SourceRoot, $_.FullName)
+            $DocumentDestination = Join-Path $DestinationRoot $RelativeDocument
+            New-Item -ItemType Directory -Path (Split-Path -Parent $DocumentDestination) -Force | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $DocumentDestination -Force
         }
     }
 }
@@ -393,8 +408,30 @@ if (-not (Test-Path -LiteralPath $ColorPresetsSourcePath -PathType Leaf)) {
     throw "color_presets.json was not found: $ColorPresetsSourcePath"
 }
 
+$OriginalPath = $env:Path
+$OriginalSkipWordPressRuntime = $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME
+$OriginalRuntimeRoot = $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT
 Push-Location $ProjectRoot
 try {
+    # Preserve private output files before PyInstaller can replace an onedir.
+    if (Test-Path -LiteralPath $ExistingDistAppPath) {
+        $PrivateOutputNames = @("script_steps.md", "script_step.md", "security_checks.md", "security.md", "脆弱性対策.md")
+        $PrivateOutput = @(Get-ChildItem -LiteralPath $ExistingDistAppPath -File -Recurse -Force | Where-Object {
+            $OutputName = $_.Name.ToLowerInvariant()
+            @($PrivateOutputNames | Where-Object { $OutputName -eq $_ -or $OutputName.StartsWith($_ + ".") }).Count -gt 0
+        })
+        if ($PrivateOutput.Count -gt 0) {
+            throw "Private development records exist in output; choose a new -DistSubdirectory."
+        }
+    }
+    # Audit before preserving/replacing any existing distribution. Audit errors,
+    # unreachable services and failed source checks all hold packaging.
+    $SecurityReportPath = Join-Path $ProjectRoot ("install_records\security-gate-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    $SecurityArguments = @("-m", "security_checks", "--report-dir", $SecurityReportPath)
+    & $PythonExe @SecurityArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Security checks did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
+    }
     foreach ($PortableName in @($PortableFiles) + @($PortableFolders) + @($ExistingRecoveryFolders)) {
         $ExistingPath = Join-Path $ExistingDistAppPath $PortableName
         if (Test-Path -LiteralPath $ExistingPath) {
@@ -407,9 +444,6 @@ try {
         }
     }
 
-    $OriginalPath = $env:Path
-    $OriginalSkipWordPressRuntime = $env:REGEXPAD_SKIP_WORDPRESS_RUNTIME
-    $OriginalRuntimeRoot = $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT
     $env:REGEXPAD_WORDPRESS_RUNTIME_ROOT = $WordPressRuntimePath
     $env:Path = (($OriginalPath -split ";") | Where-Object {
             $_ -notmatch "\\\.cache\\codex-runtimes" -and
@@ -425,6 +459,10 @@ try {
         & $PythonExe -m preview.package_runtime --runtime-root $WordPressRuntimePath
         if ($LASTEXITCODE -ne 0) {
             throw "WordPress runtime preparation failed with exit code $LASTEXITCODE"
+        }
+        & $PythonExe -m security_checks --npm-only --runtime-root $WordPressRuntimePath --report-dir $SecurityReportPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "WordPress dependency audit did not pass. Build held; existing distribution retained. Details: $SecurityReportPath"
         }
     }
 

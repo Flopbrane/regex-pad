@@ -246,6 +246,8 @@ class LinkManagerDialog(QDialog):
         self.timeout = QSpinBox(self)
         self.timeout.setRange(1, 60)
         self.timeout.setValue(10)
+        self.allow_private_network = QCheckBox(text("links.allow_private_network"), self)
+        self.allow_private_network.setToolTip(text("links.help.allow_private_network"))
         network_row.addWidget(self.check_button)
         network_row.addWidget(self.stop_button)
         network_row.addWidget(QLabel(text("links.timeout_seconds"), self))
@@ -254,6 +256,7 @@ class LinkManagerDialog(QDialog):
         self.check_progress.setWordWrap(True)
         network_row.addWidget(self.check_progress, 1)
         layout.addLayout(network_row)
+        layout.addWidget(self.allow_private_network)
         row = QHBoxLayout()
         self.buttons: dict[str, QPushButton] = {}
         for key, callback in (("refresh", self.refresh), ("jump", self.jump), ("open", self.open_url),
@@ -408,8 +411,11 @@ class LinkManagerDialog(QDialog):
             self.check_button.setEnabled(False)
             self.stop_button.setEnabled(True)
             self.timeout.setEnabled(False)
-            self.checker.start(list(self.check_rows), timeout_ms=self.timeout.value() * 1000)
+            self.allow_private_network.setEnabled(False)
+            self.checker.start(list(self.check_rows), timeout_ms=self.timeout.value() * 1000,
+                               allow_private_network=self.allow_private_network.isChecked())
         except (LinkEditError, ValueError):
+            self.check_finished()
             self._failed()
 
     def check_result(self, result: HttpCheckResult) -> None:
@@ -436,6 +442,7 @@ class LinkManagerDialog(QDialog):
         self.check_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.timeout.setEnabled(True)
+        self.allow_private_network.setEnabled(True)
 
     def done(self, result: int) -> None:
         self.checker.cancel()

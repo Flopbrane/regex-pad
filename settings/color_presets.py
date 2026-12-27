@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import tempfile
@@ -10,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from fileio.bounded_json import read_json
 from portable_runtime import app_base_dir, bundled_base_dir
 
 COLOR_PRESETS_FILE_NAME = "color_presets.json"
@@ -93,7 +93,7 @@ def _copy_default_safely(source_path: Path, save_file_path: Path) -> None:
 
 def _load_catalog(load_file_path: Path) -> ColorPresetCatalog:
     """JSONファイルから色候補一覧を読み込んで検証する。"""
-    load_data: Any = json.loads(load_file_path.read_text(encoding="utf-8"))
+    load_data: Any = read_json(load_file_path)
     if not isinstance(load_data, dict):
         raise ColorPresetConfigError("The color preset root must be an object.")
     text_colors = _parse_preset_list(load_data.get("text_colors"), "text_colors")

@@ -12,6 +12,7 @@ from macro.validation_types import (
     MacroDiagnosticSeverity,
     MacroValidationResult,
 )
+from search.isolated_execution import GuardFactory, isolated_macro
 from search.search_engine import ReplaceResult, SearchAnalysis, SearchEngine
 
 
@@ -46,7 +47,10 @@ class MacroRunner:
     def __init__(self, search_engine: SearchEngine | None = None) -> None:
         """マクロの各手順で使う検索エンジンを設定する。"""
         self.search_engine: SearchEngine = search_engine or SearchEngine()
+        self.custom_search_engine = search_engine is not None
+        self.operation_guard: GuardFactory | None = None
 
+    @isolated_macro
     def run(
         self,
         definition: MacroDefinition,

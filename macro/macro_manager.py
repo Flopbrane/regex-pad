@@ -11,6 +11,7 @@ from macro.macro_model import MacroCompiler, MacroPreparation
 from macro.macro_preview import MacroPreview
 from macro.macro_runner import MacroRunner, MacroRunResult
 from macro.validation_types import MacroValidationResult
+from search.isolated_execution import GuardFactory
 
 
 class MacroValidationError(ValueError):
@@ -30,10 +31,11 @@ class MacroManager:
         self.loader: MacroJsonLoader = MacroJsonLoader(macro_folder)
         self.saver: MacroJsonSaver = MacroJsonSaver(macro_folder)
         self.runner: MacroRunner = runner or MacroRunner()
+        self.operation_guard: GuardFactory | None = None
 
     def prepare_macro(self, model: MacroJsonData) -> MacroPreparation:
         """マクロの準備状態を作成する。"""
-        return MacroCompiler.prepare(model)
+        return MacroCompiler.prepare(model, _operation_guard=self.operation_guard)
 
     def validate_macro(self, model: MacroJsonData) -> MacroValidationResult:
         """マクロの検証結果を取得する。"""

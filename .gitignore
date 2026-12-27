@@ -80,8 +80,12 @@ release_notes_draft.md
 脆弱性対策.md
 台本マーカー機能_改修方針.md
 THIRD_PARTY_NOTICES.md
-
-
+LINKS.md
+SECURITY_CHECKS.md
+SCRIPT_STEPS.md
+SCRIPT_STEP.md
+SECURITY.md
+benchmark_minimum_profile.py
 
 
 # Temporary files
@@ -95,6 +99,8 @@ DELET_ITEMS_LIST_TEMPLATE.md
 # Local-only development notes and generated inventory
 /AGENTS.md
 /install_records/
+/SCRIPT_STEPS.md
+/docs/SECURITY_CHECKS.md
 
 # User-owned marker sidecars
 *.marker.json

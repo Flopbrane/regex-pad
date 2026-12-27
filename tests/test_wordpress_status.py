@@ -27,6 +27,43 @@ def app() -> QApplication:
     return application
 
 
+def test_external_preview_permissions_are_window_only_and_preserve_document(
+    app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Changing preview permissions must not alter the editor or stored settings."""
+    monkeypatch.setattr(WordPressPreview, "show_preview", lambda *args: None)
+    settings = tmp_path / "settings.json"
+    window = MainWindow(settings_path=settings)
+    try:
+        window.editor.setPlainText("日本語 original 😀")
+        window.editor.insertPlainText("edited ")
+        document = window.editor.document()
+        before = (window.editor.toPlainText(), document.isModified(), document.availableUndoSteps(), document.revision())
+        assert not window.preview_external_assets_action.isChecked()
+        assert not window.preview_external_links_action.isChecked()
+        window.show_wordpress_theme_preview()
+        window._ensure_simple_wordpress_preview()
+        assert window.wordpress_preview is not None and window.wordpress_theme_preview is not None
+        window.preview_external_assets_action.setChecked(True)
+        for preview in (window.wordpress_preview, window.wordpress_theme_preview):
+            assert preview.allow_external_assets and not preview.allow_external_links
+            assert not preview.running
+        window.preview_external_links_action.setChecked(True)
+        window.preview_external_assets_action.setChecked(False)
+        for preview in (window.wordpress_preview, window.wordpress_theme_preview):
+            assert not preview.allow_external_assets and preview.allow_external_links
+        assert (window.editor.toPlainText(), document.isModified(), document.availableUndoSteps(), document.revision()) == before
+    finally:
+        window.editor.document().setModified(False)
+        window.close()
+    reopened = MainWindow(settings_path=settings)
+    try:
+        assert not reopened.preview_external_assets_action.isChecked()
+        assert not reopened.preview_external_links_action.isChecked()
+    finally:
+        reopened.close()
+
+
 def test_prestart_status_is_not_ready_until_wordpress_acknowledges(
     app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -158,8 +195,10 @@ def test_core_download_state_is_emitted_only_when_an_archive_is_downloaded(
             archive.writestr("wordpress/wp-includes/version.php", "<?php $wp_version = 'fixture';")
 
     monkeypatch.setattr(wordpress_runtime, "_download", download)
-    wordpress_runtime.prepare_runtime(tmp_path, stages.append, threading.Event())
+    # Exercise status reporting in the staging builder. Publication/preservation
+    # are covered independently in test_runtime_security.py.
+    wordpress_runtime._prepare_runtime_contents(tmp_path, stages.append, threading.Event())
     assert stages[-2:] == ["wordpress", "download"]
     stages.clear()
-    wordpress_runtime.prepare_runtime(tmp_path, stages.append, threading.Event())
+    wordpress_runtime._prepare_runtime_contents(tmp_path, stages.append, threading.Event())
     assert stages[-1] == "wordpress" and "download" not in stages

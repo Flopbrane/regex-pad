@@ -128,8 +128,8 @@ def test_portable_path_rewrite_retains_link_settings_and_external_executable(tmp
 
 def release_documents(root: Path) -> None:
     files = ["readme.txt", "readme_jp.txt", "howtouse.txt", "howtouse_jp.txt", "LICENSE", "LICENSE.txt", "SOURCE_CODE.md",
-             "README.md", "README_jp.md", "SCRIPT_STEPS.md", "THIRD_PARTY_NOTICES.md",
-             "release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md"]
+             "README.md", "README_jp.md", "THIRD_PARTY_NOTICES.md",
+             "release_notes_draft.md", "docs/LINKS.md", "docs_jp/LINKS.md", "docs/LINK_COMPATIBILITY.md", "docs/PREVIEW_GUIDE.md"]
     licenses = ["qt-for-python/LGPL-3.0-only.txt", "qt-for-python/GPL-3.0-only.txt",
                 "qt-for-python/GPL-2.0-only.txt", "qt-for-python/LicenseRef-Qt-Commercial.txt",
                 "qt-for-python/SOURCES.md", "qt-virtual-keyboard/OpenWnn-NOTICE.txt",
@@ -239,9 +239,9 @@ def test_non_json_verification_keeps_marker_exclusions(tmp_path: Path) -> None:
 
 def spec_documentation_namespace() -> dict[str, object]:
     tree = ast.parse((PROJECT_ROOT / "regex-pad.spec").read_text(encoding="utf-8"))
-    names = {"RELEASE_DOCUMENT_FILES", "RELEASE_DOCUMENT_FOLDERS"}
+    names = {"RELEASE_DOCUMENT_FILES", "RELEASE_DOCUMENT_FOLDERS", "PRIVATE_RELEASE_DOCUMENT_NAMES"}
     definitions: list[ast.stmt] = [node for node in tree.body
-                   if (isinstance(node, ast.FunctionDef) and node.name == "_copy_release_documentation")
+                   if (isinstance(node, ast.FunctionDef) and node.name in {"_copy_release_documentation", "_is_private_release_document"})
                    or (isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id in names for target in node.targets))]
     namespace: dict[str, object] = {"Path": Path, "shutil": shutil, "hashlib": hashlib}
     exec(compile(ast.Module(body=definitions, type_ignores=[]), "<spec documentation helper>", "exec"), namespace)  # noqa: S102
@@ -274,3 +274,46 @@ def test_spec_and_powershell_release_document_lists_agree() -> None:
         match = re.search(r"\$" + variable + r"\s*=\s*@\((.*?)\)", script, re.DOTALL)
         assert match is not None
         assert set(re.findall(r'"([^"\n]+)"', match[1])) == set(cast(tuple[str, ...], namespace[constant]))
+
+
+@pytest.mark.parametrize("backend", ["powershell", "spec"])
+def test_private_work_records_are_never_copied_and_sources_remain(tmp_path: Path, backend: str) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    release_documents(source)
+    output.mkdir()
+    private = (source / "SCRIPT_STEPS.md", source / "docs/SECURITY_CHECKS.md",
+               source / "docs/SECURITY_CHECKS.md.bak", source / "docs/SECURITY.md")
+    for path in private:
+        path.write_text("private fixture", encoding="utf-8")
+    if backend == "powershell":
+        result = run_build_helper("Copy-ReleaseDocumentation",
+            "Copy-ReleaseDocumentation -SourceRoot $env:REGEXPAD_TEST_SOURCE -DestinationRoot $env:REGEXPAD_TEST_OUTPUT",
+            SOURCE=source, OUTPUT=output)
+        assert result.returncode == 0, result.stdout + result.stderr
+    else:
+        function = cast(Callable[[Path, Path], None], spec_documentation_namespace()["_copy_release_documentation"])
+        function(source, output)
+    for path in private:
+        assert path.read_text(encoding="utf-8") == "private fixture"
+        assert not (output / path.relative_to(source)).exists()
+    assert (output / "docs/PREVIEW_GUIDE.md").is_file()
+
+
+@pytest.mark.parametrize("backend", ["powershell", "spec"])
+def test_existing_private_output_requires_clean_directory_without_deletion(tmp_path: Path, backend: str) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    release_documents(source)
+    output.mkdir()
+    private = output / "SCRIPT_STEPS.md"
+    private.write_text("retain existing private data", encoding="utf-8")
+    if backend == "powershell":
+        result = run_build_helper("Copy-ReleaseDocumentation",
+            "Copy-ReleaseDocumentation -SourceRoot $env:REGEXPAD_TEST_SOURCE -DestinationRoot $env:REGEXPAD_TEST_OUTPUT",
+            SOURCE=source, OUTPUT=output)
+        assert result.returncode != 0
+    else:
+        function = cast(Callable[[Path, Path], None], spec_documentation_namespace()["_copy_release_documentation"])
+        with pytest.raises(RuntimeError, match="Private development"):
+            function(source, output)
+    assert list(output.iterdir()) == [private]
+    assert private.read_text(encoding="utf-8") == "retain existing private data"

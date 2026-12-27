@@ -9,14 +9,16 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import threading
 import time
+import uuid
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from urllib.request import urlopen
 
 from portable_runtime import app_base_dir, bundled_base_dir
+from preview.download_policy import MAX_DOWNLOAD_BYTES, open_download, validate_archive
 
 PLAYGROUND_VERSION = "3.1.72"
 MINIMUM_NODE_VERSION = (26, 15, 1)
@@ -81,12 +83,17 @@ def _download(url: str, save_file_path: Path, cancel: threading.Event) -> None:
     temporary_path = save_file_path.with_suffix(save_file_path.suffix + ".partial")
     try:
         _check_cancel(cancel)
-        with urlopen(url, timeout=15) as response, temporary_path.open("wb") as output:
+        size = 0
+        deadline = time.monotonic() + 600
+        with open_download(url, timeout=15) as response, temporary_path.open("wb") as output:
             while True:
                 _check_cancel(cancel)
                 block = response.read(1024 * 256)
                 if not block:
                     break
+                size += len(block)
+                if size > MAX_DOWNLOAD_BYTES or time.monotonic() > deadline:
+                    raise ValueError("Preview download exceeds size or time limit")
                 output.write(block)
         _check_cancel(cancel)
         temporary_path.replace(save_file_path)
@@ -98,8 +105,11 @@ def _portable_node(runtime_root: Path, cancel: threading.Event) -> Path:
     """同梱Nodeの実行ファイルを探す。"""
     if os.name != "nt":
         raise RuntimeError("Node.js 26.15.1 or later is required on this platform.")
-    with urlopen("https://nodejs.org/dist/index.json", timeout=15) as response:
-        releases = json.load(response)
+    with open_download("https://nodejs.org/dist/index.json", timeout=15) as response:
+        data = response.read(2 * 1024 * 1024 + 1)
+        if len(data) > 2 * 1024 * 1024:
+            raise ValueError("Node release index exceeds size limit")
+        releases = json.loads(data)
     compatible = [
         release for release in releases
         if re.fullmatch(r"v\d+\.\d+\.\d+", release["version"])
@@ -116,13 +126,17 @@ def _portable_node(runtime_root: Path, cancel: threading.Event) -> Path:
     node_folder.mkdir(exist_ok=True)
     archive_path = node_folder / f"{name}.zip"
     base_url = f"https://nodejs.org/dist/{version}"
-    with urlopen(f"{base_url}/SHASUMS256.txt", timeout=15) as response:
-        hashes = {line.split()[1]: line.split()[0] for line in response.read().decode().splitlines()}
+    with open_download(f"{base_url}/SHASUMS256.txt", timeout=15) as response:
+        data = response.read(1024 * 1024 + 1)
+        if len(data) > 1024 * 1024:
+            raise ValueError("Node checksum index exceeds size limit")
+        hashes = {line.split()[1]: line.split()[0] for line in data.decode().splitlines()}
     _check_cancel(cancel)
     _download(f"{base_url}/{archive_path.name}", archive_path, cancel)
     if hashlib.sha256(archive_path.read_bytes()).hexdigest() != hashes[archive_path.name]:
         raise RuntimeError("Node.js archive checksum mismatch.")
     with zipfile.ZipFile(archive_path) as archive:
+        validate_archive(archive, node_folder)
         for member in archive.infolist():
             _check_cancel(cancel)
             if not (node_folder / member.filename).resolve().is_relative_to(node_folder.resolve()):
@@ -170,6 +184,36 @@ def _run_install(command: list[str], runtime_root: Path, cancel: threading.Event
 def prepare_runtime(
     runtime_root: Path, progress: Callable[[str], None], cancel: threading.Event,
 ) -> Path:
+    """Publish a completed staging directory; leave the old runtime on failure."""
+    _check_cancel(cancel)
+    runtime_root = runtime_root.resolve()
+    node = find_node(runtime_root)
+    if node is not None and runtime_ready(runtime_root):
+        return node
+    runtime_root.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f".{runtime_root.name}-prepare-", dir=runtime_root.parent) as temporary:
+        stage = Path(temporary) / "runtime"
+        prepared_node = _prepare_runtime_contents(stage, progress, cancel)
+        _check_cancel(cancel)
+        relative_node = prepared_node.relative_to(stage) if prepared_node.is_relative_to(stage) else None
+        previous = runtime_root.with_name(f"{runtime_root.name}.previous-{uuid.uuid4().hex}")
+        had_previous = runtime_root.exists()
+        if had_previous:
+            runtime_root.rename(previous)
+        try:
+            stage.rename(runtime_root)
+        except BaseException:
+            if had_previous:
+                previous.rename(runtime_root)
+            raise
+        # Preserve pre-existing data instead of recursively deleting a folder
+        # which may also contain a user's local preview cache.
+        return runtime_root / relative_node if relative_node is not None else prepared_node
+
+
+def _prepare_runtime_contents(
+    runtime_root: Path, progress: Callable[[str], None], cancel: threading.Event,
+) -> Path:
     """PHP 8.3、WordPressに必要な構成、コアアーカイブをローカルにだけ準備する。"""
     runtime_root = runtime_root.resolve()
     runtime_root.mkdir(parents=True, exist_ok=True)
@@ -190,6 +234,8 @@ def prepare_runtime(
         "install", "--prefix", str(runtime_root), "--no-audit", "--no-fund", "--ignore-scripts",
         "--save-exact", *(f"{package}@{PLAYGROUND_VERSION}" for package in PACKAGES),
     ], runtime_root, cancel)
+    _run_install(common + ["audit", "--prefix", str(runtime_root), "--omit=dev", "--audit-level=low",
+                           "--ignore-scripts"], runtime_root, cancel)
     # Obtain only SQLite's 239 KB archive from the official CLI tarball. Installing
     # the CLI itself would pull every PHP version into the portable application.
     _run_install(common + [
@@ -197,6 +243,8 @@ def prepare_runtime(
         "--pack-destination", str(runtime_root),
     ], runtime_root, cancel)
     with tarfile.open(runtime_root / f"wp-playground-cli-{PLAYGROUND_VERSION}.tgz") as archive:
+        if archive.getmember("package/sqlite-database-integration.zip").size > 20 * 1024 * 1024:
+            raise ValueError("SQLite integration archive exceeds size limit")
         sqlite = archive.extractfile("package/sqlite-database-integration.zip")
         if sqlite is None:
             raise RuntimeError("SQLite integration archive is missing.")
@@ -206,11 +254,13 @@ def prepare_runtime(
         progress("download")
         _download("https://wordpress.org/latest.zip", runtime_root / "wordpress.zip", cancel)
     with zipfile.ZipFile(runtime_root / "wordpress.zip") as archive:
+        validate_archive(archive, runtime_root / "wordpress")
         version_source = archive.read("wordpress/wp-includes/version.php").decode("utf-8")
         match = re.search(r"\$wp_version\s*=\s*'([^']+)'", version_source)
         if archive.testzip() is not None or match is None:
             raise RuntimeError("WordPress archive validation failed.")
     with zipfile.ZipFile(runtime_root / "sqlite.zip") as archive:
+        validate_archive(archive, runtime_root / "sqlite")
         if archive.testzip() is not None:
             raise RuntimeError("SQLite integration archive validation failed.")
     _check_cancel(cancel)

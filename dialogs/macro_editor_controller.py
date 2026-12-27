@@ -23,6 +23,7 @@ from macro.validation_types import (
     MacroDiagnosticSeverity,
     MacroValidationResult,
 )
+from search.isolated_execution import ExecutionStopped
 
 
 class MacroEditorController(QObject):
@@ -386,7 +387,7 @@ class MacroEditorController(QObject):
         try:
             prepared = self._manager().load_macro(load_file_path)
             document = MacroEditorBridge.from_json_model(prepared.model)
-        except (MacroJsonLoadError, ValueError, TypeError) as error:
+        except (MacroJsonLoadError, ValueError, TypeError, ExecutionStopped) as error:
             self._io_error(error)
             return False
         self.session = MacroEditorSession(
@@ -432,7 +433,7 @@ class MacroEditorController(QObject):
             self.window.diagnostics.set_result(error.validation)
             self.window.update_status(self.session)
             return False
-        except MacroJsonSaveError as error:
+        except (MacroJsonSaveError, ExecutionStopped) as error:
             self._io_error(error)
             return False
         self.session.save_file_path = destination

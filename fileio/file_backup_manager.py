@@ -56,7 +56,8 @@ class FileBackupManager:
     def _backup_folder_for_file(self, load_file_path: Path) -> Path:
         """指定ファイル専用の保存フォルダーを求める。"""
         resolved_path = load_file_path.resolve()
-        path_hash = hashlib.sha1(str(resolved_path).encode("utf-8")).hexdigest()[:12]
+        # Stable legacy folder identifier only; never an integrity/security hash.
+        path_hash = hashlib.sha1(str(resolved_path).encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
         safe_name = _safe_path_part(resolved_path.stem) or "file"
         return self.backup_root / f"{safe_name}-{path_hash}"
 

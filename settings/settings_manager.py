@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from editor.syntax_colors import normalize_syntax_profiles
+from fileio.bounded_json import read_json
 from links.classifier import SiteDomainPolicy
 
 
@@ -79,19 +82,22 @@ class SettingsManager:
     def __init__(self, settings_path: Path) -> None:
         """設定ファイルの保存先を指定する。"""
         self.settings_path = settings_path
+        self._load_rejected = False
+        self.rejected_settings_backup: Path | None = None
 
     def load(self) -> EditorSettings:
         """保存された設定を読み込み、欠けている項目には既定値を使う。"""
+        self._load_rejected = False
         if not self.settings_path.exists():
             return EditorSettings()
 
         try:
-            load_data: dict[str, Any] = json.loads(
-                self.settings_path.read_text(encoding="utf-8")
-            )
+            load_data: dict[str, Any] = read_json(self.settings_path)
         except (OSError, ValueError, RecursionError):
+            self._load_rejected = True
             return EditorSettings()
         if not isinstance(load_data, dict):
+            self._load_rejected = True
             return EditorSettings()
 
         link_domains, link_error = _link_domains(load_data)
@@ -329,6 +335,8 @@ class SettingsManager:
             "macro_editor_splitter_state": macro_editor_splitter_state,
         }
         self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        if self._load_rejected and self.settings_path.exists():
+            self._preserve_rejected_settings()
         with tempfile.NamedTemporaryFile(
             "w",
             encoding="utf-8",
@@ -340,6 +348,25 @@ class SettingsManager:
             temporary_file_path = Path(temporary_file.name)
 
         temporary_file_path.replace(self.settings_path)
+        self._load_rejected = False
+
+    def _preserve_rejected_settings(self) -> None:
+        """Keep rejected bytes before a fallback/default configuration is saved."""
+        backup_path: Path | None = None
+        try:
+            with self.settings_path.open("rb") as source, tempfile.NamedTemporaryFile(
+                "wb", dir=self.settings_path.parent, prefix=f"{self.settings_path.name}.rejected-",
+                suffix=".bak", delete=False,
+            ) as backup:
+                backup_path = Path(backup.name)
+                shutil.copyfileobj(source, backup, length=64 * 1024)
+                backup.flush()
+                os.fsync(backup.fileno())
+            self.rejected_settings_backup = backup_path
+        except OSError:
+            if backup_path is not None:
+                backup_path.unlink(missing_ok=True)
+            raise
 
 
 def _link_domains(load_data: dict[str, Any]) -> tuple[tuple[str, ...], str]:

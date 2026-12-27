@@ -1,16 +1,15 @@
 # pylint: disable=C0301
-# ruff: noqa: E501
 """挿入辞書からタグ定型文を読み込み、分類、検証、展開する。"""
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, Never
 
 from editor.edit_mode import javascript_reference
+from fileio.bounded_json import read_json
 from portable_runtime import bundled_base_dir
 
 SELECTION_PLACEHOLDER = "{selection}"
@@ -427,7 +426,7 @@ def _wordpress_category_key(label_key: str) -> str:
 
 def _load_snippets_from_json(load_file_path: Path, *, allow_literals: bool = False) -> tuple[TagSnippet, ...]:
     """JSONから定型文を読み込み、項目を検証する。"""
-    load_data = json.loads(load_file_path.read_text(encoding="utf-8"))
+    load_data = read_json(load_file_path)
     if not isinstance(load_data, list):
         raise TypeError(f"Dictionary must contain a list: {load_file_path}")
 
@@ -626,7 +625,7 @@ def _validate_translation_keys(
     }
     for language_code in ("ja", "en"):
         resource_path: Path = resources_path / f"app_text_{language_code}.json"
-        resource_data = json.loads(resource_path.read_text(encoding="utf-8"))
+        resource_data = read_json(resource_path)
         if not isinstance(resource_data, dict):
             raise TypeError(f"Translation resource must contain an object: {resource_path}")
         missing_keys: list[str] = sorted(key for key in required_keys if key not in resource_data)

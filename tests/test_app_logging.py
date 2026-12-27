@@ -9,6 +9,7 @@ import pytest
 
 import app_logging.app_logger as logger_module
 from app_logging import AppLogger
+from app_logging.log_types import LogOutput
 
 
 def _load_only_record(log_dir: Path) -> dict[str, object]:
@@ -92,3 +93,13 @@ def test_logger_survives_exception_that_cannot_be_rendered(tmp_path: Path) -> No
     assert context["exception_type"] == "BrokenException"
     assert context["exception_render_error"] == "RuntimeError"
     assert context["traceback"] == "unavailable"
+
+
+def test_url_secrets_are_redacted_in_file_and_console(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    logger = AppLogger(tmp_path, default_output=LogOutput.BOTH)
+    url = "https://user:password@example.com/private-token?api_key=sensitive-value#credential"
+    logger.exception(ValueError(url), f"Failed {url}", context={"nested": {url: [url]}})
+    serialized = json.dumps(_load_only_record(tmp_path)) + capsys.readouterr().err
+    for secret in ("user:", "password", "private-token", "api_key", "sensitive-value", "credential"):
+        assert secret not in serialized
+    assert "https://example.com/[redacted]" in serialized

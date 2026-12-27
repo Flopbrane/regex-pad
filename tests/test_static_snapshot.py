@@ -74,7 +74,7 @@ def test_snapshot_embeds_local_css_dependencies_and_keeps_native_details(
     assert "data:font/woff2;base64," in imported
     assert "<script" not in saved and "onclick" not in saved and "preload" not in saved
     assert "<details><summary>Open</summary>Body &amp; text<br></details>" in saved
-    assert "https://example.invalid/external.png" in saved
+    assert "https://example.invalid/external.png" not in saved
     assert "color:red" in saved and origin not in saved
     assert requests.count("/image.svg") == 1
     assert len(requests) == 4
@@ -129,11 +129,11 @@ def test_snapshot_csp_precedes_source_markup_and_blocks_active_features(tmp_path
     write_snapshot(html, "http://127.0.0.1:1234/", path, {}, threading.Event())
     output = path.read_text(encoding="utf-8")
     assert output.startswith('<!doctype html><meta http-equiv="Content-Security-Policy"')
-    assert output.index('Content-Security-Policy') < output.index('<iframe')
+    assert '<iframe' not in output and '<object' not in output and '<form' not in output
     for directive in ('default-src', 'script-src', 'object-src', 'frame-src', 'connect-src', 'base-uri', 'form-action'):
         assert f"{directive} &#x27;none&#x27;" in output
-    assert 'https://example.invalid/image.png' in output
-    assert 'https://example.invalid/external.css' in output
+    assert 'https://example.invalid/image.png' not in output
+    assert 'https://example.invalid/external.css' not in output
     assert 'img-src data:' in output
     assert 'font-src data:' in output
     assert 'style-src &#x27;unsafe-inline&#x27; data:' in output

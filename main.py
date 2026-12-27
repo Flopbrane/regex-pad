@@ -23,6 +23,13 @@ from html import escape, unescape
 from pathlib import Path
 from re import error as RegexError
 
+# The frozen worker must exit into its small entry point before importing Qt
+# or constructing any application-level UI resources.
+if __name__ == "__main__" and sys.argv[1:] == ["--isolated-worker"]:
+    from search.safe_worker import main as worker_main
+
+    raise SystemExit(worker_main())
+
 from portable_runtime import app_base_dir, bundled_base_dir, configure_portable_runtime
 
 configure_portable_runtime()
@@ -77,6 +84,8 @@ from dialogs.delimited_table_dialog import DelimitedTableDialog
 from dialogs.dictionary_editor_dialog import DictionaryEditorDialog
 from dialogs.find_replace_dialog import FindReplaceDialog
 from dialogs.grammar_check_dialog import GrammarCheckDialog
+from dialogs.operation_guard import DocumentOperationGuard
+from search.isolated_execution import ACTIVE_GUARD, ExecutionStopped
 from dialogs.heading_outline_dock import HeadingOutlineDock
 from dialogs.heading_trace_dialog import HeadingTraceDialog
 from dialogs.inline_color_dialog import InlineColorDialog
@@ -314,7 +323,9 @@ class MainWindow(QMainWindow):
         self.file_backup_manager = FileBackupManager(
             self._file_backup_folder_for_folder(settings.backup_folder)
         )
-        self.search_engine = SearchEngine()
+        self.search_engine = SearchEngine(operation_guard=lambda: DocumentOperationGuard(
+            self, self.editor, self.translator, current_editor=lambda: self.editor,
+        ))
         self.auto_save_timer = QTimer(self)
         self.auto_save_timer.timeout.connect(self._save_unsaved_backup_snapshot)
         self.current_save_file_path: Path | None = None
@@ -724,6 +735,11 @@ class MainWindow(QMainWindow):
         self.stop_wordpress_preview_action = QAction(self)
         self.stop_wordpress_preview_action.setEnabled(False)
         self.stop_wordpress_preview_action.triggered.connect(self.stop_wordpress_preview)
+        self.preview_external_assets_action = QAction(self)
+        self.preview_external_links_action = QAction(self)
+        for action in (self.preview_external_assets_action, self.preview_external_links_action):
+            action.setCheckable(True)
+            action.toggled.connect(self._change_wordpress_external_access)
 
         self.word_wrap_action = QAction(self)
         self.word_wrap_action.setCheckable(True)
@@ -919,6 +935,9 @@ class MainWindow(QMainWindow):
         self.view_menu.addSeparator()
         self.view_menu.addAction(self.wordpress_preview_action)
         self.view_menu.addAction(self.wordpress_theme_preview_action)
+        self.preview_external_menu = self.view_menu.addMenu("")
+        self.preview_external_menu.addAction(self.preview_external_assets_action)
+        self.preview_external_menu.addAction(self.preview_external_links_action)
         self.view_menu.addAction(self.markdown_viewer_action)
         self.view_menu.addAction(self.stop_wordpress_preview_action)
         menu_bar.addMenu(self.view_menu)
@@ -1763,6 +1782,11 @@ class MainWindow(QMainWindow):
             self.markdown_viewer_dialog.refresh_button.setText(self.translator.text("markdown_viewer.refresh"))
         self.wordpress_theme_preview_action.setText(self.translator.text("action.wordpress_theme_preview"))
         self.stop_wordpress_preview_action.setText(self.translator.text("action.stop_wordpress_preview"))
+        self.preview_external_menu.setTitle(self.translator.text("wordpress_preview.external_menu"))
+        self.preview_external_assets_action.setText(self.translator.text("wordpress_preview.external_assets"))
+        self.preview_external_links_action.setText(self.translator.text("wordpress_preview.external_links"))
+        for action in (self.preview_external_assets_action, self.preview_external_links_action):
+            action.setToolTip(self.translator.text("wordpress_preview.external_help"))
         self.word_wrap_action.setText(self.translator.text("action.word_wrap"))
         self.line_numbers_action.setText(self.translator.text("action.line_numbers"))
         self.ruler_action.setText(self.translator.text("options.item.ruler"))
@@ -2724,6 +2748,8 @@ class MainWindow(QMainWindow):
                 bundled_base_dir() / "resources" / "wordpress_preview" / "bridge.mjs",
                 self,
                 mode="simple",
+                allow_external_assets=self.preview_external_assets_action.isChecked(),
+                allow_external_links=self.preview_external_links_action.isChecked(),
             )
             preview.progress.connect(self._wordpress_preview_progress)
             preview.failed.connect(self._wordpress_preview_failed)
@@ -2743,6 +2769,8 @@ class MainWindow(QMainWindow):
                 default_runtime_root(),
                 bundled_base_dir() / "resources/wordpress_preview/bridge.mjs",
                 self, mode="theme",
+                allow_external_assets=self.preview_external_assets_action.isChecked(),
+                allow_external_links=self.preview_external_links_action.isChecked(),
             )
             preview.progress.connect(self._wordpress_preview_progress)
             preview.failed.connect(self._wordpress_preview_failed)
@@ -2757,6 +2785,14 @@ class MainWindow(QMainWindow):
         title = self.current_save_file_path.stem if self.current_save_file_path else self.translator.text("wordpress_preview.title")
         self.stop_wordpress_preview_action.setEnabled(True)
         self.wordpress_theme_preview.show_preview(title, source_text)
+
+    def _change_wordpress_external_access(self, _enabled: bool) -> None:
+        """Apply explicit per-window permissions without changing source/settings."""
+        self.stop_wordpress_preview()
+        for preview in (self.wordpress_preview, self.wordpress_theme_preview):
+            if preview is not None:
+                preview.set_external_access(assets=self.preview_external_assets_action.isChecked(),
+                                            links=self.preview_external_links_action.isChecked())
 
     def _update_wordpress_stop_action(self, _running: bool) -> None:
         """プレビューの状態に合わせて停止アクションを更新する。"""
@@ -3416,6 +3452,9 @@ class MainWindow(QMainWindow):
         text = self.editor.toPlainText()
         selection_start = self.editor.cursor_position_to_text_position(cursor.selectionStart())
         selection_end = self.editor.cursor_position_to_text_position(cursor.selectionEnd())
+        guard_token = ACTIVE_GUARD.set(lambda: DocumentOperationGuard(
+            self, self.editor, self.translator, current_editor=lambda: self.editor,
+        ))
         try:
             replacement = operation(text, selection_start, selection_end)
         except ParagraphSplitError as error:
@@ -3425,6 +3464,8 @@ class MainWindow(QMainWindow):
                 self.translator.text(error.message_key, **error.values),
             )
             return
+        finally:
+            ACTIVE_GUARD.reset(guard_token)
 
         edit_cursor = self.editor.textCursor()
         edit_cursor.beginEditBlock()
@@ -4884,7 +4925,7 @@ class MainWindow(QMainWindow):
                 options,
             )
         except RegexError as error:
-            self._set_search_error(self.translator.text("search.invalid_regex", error=error))
+            self._set_search_error(self._search_exception_text(error))
             return
 
         if match is None:
@@ -4928,7 +4969,7 @@ class MainWindow(QMainWindow):
             )
         except RegexError as error:
             self._set_search_error(
-                self.translator.text("search.invalid_regex", error=error)
+                self._search_exception_text(error)
             )
             return
 
@@ -4985,13 +5026,18 @@ class MainWindow(QMainWindow):
             )
             result = self.search_engine.replace_match(target_text, scoped_match, replace_text, search_text, options)
         except RegexError as error:
-            self._set_search_error(self.translator.text("search.invalid_regex", error=error))
+            self._set_search_error(self._search_exception_text(error))
             return
 
         if result.count == 0:
-            if options.exclusion_text and scoped_match in self.search_engine.find_all(
-                target_text, search_text, replace(options, exclusion_text=""),
-            ):
+            try:
+                excluded_current = options.exclusion_text and scoped_match in self.search_engine.find_all(
+                    target_text, search_text, replace(options, exclusion_text=""),
+                )
+            except RegexError as error:
+                self._set_search_error(self._search_exception_text(error))
+                return
+            if excluded_current:
                 self._set_search_error(self.translator.text("search.no_current_match"))
             else:
                 self.find_next(search_text, options)
@@ -5061,7 +5107,7 @@ class MainWindow(QMainWindow):
                 options,
             )
         except RegexError as error:
-            self._set_search_error(self.translator.text("search.invalid_regex", error=error))
+            self._set_search_error(self._search_exception_text(error))
             return
 
         if result.count == 0:
@@ -5174,7 +5220,7 @@ class MainWindow(QMainWindow):
             replacement_count = len(replacements)
         except RegexError as error:
             self._set_search_error(
-                self.translator.text("search.invalid_regex", error=error)
+                self._search_exception_text(error)
             )
             return
 
@@ -5477,7 +5523,7 @@ class MainWindow(QMainWindow):
                 scope_offset,
             )
         except RegexError as error:
-            self._set_search_error(self.translator.text("search.invalid_regex", error=error))
+            self._set_search_error(self._search_exception_text(error))
             return
 
         summary = self._replacement_preview_summary(len(matches), len(rows))
@@ -5805,6 +5851,10 @@ class MainWindow(QMainWindow):
         cursor = self.editor.textCursor()
         cursor.setPosition(self.editor.text_position_to_cursor_position(position))
         self.editor.setTextCursor(cursor)
+
+    def _search_exception_text(self, error: RegexError) -> str:
+        key = "search.operation_stopped" if isinstance(error, ExecutionStopped) else "search.invalid_regex"
+        return self.translator.text(key, error=error)
 
     def _set_search_error(self, message: str, *, clear_results: bool = True) -> None:
         """指定された検索エラーを検索・置換ダイアログとステータスバーに表示する。"""

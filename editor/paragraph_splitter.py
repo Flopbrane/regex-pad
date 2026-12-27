@@ -15,6 +15,7 @@ from editor.paragraph_insert_rules import (
     TextReplacementRule,
     load_paragraph_insert_rule_book,
 )
+from search.isolated_execution import isolated_dictionary
 from search.search_engine import SearchEngine, SearchOptions
 
 INSERT_SPACER_KEY = "insert_spacer"
@@ -84,6 +85,7 @@ class _PreparedInsertion:
     rule: ParagraphInsertRule
 
 
+@isolated_dictionary
 def find_current_paragraph_block(
     text: str,
     cursor_pos: int,
@@ -95,6 +97,7 @@ def find_current_paragraph_block(
     return block
 
 
+@isolated_dictionary
 def lint_paragraph_insertion(
     text: str,
     selection_start: int,
@@ -117,6 +120,7 @@ def lint_paragraph_insertion(
     return ParagraphInsertLintResult(True)
 
 
+@isolated_dictionary
 def build_paragraph_block(
     content: str,
     dictionaries_path: Path | None = None,
@@ -125,6 +129,7 @@ def build_paragraph_block(
     return _build_paragraph_block(content, _load_rule_book(dictionaries_path))
 
 
+@isolated_dictionary
 def build_spacer_block(
     height: int = 32,
     dictionaries_path: Path | None = None,
@@ -135,6 +140,7 @@ def build_spacer_block(
     return _render_operation(rule, "", {"height": str(height)}).text
 
 
+@isolated_dictionary
 def build_html_code_block(
     content: str = "",
     dictionaries_path: Path | None = None,
@@ -146,6 +152,7 @@ def build_html_code_block(
     return _render_operation(rule, transformed).text
 
 
+@isolated_dictionary
 def build_decorated_block(
     content: str = "",
     dictionaries_path: Path | None = None,
@@ -157,6 +164,7 @@ def build_decorated_block(
     return _render_operation(rule, transformed).text
 
 
+@isolated_dictionary
 def split_paragraph_insert_spacer(
     text: str,
     cursor_pos: int,
@@ -172,6 +180,7 @@ def split_paragraph_insert_spacer(
     )
 
 
+@isolated_dictionary
 def split_paragraph_insert_html(
     text: str,
     cursor_pos: int,
@@ -187,6 +196,7 @@ def split_paragraph_insert_html(
     )
 
 
+@isolated_dictionary
 def wrap_selection_as_code_block(
     text: str,
     selection_start: int,
@@ -203,6 +213,7 @@ def wrap_selection_as_code_block(
     )
 
 
+@isolated_dictionary
 def wrap_selection_as_decorated_block(
     text: str,
     selection_start: int,

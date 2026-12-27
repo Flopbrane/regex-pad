@@ -15,6 +15,7 @@ from editor.tag_insert import (
     javascript_snippet_group,
     tag_snippet_groups,
 )
+from fileio.bounded_json import bounded_json_loads, read_json
 from portable_runtime import app_base_dir, bundled_base_dir
 from search.css_lint import CSS_REFERENCE_EXTENSION, extend_css_reference
 
@@ -49,8 +50,8 @@ class DictionaryEditService:
         if not load_file_path.is_file():
             load_file_path = self.bundled_folder / name
         try:
-            return json.loads(load_file_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            return read_json(load_file_path)
+        except (OSError, UnicodeError, ValueError) as error:
             raise DictionaryEditError(f"Cannot read {load_file_path}: {error}") from error
 
     def validate(self, name: str, data: object) -> None:
@@ -61,6 +62,7 @@ class DictionaryEditService:
         if name == "paragraph_insert_dict.json" and not isinstance(data, dict):
             raise DictionaryEditError("Paragraph dictionary root must be an object.")
         try:
+            bounded_json_loads(json.dumps(data, ensure_ascii=False))
             if name == CSS_INSERT_DICTIONARY:
                 parse_css_insert_snippets(data)
                 return

@@ -1,6 +1,6 @@
 RegexPad - Quick User Guide
 Ver.1.14.2
-Documentation updated: 2026-12-26
+Documentation updated: 2026-12-27
 Prepared for the next EXE build. EXE acceptance and publication are pending.
 
 1. START AND SAVE
@@ -25,9 +25,10 @@ labels or controls for short explanations; numeric fields list accepted units.
 This remains a quick preview, not full browser layout.
 In the Markdown insertion submenu, @@@ markers appear first, above Text.
 Ctrl+Alt+P opens the simple WordPress preview; Ctrl+Alt+Shift+P opens the theme
-preview. Request a new preview after editing. Static snapshots restrict active
-content and external assets; some material will be absent. Theme/live preview
-and manual link navigation have separate behavior. Check a real WordPress site
+preview. Request a new preview after editing. Both modes restrict active content,
+external assets and HTTP(S) navigation. View > Preview external access permits
+assets and links separately for this window. Scripts and forms stay blocked.
+Changing permission stops work; close and regenerate old static pages. Check a real WordPress site
 before publishing. A lightweight bundle may download missing preview components
 only after an explicit preview request.
 

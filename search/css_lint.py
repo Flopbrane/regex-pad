@@ -2,13 +2,14 @@
 """CSSに対する構文チェックを行うモジュール。"""
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+from fileio.bounded_json import read_json
 
 CSS_REFERENCE_PATH: Path = (
     Path(__file__).resolve().parent.parent
@@ -54,7 +55,7 @@ class CssLintIssue:
 @lru_cache(maxsize=1)
 def _load_css_reference() -> dict[str, Any]:
     """CSSの標準仕様を参照するためのJSONデータを読み込む。"""
-    load_data: Any = json.loads(CSS_REFERENCE_PATH.read_text(encoding="utf-8"))
+    load_data: Any = read_json(CSS_REFERENCE_PATH)
     if not isinstance(load_data, dict):
         raise TypeError("CSS reference root must be an object")
     return load_data
@@ -94,7 +95,7 @@ def load_css_reference_extension(user_folder: Path | None) -> dict[str, Any] | N
     load_file_path = user_folder / CSS_REFERENCE_EXTENSION
     if not load_file_path.is_file():
         return None
-    return extend_css_reference(json.loads(load_file_path.read_text(encoding="utf-8")))
+    return extend_css_reference(read_json(load_file_path))
 
 
 def lint_inline_style(
@@ -107,7 +108,7 @@ def lint_inline_style(
 
     try:
         reference = _load_css_reference() if css_reference is None else css_reference
-    except (OSError, json.JSONDecodeError, TypeError) as error:
+    except (OSError, ValueError, TypeError) as error:
         return [
             CssLintIssue(
                 "error",
@@ -151,7 +152,7 @@ def lint_stylesheet(css_text: str, *, css_reference: dict[str, Any] | None = Non
 
     try:
         reference = _load_css_reference() if css_reference is None else css_reference
-    except (OSError, json.JSONDecodeError, TypeError) as error:
+    except (OSError, ValueError, TypeError) as error:
         return [
             CssLintIssue(
                 "error",

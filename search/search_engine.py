@@ -7,6 +7,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, replace
 from re import Match, Pattern
 
+from search.isolated_execution import GuardFactory, isolated_search
 from unicode_normalize import NormalizationForm, normalize_matched_text
 
 
@@ -50,6 +51,10 @@ class SearchAnalysis:
 
 class SearchEngine:
     """検索・置換のためのエンジン。"""
+    def __init__(self, operation_guard: GuardFactory | None = None) -> None:
+        self.operation_guard = operation_guard
+
+    @isolated_search
     def analyze_matches(
         self, source_text: str, search_text: str, options: SearchOptions,
     ) -> SearchAnalysis:
@@ -69,6 +74,7 @@ class SearchEngine:
                     excluded += 1
         return SearchAnalysis(matches, excluded, zero_width)
 
+    @isolated_search
     def validate_replacement(
         self, search_text: str, replace_text: str, options: SearchOptions,
     ) -> None:
@@ -78,6 +84,7 @@ class SearchEngine:
             pattern: Pattern[str] = self._compile_pattern(search_text, options)
             self._validate_replacement_template(pattern, self._replacement_text_for_options(replace_text, options))
 
+    @isolated_search
     def find_all(
         self,
         source_text: str,
@@ -103,6 +110,7 @@ class SearchEngine:
                 break
         return matches
 
+    @isolated_search
     def find_exclusion_matches(
         self,
         source_text: str,
@@ -125,6 +133,7 @@ class SearchEngine:
             return matches[:max_matches]
         return matches
 
+    @isolated_search
     def find_next(
         self,
         source_text: str,
@@ -153,6 +162,7 @@ class SearchEngine:
             return None
         return SearchMatch(match.start(), match.end(), match.group(0))
 
+    @isolated_search
     def find_previous(
         self,
         source_text: str,
@@ -188,6 +198,7 @@ class SearchEngine:
             return None
         return SearchMatch(match.start(), match.end(), match.group(0))
 
+    @isolated_search
     def replace_all(
         self,
         source_text: str,
@@ -234,6 +245,7 @@ class SearchEngine:
         replaced_text, count = pattern.subn(replacement_text, source_text)
         return ReplaceResult(replaced_text, count)
 
+    @isolated_search
     def replace_match(
         self,
         source_text: str,
@@ -258,6 +270,7 @@ class SearchEngine:
             1,
         )
 
+    @isolated_search
     def expand_replacements(
         self, source_text: str, matches: list[SearchMatch], search_text: str,
         replace_text: str, options: SearchOptions,
@@ -280,6 +293,7 @@ class SearchEngine:
             result.append((target, self._replacement_for_match(match, replacement_text, options)))
         return result
 
+    @isolated_search
     def preview_replacement(
         self,
         match_text: str,

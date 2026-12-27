@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fileio.bounded_json import read_json_text
 from macro.json_data_model import MacroJsonData
 from macro.json_paths import default_macro_folder, resolve_macro_file_path
 from macro.macro_parser import MacroParser
@@ -27,7 +28,7 @@ class MacroJsonLoader:
                 load_file_path,
                 self.macro_folder,
             )
-            load_text: str = resolved_load_file_path.read_text(encoding="utf-8")
+            load_text = read_json_text(resolved_load_file_path)
             return MacroParser.parse(load_text)
         except (
             MacroJsonLoadError,

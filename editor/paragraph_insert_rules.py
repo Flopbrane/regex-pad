@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from string import Formatter
 from typing import Any
+
+from fileio.bounded_json import read_json
+from search.isolated_execution import MAX_PATTERN_CHARS, isolated_dictionary
 
 PARAGRAPH_INSERT_DICTIONARY_FILE_NAME = "paragraph_insert_dict.json"
 DEFAULT_DICTIONARIES_PATH = Path(__file__).resolve().parent.parent / "dictionaries"
@@ -125,14 +127,15 @@ def paragraph_insert_dictionary_path(
     return DEFAULT_DICTIONARIES_PATH / PARAGRAPH_INSERT_DICTIONARY_FILE_NAME
 
 
+@isolated_dictionary
 def load_paragraph_insert_rule_book(
     dictionaries_path: Path | None = None,
 ) -> ParagraphInsertRuleBook:
     """段落挿入辞書を読み込み、使える形に検証する。"""
     load_file_path = paragraph_insert_dictionary_path(dictionaries_path)
     try:
-        load_data = json.loads(load_file_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        load_data = read_json(load_file_path)
+    except (OSError, UnicodeError, ValueError) as error:
         raise ParagraphInsertDictionaryError(
             f"cannot read {load_file_path}: {error}"
         ) from error
@@ -397,6 +400,8 @@ def _operation_rule(
 
 def _validate_pattern(pattern: str, field: str, load_file_path: Path) -> None:
     """指定された正規表現が使えることを確認する。"""
+    if len(pattern) > MAX_PATTERN_CHARS:
+        raise ParagraphInsertDictionaryError(f"Pattern exceeds 65536 characters: {field}")
     try:
         re.compile(pattern, re.IGNORECASE | re.MULTILINE)
     except re.error as error:

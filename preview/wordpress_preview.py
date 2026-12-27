@@ -14,6 +14,7 @@ from PySide6.QtGui import QDesktopServices
 
 from app_logging import LogLevel, get_logger
 from portable_runtime import app_base_dir, bundled_base_dir
+from preview.html_policy import MAX_HTML_BYTES
 from preview.static_snapshot import SnapshotCancelled, write_snapshot
 from preview.wordpress_runtime import (
     PreparationCancelled,
@@ -74,20 +75,24 @@ class RuntimePreparation(QThread):
 
 class SnapshotExport(QThread):
     """WordPressの静的プレビューを書き出すワーカー。"""
-    def __init__(self, html: str, url: str, save_file_path: Path, metadata: dict[str, object], parent: QObject) -> None:
+    def __init__(self, html: str, url: str, save_file_path: Path, metadata: dict[str, object], parent: QObject,
+                 *, allow_external_assets: bool = False, allow_external_links: bool = False) -> None:
         """書き出しの入力、出力先と中止条件を設定する。"""
         super().__init__(parent)
         self.html = html
         self.url = url
         self.save_file_path = save_file_path
         self.metadata = metadata
+        self.allow_external_assets = allow_external_assets
+        self.allow_external_links = allow_external_links
         self.cancel = threading.Event()
         self.error = ""
 
     def run(self) -> None:
         """静的プレビューを書き出し、結果を通知する。"""
         try:
-            write_snapshot(self.html, self.url, self.save_file_path, self.metadata, self.cancel)
+            write_snapshot(self.html, self.url, self.save_file_path, self.metadata, self.cancel,
+                           allow_external_assets=self.allow_external_assets, allow_external_links=self.allow_external_links)
         except SnapshotCancelled:
             pass
         except Exception as error:  # noqa: BLE001 - report errors across the Qt thread boundary.
@@ -116,10 +121,13 @@ class WordPressPreview(QObject):
     def __init__(
         self, runtime_root: Path, bridge_path: Path, parent: QObject | None = None,
         *, mode: Literal["simple", "theme"] = "theme", output_root: Path | None = None,
+        allow_external_assets: bool = False, allow_external_links: bool = False,
     ) -> None:
         """プレビューの状態と関連するプロセスの参照を初期化する。"""
         super().__init__(parent)
         self.mode = mode
+        self.allow_external_assets = allow_external_assets
+        self.allow_external_links = allow_external_links
         self.output_root = (output_root or app_base_dir() / "Temp/WordPressPreview").resolve()
         self.running = False
         self.state = "stopped"
@@ -156,6 +164,9 @@ class WordPressPreview(QObject):
     def show_preview(self, title: str, source_text: str) -> None:
         # Every request sends the current source to WordPress. No article HTML cache.
         """指定の原稿をプレビューする。"""
+        if len(source_text.encode("utf-8")) > MAX_HTML_BYTES or len(title.encode("utf-8")) > 64 * 1024:
+            self._fail("Preview input exceeds the supported size limit")
+            return
         if self._stop_pending:
             self._after_stop = (title, source_text)
             return
@@ -169,6 +180,13 @@ class WordPressPreview(QObject):
         self.running = True
         self.running_changed.emit(True)
         self._ensure_started()
+
+    def set_external_access(self, *, assets: bool, links: bool) -> None:
+        """Cancel old work before applying a different policy to future output."""
+        if (assets, links) == (self.allow_external_assets, self.allow_external_links):
+            return
+        self.stop()
+        self.allow_external_assets, self.allow_external_links = assets, links
 
     def warm_up(self) -> None:
         """原稿送信やダウンロードをせず、準備済みのWordPressを起動する。"""
@@ -239,7 +257,12 @@ class WordPressPreview(QObject):
         self._report_progress("boot")
         self.process.setWorkingDirectory(str(self.runtime_root))
         theme = "regexpad-preview" if self.mode == "simple" else "twentytwentyfive"
-        self.process.start(node_path, [str(self.bridge_path), str(self.runtime_root), theme, str(self.output_root / "boot")])
+        arguments = [str(self.bridge_path), str(self.runtime_root), theme, str(self.output_root / "boot")]
+        if self.allow_external_assets:
+            arguments.append("--allow-external-assets")
+        if self.allow_external_links:
+            arguments.append("--allow-external-links")
+        self.process.start(node_path, arguments)
 
     def _send_pending(self) -> None:
         """保留していた原稿をブリッジに送る。"""
@@ -255,7 +278,14 @@ class WordPressPreview(QObject):
 
     def _read_output(self) -> None:
         """ブリッジの標準出力を読み取って通知を処理する。"""
-        self.buffer += bytes(self.process.readAllStandardOutput().data())
+        incoming = bytes(self.process.readAllStandardOutput().data())
+        if len(self.buffer) + len(incoming) > 16 * 1024 * 1024:
+            self._fail("Preview response exceeds the supported size limit")
+            self.buffer = b""
+            self.stop()
+            self._set_state("failed")
+            return
+        self.buffer += incoming
         while b"\n" in self.buffer:
             line, self.buffer = self.buffer.split(b"\n", 1)
             if line.startswith(PROTOCOL_PREFIX):
@@ -300,6 +330,8 @@ class WordPressPreview(QObject):
                     html = base64.b64decode(str(message.get("html", "")), validate=True).decode("utf-8")
                     if not html:
                         raise ValueError("WordPress returned an empty snapshot")
+                    if len(html.encode("utf-8")) > MAX_HTML_BYTES:
+                        raise ValueError("Preview HTML exceeds the size limit")
                 except ValueError as error:
                     get_logger().exception(
                         error,
@@ -311,7 +343,9 @@ class WordPressPreview(QObject):
                     return
                 self._report_progress("export")
                 save_file_path = self.output_root / f"snapshot-{uuid.uuid4().hex}.html"
-                exporter = SnapshotExport(html, url.toString(), save_file_path, {"wordpress": self.version}, self)
+                exporter = SnapshotExport(html, url.toString(), save_file_path, {"wordpress": self.version}, self,
+                                          allow_external_assets=self.allow_external_assets,
+                                          allow_external_links=self.allow_external_links)
                 self.exporter = exporter
                 self.export_sequence = self.sequence
                 exporter.finished.connect(self._snapshot_finished)

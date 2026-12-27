@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import cast
 
 import pytest
 from PySide6.QtCore import QEventLoop, QObject, QTimer, QUrl, Signal
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
+from PySide6.QtNetwork import (
+    QHostAddress,
+    QHostInfo,
+    QNetworkAccessManager,
+    QNetworkReply,
+    QNetworkRequest,
+)
 from PySide6.QtWidgets import QApplication
 
 from dialogs.link_checker import LinkChecker
@@ -20,6 +26,15 @@ from editor.text_editor import TextEditor
 from links.check_targets import HttpCheckResult, canonical_check_url, check_targets
 from links.classifier import SiteDomainPolicy
 from links.html_links import find_links
+from links.network_policy import (
+    MAX_CHECK_URLS,
+    MAX_RESPONSE_BYTES,
+    MAX_URL_LENGTH,
+    permitted_address,
+    pinned_target,
+)
+
+_NATIVE_LOOKUP = QHostInfo.lookupHost
 
 
 @pytest.fixture
@@ -32,6 +47,7 @@ def app() -> QApplication:
 class FakeReply(QObject):
     finished = Signal()
     metaDataChanged = Signal()
+    downloadProgress = Signal(int, int)
 
     def __init__(self) -> None:
         super().__init__()
@@ -54,6 +70,9 @@ class FakeReply(QObject):
 
     def setReadBufferSize(self, size: int) -> None:
         self.buffer_size = size
+
+    def rawHeaderPairs(self) -> list[tuple[bytes, bytes]]:
+        return []
 
     def abort(self) -> None:
         self.aborted = True
@@ -92,6 +111,18 @@ def fake_checker() -> tuple[LinkChecker, FakeNetwork, list[HttpCheckResult]]:
     results: list[HttpCheckResult] = []
     checker.result_ready.connect(results.append)
     return checker, network, results
+
+
+@pytest.fixture(autouse=True)
+def controlled_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests use a fixed public answer and never query an external resolver."""
+    def lookup(host: str, callback: Callable[[QHostInfo], None]) -> int:
+        info = QHostInfo()
+        info.setAddresses([QHostAddress("93.184.216.34")])
+        callback(info)
+        return -1
+
+    monkeypatch.setattr(QHostInfo, "lookupHost", lookup)
 
 
 @pytest.mark.parametrize(("href", "expected"), [
@@ -173,7 +204,9 @@ def test_redirect_chain_and_limit(app: QApplication) -> None:
     checker, network, results = fake_checker()
     checker.start(["https://example.com"], redirect_limit=1)
     network.replies[0].respond(301, "/new")
-    assert network.requests[1][1].url().toString() == "https://example.com/new"
+    assert network.requests[1][1].url().toString() == "https://93.184.216.34/new"
+    assert network.requests[1][1].rawHeader("Host").data() == b"example.com"
+    assert network.requests[1][1].peerVerifyName() == "example.com"
     network.replies[1].respond(302, "/further")
     assert results[0].outcome == "redirect_limit"
     assert results[0].redirects == ("https://example.com/new",)
@@ -184,7 +217,7 @@ def test_percent_encoded_redirect_is_not_decoded_into_invalid_whitespace(app: QA
     checker, network, results = fake_checker()
     checker.start(["https://example.com"])
     network.replies[0].respond(302, "/a%20b?value=%2F")
-    assert network.requests[1][1].url().toEncoded().data() == b"https://example.com/a%20b?value=%2F"
+    assert network.requests[1][1].url().toEncoded().data() == b"https://93.184.216.34/a%20b?value=%2F"
     network.replies[1].respond(200)
     assert results[0].outcome == "ok"
 
@@ -328,7 +361,7 @@ def run_real_check(checker: LinkChecker, urls: list[str], timeout_ms: int = 1000
     watchdog.timeout.connect(loop.quit)
     checker.finished.connect(loop.quit)
     watchdog.start(5000)
-    checker.start(urls, timeout_ms=timeout_ms)
+    checker.start(urls, timeout_ms=timeout_ms, allow_private_network=True)
     if checker.running:
         loop.exec()
     watchdog.stop()
@@ -367,3 +400,105 @@ def test_real_request_timeout_keeps_event_loop_responsive(
         heartbeat.stop()
     assert results[0].outcome == "timeout"
     assert ticks
+
+
+@pytest.mark.parametrize("address", [
+    "127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+    "0.0.0.0", "224.0.0.1", "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1",
+    "64:ff9b::7f00:1", "2002:7f00:1::", "2001::1", "fe80::1%3", "not-an-ip",
+])
+def test_default_policy_blocks_special_addresses(address: str) -> None:
+    assert not permitted_address(address)
+
+
+def test_dns_pinning_preserves_host_tls_name_path_and_query() -> None:
+    target = pinned_target("https://example.com:8443/a%2Fb?key=secret", ["93.184.216.34"])
+    assert target.network_url == "https://93.184.216.34:8443/a%2Fb?key=secret"
+    assert target.host_header == "example.com:8443" and target.peer_name == "example.com"
+
+
+def test_mixed_dns_answers_and_redirect_to_private_are_blocked(app: QApplication) -> None:
+    from links.network_policy import AddressBlocked
+    with pytest.raises(AddressBlocked):
+        pinned_target("https://example.com/", ["93.184.216.34", "127.0.0.1"])
+    checker, network, results = fake_checker()
+    checker.start(["https://example.com/"])
+    network.replies[0].respond(302, "https://127.0.0.1/private")
+    app.processEvents()
+    assert results[0].outcome == "address_blocked" and len(network.requests) == 1
+    assert not checker.running
+
+
+def test_loopback_is_blocked_without_explicit_permission(
+    app: QApplication, http_server: tuple[str, list[tuple[str, str]]],
+) -> None:
+    base, requests = http_server
+    checker = LinkChecker()
+    results: list[HttpCheckResult] = []
+    checker.result_ready.connect(results.append)
+    checker.start([base])
+    app.processEvents()
+    assert results[0].outcome == "address_blocked" and not requests and not checker.running
+
+
+def test_dns_callback_after_cancel_cannot_retarget_next_run(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    callbacks: list[Callable[[QHostInfo], None]] = []
+    monkeypatch.setattr(QHostInfo, "lookupHost", lambda host, callback: callbacks.append(callback) or -1)
+    checker, network, results = fake_checker()
+    checker.start(["https://first.example/"])
+    checker.cancel()
+    checker.start(["https://second.example/"])
+    info = QHostInfo()
+    info.setAddresses([QHostAddress("93.184.216.34")])
+    callbacks[0](info)
+    assert not network.requests
+    callbacks[1](info)
+    assert network.requests[0][1].rawHeader("Host") == b"second.example"
+    checker.cancel()
+    assert all(result.outcome == "cancelled" for result in results)
+
+
+def test_dns_and_entire_queue_have_deadlines(app: QApplication, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(QHostInfo, "lookupHost", lambda host, callback: -1)
+    checker, network, results = fake_checker()
+    checker.start(["https://one.example/", "https://two.example/"])
+    checker._timeout()
+    assert results[0].outcome == "timeout" and not network.requests
+    checker._total_timeout()
+    assert results[1].outcome == "total_timeout" and not checker.running
+
+
+@pytest.mark.parametrize("urls", [["https://example.com/"] * (MAX_CHECK_URLS + 1),
+                                  ["https://example.com/" + "a" * MAX_URL_LENGTH]])
+def test_input_limit_rejected_before_network(app: QApplication, urls: list[str]) -> None:
+    checker, network, _ = fake_checker()
+    with pytest.raises(ValueError, match="check_input_limit"):
+        checker.start(urls)
+    assert not checker.running and not network.requests
+
+
+def test_response_limit_aborts_and_total_deadline_cancels_queue(app: QApplication) -> None:
+    checker, network, results = fake_checker()
+    checker.start(["https://one.example/", "https://two.example/"])
+    network.replies[0].downloadProgress.emit(MAX_RESPONSE_BYTES + 1, -1)
+    assert results[0].outcome == "response_limit" and network.replies[0].aborted
+    checker._total_timeout()
+    assert results[1].outcome == "total_timeout" and network.replies[1].aborted
+
+
+def test_real_dns_lookup_for_localhost_requires_private_permission(
+    app: QApplication, monkeypatch: pytest.MonkeyPatch,
+    http_server: tuple[str, list[tuple[str, str]]],
+) -> None:
+    monkeypatch.setattr(QHostInfo, "lookupHost", _NATIVE_LOOKUP)
+    base, _ = http_server
+    checker, network, _ = fake_checker()
+    checker.start([base.replace("127.0.0.1", "localhost")], allow_private_network=True)
+    loop = QEventLoop()
+    QTimer.singleShot(1000, loop.quit)
+    loop.exec()
+    try:
+        assert len(network.requests) == 1
+        assert network.requests[0][1].rawHeader("Host").startsWith(b"localhost:")
+    finally:
+        checker.cancel()

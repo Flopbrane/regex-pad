@@ -1,5 +1,8 @@
 # RegexPad
 
+The December 27 source changes add private-network restrictions for link checks, bounded configuration JSON, staged runtime preparation, and pre-build security checks.
+Build checks hold packaging when required verification fails. These changes are not in the released EXE. [Checks and remaining limitations (Japanese)](docs/PREVIEW_GUIDE.md).
+
 Custom HTML tables now use content width, bold text, vertically centered cells
 and 5px vertical padding. Ruler labels stay at 9pt, and fixed-width wrapping
 accounts for document margins. See [details](docs_jp/TABLE_RULER.md).
@@ -268,8 +271,14 @@ Choose **View > Markdown Viewer** for a `.md` tab or a tab set to Markdown mode.
 Simple mode shows article content with WordPress core block CSS and inline
 styles, with about two full-width characters of padding at each side. Its
 exported pages remain viewable after WordPress stops. JavaScript and event
-handlers are omitted; use live mode when their behavior matters. Live mode uses
+handlers are omitted in both modes. Live mode uses
 the bundled theme and demo environment, without your production site's plugins.
+
+Both modes restrict external assets and HTTP(S) navigation by default. **View >
+Preview external access** permits resources and links separately for this window.
+Changing permission stops current preview work; close and recreate existing static
+pages. Scripts, active embeds and form submission remain blocked. See
+[preview guidance](docs/PREVIEW_GUIDE.md). These source changes require a new EXE build.
 
 **After editing, run Preview again.** Each invocation renders the current unsaved
 text. Refreshing an old browser page does not submit changes from the editor.
@@ -324,7 +333,7 @@ for direct-spec builds and optional real-engine checks.
 
 The build also copies `readme.txt`, `readme_jp.txt`, and the existing
 `LICENSE.txt` beside `regex-pad.exe`. Markdown READMEs, `docs/`, `docs_jp/`,
-`SCRIPT_STEPS.md`, `THIRD_PARTY_NOTICES.md`, and `LICENSES/` are included there
+`THIRD_PARTY_NOTICES.md`, and `LICENSES/` are included there
 to keep guides and licensing information together.
 The build does not create a ZIP; archive the complete output folder after
 checking it.
@@ -333,9 +342,8 @@ The source is split across `editor/`, `dialogs/`, `search/`, `fileio/`,
 `settings/`, and `preview/`. Dictionaries and UI resources live in
 `dictionaries/` and `resources/`.
 
-[Development record](SCRIPT_STEPS.md) records validation and acceptance boundaries.
-The record also covers the Gutenberg recovery observations that motivated
-the structural checks.
+[Preview and release guidance](docs/PREVIEW_GUIDE.md) describes the public operating policy.
+Detailed validation and diagnostic records are kept locally.
 
 ## Event-driven editing updates
 

@@ -6,6 +6,7 @@ from macro.json_data_model import MacroJsonData
 from macro.macro_normalizer import MacroNormalizer
 from macro.macro_validator import MacroValidator
 from macro.validation_types import MacroValidationResult
+from search.isolated_execution import isolated_preparation
 from search.search_engine import SearchOptions
 
 
@@ -40,6 +41,7 @@ class MacroPreparation:
 class MacroCompiler:
     """検証後にのみコンパイルされる、不変の実行定義を作成する。"""
     @staticmethod
+    @isolated_preparation
     def prepare(model: MacroJsonData) -> MacroPreparation:
         """マクロの準備状態を作成する。"""
         normalized: MacroJsonData = MacroNormalizer.normalize(model)
