@@ -1,5 +1,11 @@
 # RegexPad User Guide
 
+Read-only partial viewing (source version): at 2 MiB and above, choose Open partial view, Open entire file for editing, or Cancel (the default). Full loading still asks for additional confirmation at 10 MiB and refuses files over 64 MiB. Partial viewing also supports files over 64 MiB. Size alone does not determine whether a file is malicious.
+
+The separate read-only window shows up to 32,768 characters per page, including files consisting of one very long line. Use Previous/Next or a page number; the status shows original line/column and character positions. Wrap display adds visual line breaks only. Copy original page text copies decoded text without adding display line breaks (file metadata such as the BOM is excluded). This window does not save over the source, run syntax checks, replace the entire document, or execute HTML.
+
+Input is read in 4 KiB chunks with decoding state preserved. Distant pages may require rescanning; progress and Cancel read are available. At most 128 navigation checkpoints are kept. A change in file identity, size or modification time stops viewing; use Reload from start explicitly. Closing during a read cancels the task before disposal. This is not a proof of whole-file safety. Physical GUI, 8GB hardware and packaged EXE acceptance remain separate.
+
 Large-document protection (source version): opening, reloading and restoring saved-document text backups asks for confirmation at 10 MiB and above, and refuses files over 64 MiB (1 MiB = 1,048,576 bytes). No is the default. Cancellation or refusal preserves the current text and edit history. Size is checked again after approval, and files that grow past the unapproved threshold are refused. Small ordinary documents get no extra prompt. Unsaved-session JSON restoration retains its separate existing protections.
 
 A Python MemoryError during input cancels the read with a warning. Direct inputs with font extensions (ttf/otf/ttc/otc/woff/woff2/fon/fnt) are refused as text documents. This is not font validation or a guarantee against native Qt crashes or OS vulnerabilities. Font-family text in manuscripts and normal font settings remain unchanged.

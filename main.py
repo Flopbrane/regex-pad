@@ -99,6 +99,7 @@ from dialogs.macro_execution_controller import MacroExecutionController
 from dialogs.markdown_viewer_dialog import MarkdownViewerDialog
 from dialogs.marker_repair_dialog import MarkerRepairDialog
 from dialogs.options_dialog import OptionsDialog
+from dialogs.partial_file_dialog import PartialFileDialog, choose_file_mode
 from dialogs.regex_help_dialog import RegexHelpDialog
 from dialogs.schema_reference_dialog import SchemaReferenceDialog
 from dialogs.shortcut_settings_dialog import (
@@ -480,6 +481,11 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:  # pylint: disable=invalid-name
         """閉じる前に追跡ウインドウの文書共有を解除する。"""
+        for partial_view in tuple(getattr(self, "_partial_file_dialogs", ())):
+            if not partial_view.close():
+                self._close_after_partial_stop = True
+                event.ignore()
+                return
         if self.heading_trace_dialog is not None:
             self.heading_trace_dialog.close()
             self.heading_trace_dialog = None
@@ -4176,9 +4182,29 @@ class MainWindow(QMainWindow):
         if discard_initial_tab and self.tab_widget.count() > 1:
             self._remove_tab(0)
 
+    def _partial_view_finished(self, dialog: PartialFileDialog) -> None:
+        self._partial_file_dialogs.discard(dialog)
+        if getattr(self, "_close_after_partial_stop", False):
+            self._close_after_partial_stop = False
+            # Retry the user's close only after the worker's finished event.
+            QTimer.singleShot(0, self.close)
+
     def _read_document_file(self, load_file_path: Path, encoding: str) -> str | None:
         """Approve input before reading; refusal never changes an editor."""
         try:
+            source_size = read_policy.inspect_text_source(load_file_path).st_size
+            if source_size >= read_policy.PARTIAL_VIEW_BYTES:
+                mode = choose_file_mode(self, self.translator, load_file_path, source_size)
+                if mode == "cancel":
+                    return None
+                if mode == "partial":
+                    if not hasattr(self, "_partial_file_dialogs"):
+                        self._partial_file_dialogs: set[PartialFileDialog] = set()
+                    dialog = PartialFileDialog(load_file_path, encoding, self.translator, self)
+                    self._partial_file_dialogs.add(dialog)
+                    dialog.finished.connect(lambda _result: self._partial_view_finished(dialog))
+                    dialog.show()
+                    return None
             size = read_policy.inspect_text_file(load_file_path)
             maximum = read_policy.WARN_TEXT_FILE_BYTES - 1
             if size >= read_policy.WARN_TEXT_FILE_BYTES:
