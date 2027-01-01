@@ -88,6 +88,8 @@ SECURITY.md
 benchmark_minimum_profile.py
 build312.ps1
 build314.ps1
+requirements_314_backup.txt
+
 
 # Temporary files
 /Temp/WordPressPreview/

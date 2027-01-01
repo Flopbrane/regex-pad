@@ -29,6 +29,7 @@ class EditorSettings:
     ruler_width_mode: str = "half"
     startup_restore_enabled: bool = True
     show_full_path_in_title: bool = True
+    default_open_folder: str = ""
     inline_color_preview_enabled: bool = False
     language_code: str = "ja"
     default_encoding: str = "utf-8"
@@ -137,6 +138,7 @@ class SettingsManager:
                 load_data, "show_full_path_in_title", True
             ),
             inline_color_preview_enabled=_setting_bool(load_data, "inline_color_preview_enabled", False),
+            default_open_folder=_setting_str(load_data, "default_open_folder", ""),
             language_code=_setting_str(load_data, "language_code", "ja"),
             default_encoding=_setting_str(load_data, "default_encoding", "utf-8"),
             newline_code=_setting_str(load_data, "newline_code", "lf"),
@@ -226,6 +228,7 @@ class SettingsManager:
         ruler_width_mode: str = "half",
         startup_restore_enabled: bool,
         show_full_path_in_title: bool = True,
+        default_open_folder: str = "",
         inline_color_preview_enabled: bool = False,
         language_code: str,
         default_encoding: str,
@@ -293,6 +296,7 @@ class SettingsManager:
             "ruler_width_mode": ruler_width_mode if ruler_width_mode in {"half", "full", "pixel"} else "half",
             "startup_restore_enabled": startup_restore_enabled,
             "show_full_path_in_title": show_full_path_in_title,
+            "default_open_folder": default_open_folder,
             "inline_color_preview_enabled": inline_color_preview_enabled,
             "language_code": language_code,
             "default_encoding": default_encoding,

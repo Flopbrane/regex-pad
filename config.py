@@ -12,6 +12,19 @@ CONFIG_FILE_NAME = "config.json"
 LEGACY_SETTINGS_FILE_NAME = "settings.json"
 
 
+def resolve_default_open_folder(value: str, base_dir: Path | None = None) -> str:
+    """設定した既存フォルダーを返す。未指定・無効時はダイアログの既定値を使う。"""
+    if not value.strip():
+        return ""
+    try:
+        load_file_path = Path(value).expanduser()
+        if not load_file_path.is_absolute():
+            load_file_path = (base_dir or app_base_dir()) / load_file_path
+        return str(load_file_path.resolve()) if load_file_path.is_dir() else ""
+    except (OSError, ValueError, RuntimeError):
+        return ""
+
+
 def default_config_path(base_dir: Path | None = None) -> Path:
     """ポータブル設定ファイルの既定パスを返す。"""
     return (base_dir or app_base_dir()) / CONFIG_FILE_NAME

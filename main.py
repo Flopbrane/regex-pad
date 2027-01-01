@@ -77,7 +77,7 @@ from PySide6.QtWidgets import (  # pylint: disable=no-name-in-module
     QWidget,
 )
 
-from config import default_config_path, migrate_legacy_settings_if_needed
+from config import default_config_path, migrate_legacy_settings_if_needed, resolve_default_open_folder
 from dialogs.core_block_repair_controller import repair_core_blocks
 from dialogs.core_block_repair_dialog import CoreBlockRepairDialog
 from dialogs.delimited_table_dialog import DelimitedTableDialog
@@ -389,6 +389,7 @@ class MainWindow(QMainWindow):
         self.wordpress_core_block_color: str = settings.wordpress_core_block_color
         self.startup_restore_enabled: bool = settings.startup_restore_enabled
         self.show_full_path_in_title: bool = settings.show_full_path_in_title
+        self.default_open_folder: str = settings.default_open_folder
         self.inline_color_preview_enabled: bool = settings.inline_color_preview_enabled
         self.search_marker_color: str = settings.search_marker_color
         self.current_match_marker_color: str = settings.current_match_marker_color
@@ -1567,6 +1568,7 @@ class MainWindow(QMainWindow):
         self._apply_fixed_column_wrap_options_to_all_tabs()
         self.startup_restore_enabled = settings.startup_restore_enabled
         self.show_full_path_in_title = settings.show_full_path_in_title
+        self.default_open_folder = settings.default_open_folder
         self.inline_color_preview_enabled = settings.inline_color_preview_enabled
         self.auto_backup_interval_minutes = settings.auto_backup_interval_minutes
         self._set_auto_save_timer_interval(self.auto_backup_interval_minutes)
@@ -1625,6 +1627,7 @@ class MainWindow(QMainWindow):
             ruler_width_mode=self.ruler_width_mode,
             startup_restore_enabled=self.startup_restore_enabled,
             show_full_path_in_title=self.show_full_path_in_title,
+            default_open_folder=self.default_open_folder,
             inline_color_preview_enabled=self.inline_color_preview_enabled,
             language_code=self.translator.language_code,
             default_encoding=self.default_encoding,
@@ -2383,6 +2386,7 @@ class MainWindow(QMainWindow):
             ruler_width_mode=self.ruler_width_mode,
             startup_restore_enabled=self.startup_restore_enabled,
             show_full_path_in_title=self.show_full_path_in_title,
+            default_open_folder=self.default_open_folder,
             inline_color_preview_enabled=self.inline_color_preview_enabled,
             language_code=self.translator.language_code,
             default_encoding=self.default_encoding,
@@ -4152,6 +4156,7 @@ class MainWindow(QMainWindow):
         selected_path, _ = QFileDialog.getOpenFileName(
             self,
             self.translator.text("dialog.open.title"),
+            resolve_default_open_folder(self.default_open_folder, self.settings_manager.settings_path.parent),
         )
         if not selected_path:
             return
